@@ -74,12 +74,12 @@ export async function flushUsage() {
     if (userRows.length) {
       // A user deleted since the request has no row to point at; the join skips them.
       await db.execute(sql`
-        insert into ${schema.userApiUsage} (day, user_id, requests, errors)
-        select v.day::date, v.user_id::uuid, v.requests::int, v.errors::int
+        insert into ${schema.userApiUsage} (day, user_id, metric, requests, errors)
+        select v.day::date, v.user_id::uuid, 'requests', v.requests::int, v.errors::int
         from jsonb_to_recordset(${JSON.stringify(userRows.map(u => ({ day: u.day, user_id: u.userId, requests: u.requests, errors: u.errors })))}::jsonb)
           as v(day text, user_id text, requests int, errors int)
         join ${schema.users} u on u.id = v.user_id::uuid
-        on conflict (day, user_id) do update set
+        on conflict (day, user_id, metric) do update set
           requests = ${schema.userApiUsage}.requests + excluded.requests,
           errors = ${schema.userApiUsage}.errors + excluded.errors
       `)

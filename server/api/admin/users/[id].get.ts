@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
       createdAt: channels.createdAt,
     }).from(channels).where(eq(channels.userId, target.id)).orderBy(desc(channels.createdAt)),
     db.select({ day: userApiUsage.day, requests: userApiUsage.requests, errors: userApiUsage.errors })
-      .from(userApiUsage).where(and(eq(userApiUsage.userId, target.id), gte(userApiUsage.day, sinceDay))),
+      .from(userApiUsage).where(and(eq(userApiUsage.userId, target.id), eq(userApiUsage.metric, 'requests'), gte(userApiUsage.day, sinceDay))),
   ])
 
   // One entry per day, oldest first, zeros where the user made no calls.
@@ -66,6 +66,7 @@ export default defineEventHandler(async (event) => {
       createdAt: target.createdAt,
       lastLoginAt: target.lastLoginAt,
       suspendedAt: target.suspendedAt,
+      plan: target.plan,
       admin: target.admin,
     },
     watches: watchRows,

@@ -3,7 +3,8 @@ import { useDb, schema } from './db'
 
 // GDPR data export for one user, used by the account page and by admins answering
 // an access request. Channel secrets stay out: they are credentials, not personal
-// data, and the user already holds them.
+// data, and the user already holds them. API tokens are listed (name, scopes, dates)
+// without the secret or its hash.
 export async function exportUserData(userId: string) {
   const db = useDb()
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId))
@@ -20,7 +21,11 @@ export async function exportUserData(userId: string) {
   const alerts = watchIds.length
     ? await db.select().from(schema.alerts).where(inArray(schema.alerts.watchId, watchIds))
     : []
-  const apiUsage = await db.select({ day: schema.userApiUsage.day, requests: schema.userApiUsage.requests, errors: schema.userApiUsage.errors })
+  const apiTokens = await db.select({
+    id: schema.apiTokens.id, name: schema.apiTokens.name, prefix: schema.apiTokens.prefix, scopes: schema.apiTokens.scopes,
+    expiresAt: schema.apiTokens.expiresAt, lastUsedAt: schema.apiTokens.lastUsedAt, createdAt: schema.apiTokens.createdAt, revokedAt: schema.apiTokens.revokedAt,
+  }).from(schema.apiTokens).where(eq(schema.apiTokens.userId, userId))
+  const apiUsage = await db.select({ day: schema.userApiUsage.day, metric: schema.userApiUsage.metric, requests: schema.userApiUsage.requests, errors: schema.userApiUsage.errors })
     .from(schema.userApiUsage).where(eq(schema.userApiUsage.userId, userId))
-  return { exportedAt: new Date().toISOString(), user, watches, channels, channelLinks, alerts, apiUsage }
+  return { exportedAt: new Date().toISOString(), user, watches, channels, channelLinks, alerts, apiTokens, apiUsage }
 }

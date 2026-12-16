@@ -1,3 +1,5 @@
+import { defaultLimits } from './shared/entitlements'
+
 export default defineNuxtConfig({
 
   modules: [
@@ -36,6 +38,9 @@ export default defineNuxtConfig({
     backfillDays: 14,
     // Set to false to run the web app without the ingest/dispatch jobs.
     jobsEnabled: true,
+    // Fair-use limits per plan (shared/entitlements.ts). Any value can be overridden by
+    // env, e.g. NUXT_LIMITS_FREE_READS_PER_DAY=5000 or NUXT_LIMITS_SUPPORTER_ACTIVE_TOKENS=50.
+    limits: defaultLimits,
     // Session cookies are sealed with NUXT_APP_SECRET.
     session: {
       name: 'cvewatch-session',
@@ -71,9 +76,12 @@ export default defineNuxtConfig({
     '/api/telegram/webhook': { security: { rateLimiter: false } },
     // Own per-IP buckets for routes that are expensive (public, uncached scans) or that
     // send messages out, so they cannot be driven at the global rate.
-    '/api/watches/preview': { security: { rateLimiter: { tokensPerInterval: 60, interval: 300000 } } },
+    // The preview is the heaviest query (up to 3,000 rows scanned) and is public.
+    '/api/watches/preview': { security: { rateLimiter: { tokensPerInterval: 30, interval: 300000 } } },
     '/api/stats': { security: { rateLimiter: { tokensPerInterval: 60, interval: 300000 } } },
     '/api/channels/*/test': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    // Minting a credential: a person makes a handful of tokens, not dozens.
+    '/api/tokens': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
     '/api/telegram/link': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     '/api/account/export': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     // Decrypts a channel destination for an admin, so it is not something to loop over.

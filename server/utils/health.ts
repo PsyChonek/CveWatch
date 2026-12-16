@@ -36,4 +36,6 @@ export async function pruneOldData() {
   await db.delete(schema.jobRuns).where(lt(schema.jobRuns.startedAt, monthAgo))
   await db.delete(schema.apiUsage).where(lt(schema.apiUsage.hour, quarterAgo))
   await db.delete(schema.userApiUsage).where(lt(schema.userApiUsage.day, quarterAgo.toISOString().slice(0, 10)))
+  // Tokens revoked or expired for a month are no longer worth listing in an export.
+  await db.delete(schema.apiTokens).where(or(lt(schema.apiTokens.revokedAt, monthAgo), lt(schema.apiTokens.expiresAt, monthAgo)))
 }

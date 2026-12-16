@@ -27,8 +27,8 @@ export default defineEventHandler(async (event) => {
   const channelCount = sql<number>`(select count(*) from ${channels} c where c.user_id = ${outerId})::int`
   const alerts30d = sql<number>`(select count(*) from ${alerts} a join ${watches} w on w.id = a.watch_id where w.user_id = ${outerId} and a.created_at > now() - interval '30 days')::int`
   const failed30d = sql<number>`(select count(*) from ${deliveries} d join ${channels} c on c.id = d.channel_id where c.user_id = ${outerId} and d.status = 'failed' and d.created_at > now() - interval '30 days')::int`
-  const api7d = sql<number>`(select coalesce(sum(u.requests), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.day > current_date - 7)::int`
-  const apiErrors7d = sql<number>`(select coalesce(sum(u.errors), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.day > current_date - 7)::int`
+  const api7d = sql<number>`(select coalesce(sum(u.requests), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.metric = 'requests' and u.day > current_date - 7)::int`
+  const apiErrors7d = sql<number>`(select coalesce(sum(u.errors), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.metric = 'requests' and u.day > current_date - 7)::int`
 
   const column = {
     name: sql`lower(${users.name})`,
@@ -56,6 +56,7 @@ export default defineEventHandler(async (event) => {
       name: users.name,
       provider: users.provider,
       providerId: users.providerId,
+      plan: users.plan,
       createdAt: users.createdAt,
       lastLoginAt: users.lastLoginAt,
       suspendedAt: users.suspendedAt,

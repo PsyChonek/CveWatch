@@ -57,6 +57,13 @@
       "when": 1797449845663,
       "tag": "0007_channel_routes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797451418327,
+      "tag": "0008_api_tokens_and_plans",
+      "breakpoints": true
     }
   ]
 }

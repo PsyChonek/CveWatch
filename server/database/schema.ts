@@ -8,6 +8,8 @@ import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 
+export const userPlan = pgEnum('user_plan', ['free', 'supporter'])
+
 export const users = pgTable('users', {
   id: id(),
   provider: text('provider').notNull(),
@@ -18,6 +20,8 @@ export const users = pgTable('users', {
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
   // Set by an admin: no sign-in, no API, no alerts until cleared. Data is kept.
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+  // Set by hand by an admin until billing exists. Read through entitlements(), never directly.
+  plan: userPlan('plan').notNull().default('free'),
 }, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId)])
 
 export const channelType = pgEnum('channel_type', ['slack', 'discord', 'teams', 'telegram', 'webhook'])
@@ -219,15 +223,38 @@ export const apiUsage = pgTable('api_usage', {
   maxMs: integer('max_ms').notNull().default(0),
 }, t => [primaryKey({ columns: [t.hour, t.method, t.route, t.status] })])
 
-// Signed-in API requests per user and UTC day. Deleted with the account, pruned after 90 days.
+// Per user and UTC day, one row per metric. `requests` is every signed-in API request
+// (with `errors` for the failed ones); `reads`, `heavy` and `writes` are the fair-use
+// classes of bearer-token API and MCP calls, where `requests` holds the number of counted
+// calls and `errors` stays 0. Deleted with the account, pruned after 90 days.
 export const userApiUsage = pgTable('user_api_usage', {
   day: date('day').notNull(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  metric: text('metric').notNull().default('requests'),
   requests: integer('requests').notNull().default(0),
   errors: integer('errors').notNull().default(0),
 }, t => [
-  primaryKey({ columns: [t.day, t.userId] }),
+  primaryKey({ columns: [t.day, t.userId, t.metric] }),
   index('user_api_usage_user_idx').on(t.userId),
+])
+
+// Personal access tokens for /api/v1 and /mcp. Only the SHA-256 of the secret is stored
+// (the secret is 32 random bytes, so a plain hash is enough); the value is shown once,
+// at creation. `prefix` is the first characters of the token, so a list can tell them apart.
+export const apiTokens = pgTable('api_tokens', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  scopes: text('scopes').array().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+}, t => [
+  uniqueIndex('api_tokens_hash_uq').on(t.tokenHash),
+  index('api_tokens_user_idx').on(t.userId),
 ])
 
 export const telegramLinks = pgTable('telegram_links', {

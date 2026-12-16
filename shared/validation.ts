@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import { tokenScopes } from './api-auth'
 import { conditionFields, conditionOps, conditionProblem } from './conditions'
 import { feedMaxPage } from './paging'
+import { plans } from './entitlements'
 import { cveSorts } from './cve-filters'
 import { maxTemplateLength, unknownPlaceholders } from './template'
 import { channelTypes, ecosystems } from './types'
@@ -135,6 +137,9 @@ export const cveSearchSchema = z.object({
   page: z.coerce.number().int().min(1).max(feedMaxPage).default(1),
 })
 
+// The KEV list is the feed with the KEV filter fixed on.
+export const kevListSchema = cveSearchSchema.omit({ kev: true })
+
 // Suggestions for the vendor and product filter fields.
 export const productSuggestSchema = z.object({
   field: z.enum(['vendor', 'product']).default('product'),
@@ -153,3 +158,15 @@ export const statsQuerySchema = cveSearchSchema.omit({ page: true, sort: true, f
 export const passphraseSchema = z.object({
   phrase: z.string().max(400),
 })
+
+// A new API token. `write` brings `read` along (normalizeScopes). No expiry means the
+// token lives until it is revoked.
+export const tokenInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  scopes: z.array(z.enum(tokenScopes)).min(1).max(2),
+  expiresInDays: z.number().int().min(1).max(730).nullable().default(null),
+})
+export type TokenInput = z.infer<typeof tokenInputSchema>
+
+// Admin: move a user to another plan, by hand until billing exists.
+export const planInputSchema = z.object({ plan: z.enum(plans) })
