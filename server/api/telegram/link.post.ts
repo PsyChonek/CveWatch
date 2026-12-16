@@ -1,3 +1,4 @@
+import { and, eq, isNull } from 'drizzle-orm'
 import { telegramLinkSchema } from '../../../shared/validation'
 import { requireUserId } from '../../utils/auth'
 import { assertChannelLimit } from '../../utils/channel-write'
@@ -15,7 +16,10 @@ export default defineEventHandler(async (event) => {
   const input = await readValidatedBody(event, telegramLinkSchema.parse)
   await assertChannelLimit(userId)
   const code = randomToken(16)
-  await useDb().insert(schema.telegramLinks).values({
+  const db = useDb()
+  // One open code per user: a new one replaces any unused earlier code.
+  await db.delete(schema.telegramLinks).where(and(eq(schema.telegramLinks.userId, userId), isNull(schema.telegramLinks.usedAt)))
+  await db.insert(schema.telegramLinks).values({
     code,
     userId,
     name: input.name,

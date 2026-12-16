@@ -98,3 +98,17 @@ run('two-account authorization', () => {
     await api(bob, '/api/account', { method: 'DELETE' })
   })
 })
+
+run('per-user limits', () => {
+  it('holds the channel limit under concurrent creates', async () => {
+    const carol = await login(`carol-${Date.now()}`)
+    const body = (i: number) => JSON.stringify({ type: 'slack', name: `c${i}`, url: `https://hooks.slack.com/services/T000/B000/x${i}` })
+    const results = await Promise.all(Array.from({ length: 25 }, (_, i) => api(carol, '/api/channels', { method: 'POST', body: body(i) })))
+    const statuses = results.map(r => r.status)
+    expect(statuses.filter(s => s === 201)).toHaveLength(20)
+    expect(statuses.filter(s => s === 422)).toHaveLength(5)
+    const list = await (await api(carol, '/api/channels')).json() as unknown[]
+    expect(list).toHaveLength(20)
+    await api(carol, '/api/account', { method: 'DELETE' })
+  })
+})

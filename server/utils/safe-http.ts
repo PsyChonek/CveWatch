@@ -11,26 +11,23 @@ for (const [net, prefix] of [
   ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
   ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ] as const) blocked.addSubnet(net, prefix, 'ipv4')
-// IPv4-mapped (::ffff:0:0/96) and NAT64 (64:ff9b::/96) ranges are not listed:
-// BlockList applies them to every plain IPv4 address. Mapped addresses are
-// unwrapped and checked against the IPv4 rules instead.
-for (const [net, prefix] of [
-  ['::', 128], ['::1', 128], ['100::', 64], ['2001:db8::', 32],
-  ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
-] as const) blocked.addSubnet(net, prefix, 'ipv6')
-
-const mappedIpv4 = /^(?:::ffff:|64:ff9b::)(\d{1,3}(?:\.\d{1,3}){3})$/i
+// IPv6 is an allowlist: only global unicast (2000::/3) passes. That alone refuses
+// loopback, ULA, link-local, multicast and every form that embeds an IPv4 address
+// outside it (::ffff:0:0/96 mapped, ::/96 compatible, 64:ff9b::/96 and 64:ff9b:1::/48
+// NAT64). Inside 2000::/3, Teredo and 6to4 tunnel to an embedded IPv4 address and
+// the documentation range is never routable, so those are refused too.
+// Separate lists per family: a BlockList holding IPv6 rules can match plain IPv4 checks.
+const globalUnicast = new BlockList()
+globalUnicast.addSubnet('2000::', 3, 'ipv6')
+const blockedInsideGlobal = new BlockList()
+for (const [net, prefix] of [['2001::', 32], ['2001:db8::', 32], ['2002::', 16]] as const) {
+  blockedInsideGlobal.addSubnet(net, prefix, 'ipv6')
+}
 
 export function isBlockedAddress(address: string): boolean {
   const family = isIP(address)
   if (family === 4) return blocked.check(address, 'ipv4')
-  if (family === 6) {
-    const mapped = address.match(mappedIpv4)?.[1]
-    if (mapped) return blocked.check(mapped, 'ipv4')
-    // Hex-form mapped addresses (::ffff:7f00:1) are rare in DNS answers; refuse them.
-    if (/^(?:::ffff:|64:ff9b::)/i.test(address)) return true
-    return blocked.check(address, 'ipv6')
-  }
+  if (family === 6) return !globalUnicast.check(address, 'ipv6') || blockedInsideGlobal.check(address, 'ipv6')
   return true
 }
 
@@ -72,15 +69,25 @@ export function assertPublicHttpsUrl(raw: string): URL {
   return url
 }
 
-// POST JSON with a hard timeout, no redirects and a capped response body.
+const maxResponseBytes = 16384
+
+// POST JSON with an overall deadline, no redirects and a capped response body.
+// The deadline covers DNS, connect, upload and download together: a socket idle
+// timeout alone would let a server that drips one byte at a time hold the request open.
 export function safePostJson(rawUrl: string, payload: unknown, headers: Record<string, string> = {}, timeoutMs = 10000): Promise<SafeResponse> {
   const url = assertPublicHttpsUrl(rawUrl)
   const body = typeof payload === 'string' ? payload : JSON.stringify(payload)
   return new Promise((resolve, reject) => {
+    let settled = false
+    const finish = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      clearTimeout(deadline)
+      fn()
+    }
     const req = request(url, {
       method: 'POST',
       lookup: guardedLookup,
-      timeout: timeoutMs,
       headers: {
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body).toString(),
@@ -90,15 +97,27 @@ export function safePostJson(rawUrl: string, payload: unknown, headers: Record<s
     }, (res) => {
       const chunks: Buffer[] = []
       let size = 0
+      const done = () => finish(() => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }))
       res.on('data', (chunk: Buffer) => {
+        if (settled) return
+        const room = maxResponseBytes - size
+        chunks.push(room < chunk.length ? chunk.subarray(0, room) : chunk)
         size += chunk.length
-        if (size <= 16384) chunks.push(chunk)
+        // The status is all we act on; stop reading an oversized body instead of draining it.
+        if (size >= maxResponseBytes) {
+          done()
+          res.destroy()
+        }
       })
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }))
-      res.on('error', reject)
+      res.on('end', done)
+      res.on('error', err => finish(() => reject(err)))
     })
-    req.on('timeout', () => req.destroy(new Error(`Timed out after ${timeoutMs} ms`)))
-    req.on('error', reject)
+    const deadline = setTimeout(() => {
+      const err = new Error(`Timed out after ${timeoutMs} ms`)
+      finish(() => reject(err))
+      req.destroy(err)
+    }, timeoutMs)
+    req.on('error', err => finish(() => reject(err)))
     req.end(body)
   })
 }

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { and, eq, gt, isNull } from 'drizzle-orm'
+import { insertChannelWithinLimit, maxChannelsPerUser } from '../../utils/channel-write'
 import { channelHint } from '../../utils/channels'
 import { encryptJson } from '../../utils/crypto'
 import { useDb, schema } from '../../utils/db'
@@ -39,24 +40,35 @@ export default defineEventHandler(async (event) => {
   const match = text.match(/^\/start(?:@\w+)?\s+([\w-]{10,64})$/)
   if (!chat || !match) return { ok: true }
 
-  const db = useDb()
-  const [link] = await db.update(schema.telegramLinks)
-    .set({ usedAt: new Date() })
-    .where(and(eq(schema.telegramLinks.code, match[1]!), isNull(schema.telegramLinks.usedAt), gt(schema.telegramLinks.expiresAt, new Date())))
-    .returning()
-  if (!link) {
-    await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CveWatch.')
-    return { ok: true }
-  }
   const secret = { chatId: String(chat.id) }
-  await db.insert(schema.channels).values({
-    userId: link.userId,
-    type: 'telegram',
-    name: link.name,
-    secret: encryptJson(secret),
-    hint: channelHint('telegram', secret),
+  // The code is consumed and the channel created in one transaction, and the channel
+  // limit is checked again here under a lock: the code may be hours older than the check
+  // done when it was issued.
+  const outcome = await useDb().transaction(async (tx) => {
+    const [link] = await tx.update(schema.telegramLinks)
+      .set({ usedAt: new Date() })
+      .where(and(eq(schema.telegramLinks.code, match[1]!), isNull(schema.telegramLinks.usedAt), gt(schema.telegramLinks.expiresAt, new Date())))
+      .returning()
+    if (!link) return { status: 'expired' as const }
+    const channel = await insertChannelWithinLimit({
+      userId: link.userId,
+      type: 'telegram',
+      name: link.name,
+      secret: encryptJson(secret),
+      hint: channelHint('telegram', secret),
+    }, tx)
+    return { status: channel ? 'linked' as const : 'limit' as const, userId: link.userId }
   })
-  logger.info('telegram channel linked', { userId: link.userId, chatType: chat.type })
-  await reply(config.telegramBotToken, chat.id, 'Connected. CveWatch alerts for this chat will arrive here.')
+
+  if (outcome.status === 'expired') {
+    await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CveWatch.')
+  }
+  else if (outcome.status === 'limit') {
+    await reply(config.telegramBotToken, chat.id, `Your CveWatch account already has ${maxChannelsPerUser} channels. Remove one and create a new link.`)
+  }
+  else {
+    logger.info('telegram channel linked', { userId: outcome.userId, chatType: chat.type })
+    await reply(config.telegramBotToken, chat.id, 'Connected. CveWatch alerts for this chat will arrive here.')
+  }
   return { ok: true }
 })

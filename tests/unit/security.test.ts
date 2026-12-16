@@ -11,8 +11,13 @@ describe('isBlockedAddress', () => {
       expect(isBlockedAddress(ip), ip).toBe(true)
     }
   })
+  it('blocks IPv6 forms that embed or tunnel an IPv4 address, and non-global ranges', () => {
+    for (const ip of ['::ffff:7f00:1', '::7f00:1', '::127.0.0.1', '64:ff9b::7f00:1', '64:ff9b:1::1', '2002:7f00:1::1', '2001:0:4136:e378::1', '2001:db8::1', 'ff02::1']) {
+      expect(isBlockedAddress(ip), ip).toBe(true)
+    }
+  })
   it('allows public addresses', () => {
-    for (const ip of ['1.1.1.1', '140.82.112.3', '2606:4700:4700::1111']) {
+    for (const ip of ['1.1.1.1', '140.82.112.3', '2606:4700:4700::1111', '2a00:1450:4001:80e::200e']) {
       expect(isBlockedAddress(ip), ip).toBe(false)
     }
   })
