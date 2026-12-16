@@ -1,4 +1,5 @@
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { nicknameIds } from '../../../shared/nicknames'
 import { cveSearchSchema } from '../../../shared/validation'
 import { useDb, schema } from '../../utils/db'
 
@@ -10,7 +11,12 @@ export default defineEventHandler(async (event) => {
   if (input.q) {
     const q = input.q.toUpperCase()
     if (/^(CVE-\d{4}-\d{4,7}|GHSA-[\w-]+)$/.test(q)) conditions.push(eq(schema.cves.id, q))
-    else conditions.push(sql`${schema.cves.haystack} ilike ${`%${input.q.toLowerCase().replace(/[\\%_]/g, m => `\\${m}`)}%`}`)
+    else {
+      const text = sql`${schema.cves.haystack} ilike ${`%${input.q.toLowerCase().replace(/[\\%_]/g, m => `\\${m}`)}%`}`
+      // Nicknames like NemesIIS are not in the records, so add their CVEs by id.
+      const ids = nicknameIds(input.q)
+      conditions.push(ids.length ? or(text, inArray(schema.cves.id, ids))! : text)
+    }
   }
   if (input.severity) conditions.push(eq(schema.cves.cvssSeverity, input.severity))
   if (input.kev) conditions.push(isNotNull(schema.cves.kevAddedAt))

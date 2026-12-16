@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nicknamesFor } from '~~/shared/nicknames'
 import type { AffectedEntry, CveReference, PackageRef } from '~~/shared/types'
 
 interface CveDetail {
@@ -40,7 +41,11 @@ if (error.value?.statusCode === 404) {
 
 const packages = computed(() => [...(cve.value?.packages ?? []), ...(cve.value?.ghsaPackages ?? [])])
 const isCve = computed(() => id.value.startsWith('CVE-'))
-const pageTitle = computed(() => cve.value ? `${cve.value.id}${cve.value.title ? `: ${cve.value.title}` : ''}` : id.value)
+const nicknames = computed(() => nicknamesFor(id.value))
+const pageTitle = computed(() => {
+  const head = nicknames.value.length ? `${id.value} (${nicknames.value.join(', ')})` : id.value
+  return cve.value?.title ? `${head}: ${cve.value.title}` : head
+})
 const metaDescription = computed(() => (cve.value?.description ?? '').slice(0, 155))
 
 useSeoMeta({
@@ -97,6 +102,12 @@ const watchLink = computed(() => {
         class="block text-xl font-medium"
       >{{ cve.title }}</span>
     </h1>
+    <p
+      v-if="nicknames.length"
+      class="mt-1 text-(--ui-text-muted)"
+    >
+      {{ t('cve.knownAs', { names: nicknames.join(', ') }) }}
+    </p>
 
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <SeverityMark

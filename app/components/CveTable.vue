@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { nicknamesFor } from '~~/shared/nicknames'
+
 export interface CveListItem {
   id: string
   title: string | null
@@ -26,6 +28,14 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { date, percent } = useFormat()
+
+// "NemesIIS: .NET Framework Remote Code Execution Vulnerability", so a nickname
+// search shows why the row matched.
+function headline(item: CveListItem): string {
+  const text = item.title || item.description
+  const names = nicknamesFor(item.id)
+  return names.length ? `${names.join(', ')}: ${text}` : text
+}
 
 function products(item: CveListItem): string {
   return [...new Set((item.affected ?? []).map(productLine).filter(Boolean))].join(', ')
@@ -113,7 +123,7 @@ const kevList = computed(() => props.variant === 'kev' || props.allExploited)
           class="max-w-0 font-normal"
         >
           <p class="truncate font-medium text-(--ui-text-highlighted)">
-            {{ item.title || item.description }}
+            {{ headline(item) }}
           </p>
           <p class="mt-1 flex items-center gap-2 text-xs text-(--ui-text-dimmed)">
             <NuxtLink

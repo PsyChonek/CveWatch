@@ -76,7 +76,8 @@
     "allVersions": "všechny verze",
     "watchTitle": "Upozornění na tento produkt",
     "watchBody": "Sledujte tento produkt a nové CVE vám přijdou do Slacku, Discordu, Telegramu nebo Teams.",
-    "watchButton": "Sledovat produkt"
+    "watchButton": "Sledovat produkt",
+    "knownAs": "Přezdívka: {names}"
   },
   "home": {
     "metaTitle": "CveWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",

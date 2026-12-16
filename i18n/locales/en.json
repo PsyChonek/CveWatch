@@ -76,7 +76,8 @@
     "allVersions": "all versions",
     "watchTitle": "Alerts for this product",
     "watchBody": "Watch this product and get new CVEs for it in Slack, Discord, Telegram or Teams.",
-    "watchButton": "Watch this product"
+    "watchButton": "Watch this product",
+    "knownAs": "Known as {names}"
   },
   "home": {
     "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
