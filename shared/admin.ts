@@ -62,6 +62,26 @@ export type UserSort = typeof userSorts[number]
 export const userStatuses = ['all', 'active', 'suspended'] as const
 export type UserStatus = typeof userStatuses[number]
 
+export const watchSorts = ['created', 'name', 'owner', 'alerts'] as const
+export type WatchSort = typeof watchSorts[number]
+
+export const watchStates = ['all', 'enabled', 'paused'] as const
+export type WatchState = typeof watchStates[number]
+
+export const channelSorts = ['created', 'name', 'owner', 'failed'] as const
+export type ChannelSort = typeof channelSorts[number]
+
+export const channelStates = ['all', 'ok', 'failing', 'disabled'] as const
+export type ChannelState = typeof channelStates[number]
+
+// What an admin sees after revealing a channel. The webhook signing secret is only
+// reported as present: nobody needs its value to debug a delivery.
+export interface RevealedChannel {
+  url: string | null
+  chatId: string | null
+  signingSecret: boolean
+}
+
 export const routeSorts = ['route', 'requests', 'clientErrors', 'serverErrors', 'avgMs', 'maxMs'] as const
 export type RouteSort = typeof routeSorts[number]
 

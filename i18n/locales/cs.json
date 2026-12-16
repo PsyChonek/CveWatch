@@ -772,11 +772,52 @@
       "suspendedBadge": "Pozastaveno",
       "adminBadge": "Admin"
     },
+    "watches": {
+      "search": "Hledat podle sledování nebo vlastníka",
+      "status": {
+        "all": "Všechna",
+        "enabled": "Zapnutá",
+        "paused": "Vypnutá"
+      },
+      "empty": "Těmto filtrům žádné sledování neodpovídá.",
+      "fullValue": "Pravidla a filtry",
+      "fullValueOf": "pravidla a filtry sledování {name}"
+    },
+    "channels": {
+      "search": "Hledat podle kanálu nebo vlastníka",
+      "typeLabel": "Typ",
+      "allTypes": "Všechny typy",
+      "status": {
+        "all": "Všechny",
+        "ok": "OK",
+        "failing": "Selhávají",
+        "disabled": "Vypnuté"
+      },
+      "empty": "Těmto filtrům žádný kanál neodpovídá.",
+      "lastSuccess": "Naposledy doručeno {when}",
+      "destination": "Cíl",
+      "destinationOf": "cíl kanálu {name}",
+      "url": "URL",
+      "chatId": "ID chatu",
+      "signingSecret": "Podpisový klíč",
+      "set": "nastavený",
+      "notSet": "nenastavený"
+    },
+    "covered": {
+      "show": "Zobrazit",
+      "hide": "Skrýt",
+      "showLabel": "Zobrazit {what}",
+      "hideLabel": "Skrýt {what}",
+      "failed": "Hodnotu se nepodařilo načíst. Obnovte stránku a zkuste to znovu."
+    },
+    "owner": "Vlastník",
     "never": "nikdy",
     "nav": {
       "label": "Části administrace",
       "overview": "Přehled",
       "users": "Uživatelé",
+      "watches": "Sledování",
+      "channels": "Kanály",
       "traffic": "Volání API",
       "tasks": "Úlohy",
       "database": "Databáze"

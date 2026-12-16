@@ -112,6 +112,8 @@ const adminPaths = [
   '/api/admin/traffic',
   '/api/admin/traffic/routes',
   '/api/admin/users',
+  '/api/admin/watches',
+  '/api/admin/channels',
 ]
 const someUserId = '00000000-0000-4000-8000-000000000000'
 const userActions = (id: string): [string, RequestInit][] => [
@@ -119,6 +121,7 @@ const userActions = (id: string): [string, RequestInit][] => [
   [`/api/admin/users/${id}/export`, {}],
   [`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true }) }],
   [`/api/admin/users/${id}`, { method: 'DELETE' }],
+  [`/api/admin/channels/${id}/reveal`, { method: 'POST' }],
   ['/api/admin/tasks/health:check', { method: 'POST' }],
   ['/api/admin/sentry-test', { method: 'POST' }],
 ]
@@ -172,6 +175,32 @@ run('admin access', () => {
     expect((await api(admin, `/api/admin/users/${adminId}`, { method: 'DELETE' })).status).toBe(422)
     expect((await api(admin, `/api/admin/users/${someUserId}`)).status).toBe(404)
     expect((await api(admin, '/api/admin/users/not-a-uuid')).status).toBe(404)
+  })
+
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('lists channels without secrets and reveals one only on request', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    const fay = await login(`fay-${Date.now()}`)
+    const url = `https://hooks.slack.com/services/T000/B000/fay${Date.now()}`
+    const created = await api(fay, '/api/channels', { method: 'POST', body: JSON.stringify({ type: 'slack', name: 'Fay', url }) })
+    const channelId = (await created.json()).id as string
+
+    const list = await api(admin, '/api/admin/channels?q=fay&type=slack&status=ok&sort=owner&dir=asc')
+    expect(list.status).toBe(200)
+    const text = await list.text()
+    expect(text).toContain(channelId)
+    expect(text).not.toContain(url)
+    expect((await api(admin, '/api/admin/watches?q=fay&status=paused&sort=alerts')).status).toBe(200)
+
+    const revealed = await api(admin, `/api/admin/channels/${channelId}/reveal`, { method: 'POST' })
+    expect(revealed.status).toBe(200)
+    expect(revealed.headers.get('cache-control')).toBe('no-store')
+    expect(await revealed.json()).toEqual({ url, chatId: null, signingSecret: false })
+    const cross = await api(admin, `/api/admin/channels/${channelId}/reveal`, { method: 'POST', headers: { origin: 'https://evil.example' } })
+    expect(cross.status).toBe(403)
+    expect((await api(admin, `/api/admin/channels/${someUserId}/reveal`, { method: 'POST' })).status).toBe(404)
+    expect((await api(admin, '/api/admin/channels/not-a-uuid/reveal', { method: 'POST' })).status).toBe(404)
+
+    await api(fay, '/api/account', { method: 'DELETE' })
   })
 
   it.runIf(process.env.CVEWATCH_TEST_ADMIN)('suspends, restores, exports and deletes a user', async () => {

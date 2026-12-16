@@ -7,6 +7,8 @@ const localePath = useLocalePath()
 const sections = computed(() => [
   { to: '/app/admin', label: t('admin.nav.overview'), exact: true },
   { to: '/app/admin/users', label: t('admin.nav.users') },
+  { to: '/app/admin/watches', label: t('admin.nav.watches') },
+  { to: '/app/admin/channels', label: t('admin.nav.channels') },
   { to: '/app/admin/traffic', label: t('admin.nav.traffic') },
   { to: '/app/admin/tasks', label: t('admin.nav.tasks') },
   { to: '/app/admin/database', label: t('admin.nav.database') },

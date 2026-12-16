@@ -76,6 +76,8 @@ export default defineNuxtConfig({
     '/api/channels/*/test': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     '/api/telegram/link': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     '/api/account/export': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    // Decrypts a channel destination for an admin, so it is not something to loop over.
+    '/api/admin/channels/*/reveal': { security: { rateLimiter: { tokensPerInterval: 30, interval: 300000 } } },
   },
   compatibilityDate: '2026-12-01',
 

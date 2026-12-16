@@ -772,11 +772,52 @@
       "suspendedBadge": "Suspended",
       "adminBadge": "Admin"
     },
+    "watches": {
+      "search": "Search by watch or owner",
+      "status": {
+        "all": "All",
+        "enabled": "On",
+        "paused": "Paused"
+      },
+      "empty": "No watches match these filters.",
+      "fullValue": "Rules and filters",
+      "fullValueOf": "rules and filters of {name}"
+    },
+    "channels": {
+      "search": "Search by channel or owner",
+      "typeLabel": "Type",
+      "allTypes": "All types",
+      "status": {
+        "all": "All",
+        "ok": "OK",
+        "failing": "Failing",
+        "disabled": "Disabled"
+      },
+      "empty": "No channels match these filters.",
+      "lastSuccess": "Last delivered {when}",
+      "destination": "Destination",
+      "destinationOf": "destination of {name}",
+      "url": "URL",
+      "chatId": "Chat id",
+      "signingSecret": "Signing secret",
+      "set": "set",
+      "notSet": "not set"
+    },
+    "covered": {
+      "show": "Show",
+      "hide": "Hide",
+      "showLabel": "Show {what}",
+      "hideLabel": "Hide {what}",
+      "failed": "Could not load the value. Refresh and try again."
+    },
+    "owner": "Owner",
     "never": "never",
     "nav": {
       "label": "Admin sections",
       "overview": "Overview",
       "users": "Users",
+      "watches": "Watches",
+      "channels": "Channels",
       "traffic": "API calls",
       "tasks": "Tasks",
       "database": "Database"
