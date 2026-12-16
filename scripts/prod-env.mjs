@@ -27,6 +27,7 @@ const GENERATED = {
 }
 // Error reporting is not optional in production: users do not report bugs, they leave.
 const REQUIRED = [...Object.keys(GENERATED), 'NUXT_ADMIN_USERS', 'NUXT_PUBLIC_SENTRY_DSN']
+// Optional sign-in providers: each pair is all set or all empty.
 const LOGIN_PAIRS = [
   ['NUXT_OAUTH_GITHUB_CLIENT_ID', 'NUXT_OAUTH_GITHUB_CLIENT_SECRET'],
   ['NUXT_OAUTH_GOOGLE_CLIENT_ID', 'NUXT_OAUTH_GOOGLE_CLIENT_SECRET'],
@@ -100,8 +101,13 @@ function check() {
 
 function missing(values) {
   const problems = REQUIRED.filter(key => !values.get(key)).map(key => `${PREFIX}${key}`)
-  if (!LOGIN_PAIRS.some(pair => pair.every(key => values.get(key)))) {
-    problems.push(`a login provider: ${LOGIN_PAIRS.map(pair => pair.map(key => PREFIX + key).join(' + ')).join(' or ')}`)
+  // OAuth is optional now that passphrase sign-in always works, but half a pair is a
+  // typo that would hide the button without saying why.
+  for (const pair of LOGIN_PAIRS) {
+    const set = pair.filter(key => values.get(key))
+    if (set.length && set.length < pair.length) {
+      problems.push(`${pair.filter(key => !values.get(key)).map(key => PREFIX + key).join(', ')} (the other half of the pair is set)`)
+    }
   }
   return problems
 }
