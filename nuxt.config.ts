@@ -133,6 +133,9 @@ export default defineNuxtConfig({
       referrerPolicy: 'strict-origin-when-cross-origin',
       strictTransportSecurity: { maxAge: 31536000, includeSubdomains: true },
     },
+    // Same-origin app: no CORS. The handler also answered preflights twice (204, then a
+    // body), which threw "Cannot set headers after they are sent" on every OPTIONS request.
+    corsHandler: false,
     rateLimiter: {
       tokensPerInterval: 300,
       interval: 300000,
@@ -147,7 +150,15 @@ export default defineNuxtConfig({
   // The server config is preloaded with `node --import` (Dockerfile). No source map
   // upload: the server build is not minified and the sources are public.
   sentry: {
-    sourcemaps: { disable: true },
+    sourcemaps: { upload: false, injectDebugIds: false },
+    // Errors only: leave tracing and replay code out of the browser bundle.
+    bundleSizeOptimizations: {
+      excludeDebugStatements: true,
+      excludeTracing: true,
+      excludeReplayIframe: true,
+      excludeReplayShadowDom: true,
+      excludeReplayWorker: true,
+    },
     telemetry: false,
   },
 })

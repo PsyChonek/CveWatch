@@ -471,7 +471,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. No name, IP address or cookies. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",

@@ -471,7 +471,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Jméno, IP adresu ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
