@@ -50,6 +50,13 @@
       "when": 1797448811760,
       "tag": "0006_cvss_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797449845663,
+      "tag": "0007_channel_routes",
+      "breakpoints": true
     }
   ]
 }

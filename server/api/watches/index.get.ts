@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm'
 import { requireUserId } from '../../utils/auth'
 import { useDb, schema } from '../../utils/db'
+import { routesOf } from '../../utils/watch-write'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
@@ -17,6 +18,7 @@ export default defineEventHandler(async (event) => {
   return watches.map(w => ({
     ...w,
     channelIds: links.filter(l => l.watchId === w.id).map(l => l.channelId),
+    routes: routesOf(links.filter(l => l.watchId === w.id)),
     alertsLast30Days: counts.find(c => c.watchId === w.id)?.n ?? 0,
   }))
 })

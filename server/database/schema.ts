@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
+import type { Condition } from '../../shared/conditions'
 import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
@@ -59,6 +60,11 @@ export const watches = pgTable('watches', {
 export const watchChannels = pgTable('watch_channels', {
   watchId: uuid('watch_id').notNull().references(() => watches.id, { onDelete: 'cascade' }),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
+  // Route: which of the watch's alerts this channel gets (ANDed, see shared/conditions.ts).
+  // Empty sends everything. A list that fails validation also sends everything.
+  conditions: jsonb('conditions').$type<Condition[]>().notNull().default([]),
+  // Text body with {{placeholders}} (shared/template.ts). Null uses the built-in text.
+  template: text('template'),
 }, t => [primaryKey({ columns: [t.watchId, t.channelId] })])
 
 export const cves = pgTable('cves', {

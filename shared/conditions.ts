@@ -73,6 +73,21 @@ export interface ConditionFacts {
   product: string[]
 }
 
+// Facts for a subject that has no CVE record behind it (a release alert).
+export const noFacts: ConditionFacts = {
+  severity: null,
+  cvss: null,
+  epss: null,
+  kev: false,
+  attackVector: null,
+  attackComplexity: null,
+  attackRequirements: null,
+  privilegesRequired: null,
+  userInteraction: null,
+  kind: null,
+  product: [],
+}
+
 function opsFor(spec: FieldSpec): readonly ConditionOp[] {
   switch (spec.type) {
     case 'enum': return spec.ordered

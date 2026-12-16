@@ -12,10 +12,15 @@ export async function exportUserData(userId: string) {
     id: schema.channels.id, type: schema.channels.type, name: schema.channels.name, hint: schema.channels.hint,
     heartbeat: schema.channels.heartbeat, createdAt: schema.channels.createdAt,
   }).from(schema.channels).where(eq(schema.channels.userId, userId))
-  const alerts = watches.length
-    ? await db.select().from(schema.alerts).where(inArray(schema.alerts.watchId, watches.map(w => w.id)))
+  const watchIds = watches.map(w => w.id)
+  // Which channel each watch uses, with the route conditions and message template the user wrote.
+  const channelLinks = watchIds.length
+    ? await db.select().from(schema.watchChannels).where(inArray(schema.watchChannels.watchId, watchIds))
+    : []
+  const alerts = watchIds.length
+    ? await db.select().from(schema.alerts).where(inArray(schema.alerts.watchId, watchIds))
     : []
   const apiUsage = await db.select({ day: schema.userApiUsage.day, requests: schema.userApiUsage.requests, errors: schema.userApiUsage.errors })
     .from(schema.userApiUsage).where(eq(schema.userApiUsage.userId, userId))
-  return { exportedAt: new Date().toISOString(), user, watches, channels, alerts, apiUsage }
+  return { exportedAt: new Date().toISOString(), user, watches, channels, channelLinks, alerts, apiUsage }
 }

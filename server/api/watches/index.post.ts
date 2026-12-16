@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const channelIds = await ownChannelIds(userId, input.channelIds)
   const db = useDb()
   const [watch] = await db.insert(schema.watches).values({ userId, ...watchValues(input) }).returning()
-  await setWatchChannels(watch!.id, channelIds)
+  const routes = await setWatchChannels(watch!.id, channelIds, input.routes)
   setResponseStatus(event, 201)
-  return { ...watch!, channelIds }
+  return { ...watch!, channelIds, routes }
 })

@@ -1,4 +1,6 @@
-import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { routeAllows, storedConditions } from '../../shared/routes'
+import type { ChannelRoute, RouteSubject } from '../../shared/routes'
 import type { ChannelType } from '../../shared/types'
 import type { AlertItem, ChannelSecret } from './channels'
 import { sendToChannel } from './channels'
@@ -28,19 +30,30 @@ function siteUrl(): string {
   return (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 }
 
-async function enabledWatchesWithChannels() {
+interface WatchTarget {
+  watch: WatchRow
+  // The watch's enabled channels with their routes.
+  routes: ChannelRoute[]
+}
+
+async function enabledWatchesWithChannels(): Promise<WatchTarget[]> {
   const db = useDb()
   const watches = await db.select().from(schema.watches).where(and(eq(schema.watches.enabled, true), notSuspended(schema.watches.userId)))
   if (!watches.length) return []
   const links = await db
-    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId })
+    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId, conditions: schema.watchChannels.conditions, template: schema.watchChannels.template })
     .from(schema.watchChannels)
     .innerJoin(schema.channels, eq(schema.channels.id, schema.watchChannels.channelId))
     .where(and(inArray(schema.watchChannels.watchId, watches.map(w => w.id)), isNull(schema.channels.disabledAt)))
-  return watches.map(w => ({ watch: w, channelIds: links.filter(l => l.watchId === w.id).map(l => l.channelId) }))
+  return watches.map(w => ({
+    watch: w,
+    routes: links.filter(l => l.watchId === w.id).map(l => ({ channelId: l.channelId, conditions: storedConditions(l.conditions), template: l.template })),
+  }))
 }
 
-async function createAlert(watch: WatchRow, channelIds: string[], values: {
+// Deliveries are made for the channels whose route lets the alert through. An alert that
+// no route accepts is still recorded, so the watch history shows it.
+async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: RouteSubject, values: {
   kind: 'cve' | 'kev' | 'release'
   subjectKey: string
   cveId?: string
@@ -48,12 +61,14 @@ async function createAlert(watch: WatchRow, channelIds: string[], values: {
   matchedBy: string
 }): Promise<boolean> {
   const db = useDb()
+  // A daily watch collects alerts into its digest, which filters per channel when it is sent.
   const digest = watch.mode === 'daily'
   const [alert] = await db.insert(schema.alerts)
     .values({ watchId: watch.id, digest, ...values })
     .onConflictDoNothing()
     .returning({ id: schema.alerts.id })
   if (!alert) return false
+  const channelIds = routes.filter(r => routeAllows(r.conditions, subject)).map(r => r.channelId)
   if (!digest && channelIds.length) {
     await db.insert(schema.deliveries)
       .values(channelIds.map(channelId => ({ alertId: alert.id, channelId })))
@@ -62,7 +77,8 @@ async function createAlert(watch: WatchRow, channelIds: string[], values: {
   return true
 }
 
-export async function dispatchCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
+// Records alerts and their deliveries without sending anything.
+export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
   if (!cveIds.length) return 0
   const db = useDb()
   const watches = await enabledWatchesWithChannels()
@@ -74,35 +90,44 @@ export async function dispatchCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
     for (const row of rows) {
       if (row.state !== 'PUBLISHED') continue
       if (kind === 'cve' && row.publishedAt && row.publishedAt.getTime() < newCutoff) continue
+      // One object per CVE, shared by every watch, so its condition facts are built once.
       const cve = toMatchable(row)
-      for (const { watch, channelIds } of watches) {
+      for (const { watch, routes } of watches) {
         if (kind === 'kev' && !watch.filters.notifyKev) continue
         const result = matchCve(watch.rules, watch.filters, cve)
         if (!result.matched) continue
-        if (await createAlert(watch, channelIds, { kind, subjectKey: row.id, cveId: row.id, matchedBy: result.by })) created++
+        if (await createAlert(watch, routes, { kind, cve }, { kind, subjectKey: row.id, cveId: row.id, matchedBy: result.by })) created++
       }
     }
   }
-  if (created) {
-    logger.info('alerts created', { kind, created })
-    await processDeliveries()
-  }
+  if (created) logger.info('alerts created', { kind, created })
   return created
 }
 
-export async function dispatchReleaseAlerts(releaseIds: string[]) {
+export async function dispatchCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
+  const created = await createCveAlerts(cveIds, kind)
+  if (created) await processDeliveries()
+  return created
+}
+
+export async function createReleaseAlerts(releaseIds: string[]) {
   if (!releaseIds.length) return 0
   const db = useDb()
   const watches = await enabledWatchesWithChannels()
   const rows = await db.select().from(schema.releases).where(inArray(schema.releases.id, releaseIds))
   let created = 0
   for (const row of rows) {
-    for (const { watch, channelIds } of watches) {
+    for (const { watch, routes } of watches) {
       const result = matchRelease(watch.rules, watch.filters, row)
       if (!result.matched) continue
-      if (await createAlert(watch, channelIds, { kind: 'release', subjectKey: `${row.repo}@${row.tag}`, releaseId: row.id, matchedBy: result.by })) created++
+      if (await createAlert(watch, routes, { kind: 'release' }, { kind: 'release', subjectKey: `${row.repo}@${row.tag}`, releaseId: row.id, matchedBy: result.by })) created++
     }
   }
+  return created
+}
+
+export async function dispatchReleaseAlerts(releaseIds: string[]) {
+  const created = await createReleaseAlerts(releaseIds)
   if (created) await processDeliveries()
   return created
 }
@@ -157,9 +182,16 @@ function releaseAlertItem(row: typeof schema.releases.$inferSelect, watchName: s
   }
 }
 
-async function loadAlertItems(alertIds: string[]): Promise<Map<string, AlertItem>> {
+interface LoadedAlert {
+  item: AlertItem
+  watchId: string
+  // What routes are checked against.
+  subject: RouteSubject
+}
+
+async function loadAlerts(alertIds: string[]): Promise<Map<string, LoadedAlert>> {
   const db = useDb()
-  const out = new Map<string, AlertItem>()
+  const out = new Map<string, LoadedAlert>()
   if (!alertIds.length) return out
   const rows = await db
     .select({ alert: schema.alerts, watchName: schema.watches.name, cve: schema.cves, release: schema.releases })
@@ -169,8 +201,13 @@ async function loadAlertItems(alertIds: string[]): Promise<Map<string, AlertItem
     .leftJoin(schema.releases, eq(schema.releases.id, schema.alerts.releaseId))
     .where(inArray(schema.alerts.id, alertIds))
   for (const r of rows) {
-    if (r.cve && r.alert.kind !== 'release') out.set(r.alert.id, cveAlertItem(r.cve, r.alert.kind, r.watchName, r.alert.matchedBy))
-    else if (r.release) out.set(r.alert.id, releaseAlertItem(r.release, r.watchName, r.alert.matchedBy))
+    const watchId = r.alert.watchId
+    if (r.cve && r.alert.kind !== 'release') {
+      out.set(r.alert.id, { watchId, item: cveAlertItem(r.cve, r.alert.kind, r.watchName, r.alert.matchedBy), subject: { kind: r.alert.kind, cve: toMatchable(r.cve) } })
+    }
+    else if (r.release) {
+      out.set(r.alert.id, { watchId, item: releaseAlertItem(r.release, r.watchName, r.alert.matchedBy), subject: { kind: 'release' } })
+    }
   }
   return out
 }
@@ -198,6 +235,15 @@ export async function sendToChannelRow(channel: ChannelRow, items: AlertItem[], 
   return result
 }
 
+// Message templates by "watchId:channelId" for the given channels.
+async function loadTemplates(channelIds: string[]): Promise<Map<string, string | null>> {
+  const rows = await useDb()
+    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId, template: schema.watchChannels.template })
+    .from(schema.watchChannels)
+    .where(and(inArray(schema.watchChannels.channelId, channelIds), isNotNull(schema.watchChannels.template)))
+  return new Map(rows.map(r => [`${r.watchId}:${r.channelId}`, r.template]))
+}
+
 // Sends due deliveries, grouped per channel so a burst becomes one message.
 export async function processDeliveries() {
   const db = useDb()
@@ -211,7 +257,8 @@ export async function processDeliveries() {
     .limit(500)
   if (!due.length) return 0
 
-  const items = await loadAlertItems([...new Set(due.map(d => d.delivery.alertId))])
+  const alerts = await loadAlerts([...new Set(due.map(d => d.delivery.alertId))])
+  const templates = await loadTemplates([...new Set(due.map(d => d.channel.id))])
   const byChannel = new Map<string, typeof due>()
   for (const d of due) {
     const list = byChannel.get(d.channel.id) ?? []
@@ -229,7 +276,11 @@ export async function processDeliveries() {
     }
     for (let i = 0; i < group.length; i += 10) {
       const chunk = group.slice(i, i + 10)
-      const chunkItems = chunk.map(c => items.get(c.delivery.alertId)).filter((x): x is AlertItem => Boolean(x))
+      // The template belongs to the watch and channel pair, and a chunk can mix watches.
+      const chunkItems = chunk.flatMap((c) => {
+        const alert = alerts.get(c.delivery.alertId)
+        return alert ? [{ ...alert.item, template: templates.get(`${alert.watchId}:${c.channel.id}`) ?? null }] : []
+      })
       if (!chunkItems.length) continue
       const intro = chunkItems.length > 1 ? `${chunkItems.length} new alerts` : undefined
       let result
@@ -260,17 +311,25 @@ export async function processDeliveries() {
   return sent
 }
 
-// Daily digests go out at each watch's chosen UTC hour.
-export async function processDigests(now = new Date()) {
+// Digests go out at each watch's chosen UTC hour. Every alert with `digest = true` is
+// sent here, whatever the watch's mode is now: a daily watch collects them, and an
+// instant watch has them when its mode was switched or when triage downgrades an alert
+// to the digest. `send` is a seam for tests.
+export async function processDigests(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow) {
   const db = useDb()
   const hour = now.getUTCHours()
   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const pendingDigest = db.select({ one: sql`1` }).from(schema.alerts).where(and(
+    eq(schema.alerts.watchId, schema.watches.id),
+    eq(schema.alerts.digest, true),
+    isNull(schema.alerts.digestSentAt),
+  ))
   const watches = await db.select().from(schema.watches).where(and(
-    eq(schema.watches.mode, 'daily'),
     eq(schema.watches.digestHour, hour),
     notSuspended(schema.watches.userId),
     // Typed operators, not a raw sql template: postgres.js cannot send a bare Date.
     or(isNull(schema.watches.lastDigestAt), lt(schema.watches.lastDigestAt, dayStart)),
+    or(eq(schema.watches.mode, 'daily'), exists(pendingDigest)),
   ))
   for (const watch of watches) {
     const pending = await db.select({ id: schema.alerts.id }).from(schema.alerts).where(and(
@@ -280,12 +339,16 @@ export async function processDigests(now = new Date()) {
     ))
     await db.update(schema.watches).set({ lastDigestAt: now }).where(eq(schema.watches.id, watch.id))
     if (!pending.length) continue
-    const items = [...(await loadAlertItems(pending.map(p => p.id))).values()]
-    const channels = await db.select({ channel: schema.channels }).from(schema.watchChannels)
+    const alerts = [...(await loadAlerts(pending.map(p => p.id))).values()]
+    const links = await db.select({ channel: schema.channels, conditions: schema.watchChannels.conditions, template: schema.watchChannels.template }).from(schema.watchChannels)
       .innerJoin(schema.channels, eq(schema.channels.id, schema.watchChannels.channelId))
       .where(and(eq(schema.watchChannels.watchId, watch.id), isNull(schema.channels.disabledAt)))
-    for (const { channel } of channels) {
-      await sendToChannelRow(channel, items, `Daily digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)
+    for (const { channel, conditions, template } of links) {
+      // Each channel gets the part of the digest its route lets through.
+      const route = storedConditions(conditions)
+      const items = alerts.filter(a => routeAllows(route, a.subject)).map(a => ({ ...a.item, template }))
+      if (!items.length) continue
+      await send(channel, items, `Daily digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)
     }
     await db.update(schema.alerts).set({ digestSentAt: now }).where(inArray(schema.alerts.id, pending.map(p => p.id)))
   }

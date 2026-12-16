@@ -1,0 +1,178 @@
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Condition } from '../../shared/conditions'
+import { defaultFilters } from '../../shared/types'
+import { createCveAlerts, createReleaseAlerts, processDigests } from '../../server/utils/dispatch'
+import type { AlertItem, SendResult } from '../../server/utils/channels'
+import { schema, useDb } from '../../server/utils/db'
+
+// Talks to the database directly, so it needs the same URL the app uses:
+//   NUXT_DATABASE_URL=postgres://... pnpm test:db
+// Nothing is sent: deliveries are only counted, and digests go to a stand-in sender.
+// Everything it creates hangs off one throwaway user and is removed with that user.
+const run = process.env.NUXT_DATABASE_URL || process.env.DATABASE_URL ? describe : describe.skip
+
+const tag = `zzroute${Date.now().toString(36)}`
+const cveId = `CVE-2099-${Date.now() % 100000}`
+
+const critical: Condition = { field: 'severity', op: 'gte', value: 'critical' }
+const localOnly: Condition = { field: 'attackVector', op: 'eq', value: 'local' }
+const onlyCves: Condition = { field: 'kind', op: 'eq', value: 'cve' }
+
+run('channel routes and digests', () => {
+  const db = useDb()
+  let userId: string
+  const channelIds: Record<'a' | 'b' | 'c', string> = { a: '', b: '', c: '' }
+  const watchIds: string[] = []
+  let releaseId: string
+
+  beforeAll(async () => {
+    const [user] = await db.insert(schema.users).values({ provider: 'test', providerId: tag, name: tag }).returning()
+    userId = user!.id
+    for (const key of ['a', 'b', 'c'] as const) {
+      const [channel] = await db.insert(schema.channels).values({ userId, type: 'slack', name: `${tag}-${key}`, secret: 'unused', hint: 'unused' }).returning()
+      channelIds[key] = channel!.id
+    }
+    await db.insert(schema.cves).values({
+      id: cveId,
+      state: 'PUBLISHED',
+      title: `Probe ${tag}`,
+      description: `A probe for ${tag}`,
+      publishedAt: new Date(),
+      cvssScore: 9.8,
+      cvssSeverity: 'CRITICAL',
+      cvssVector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+      cvssAv: 'N',
+      cvssAc: 'L',
+      cvssPr: 'N',
+      cvssUi: 'N',
+      cvssScope: 'U',
+      haystack: tag,
+    })
+    const [release] = await db.insert(schema.releases).values({ repo: `${tag}/app`, tag: 'v1.0.0', title: 'v1.0.0', url: 'https://example.com', publishedAt: new Date() }).returning()
+    releaseId = release!.id
+  })
+
+  afterAll(async () => {
+    if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
+    await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
+    if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
+  })
+
+  async function makeWatch(mode: 'instant' | 'daily', digestHour: number, links: { key: 'a' | 'b' | 'c', conditions?: Condition[], template?: string }[], rule: { type: 'keyword', value: string } | { type: 'repo', value: string } = { type: 'keyword', value: tag }) {
+    const [watch] = await db.insert(schema.watches).values({ userId, name: `${tag}-${mode}`, rules: [rule], filters: defaultFilters, mode, digestHour }).returning()
+    watchIds.push(watch!.id)
+    await db.insert(schema.watchChannels).values(links.map(l => ({ watchId: watch!.id, channelId: channelIds[l.key], conditions: l.conditions ?? [], template: l.template ?? null })))
+    return watch!.id
+  }
+
+  async function deliveredChannels(watchId: string): Promise<string[]> {
+    const rows = await db.select({ channelId: schema.deliveries.channelId }).from(schema.deliveries)
+      .innerJoin(schema.alerts, eq(schema.alerts.id, schema.deliveries.alertId))
+      .where(eq(schema.alerts.watchId, watchId))
+    return rows.map(r => r.channelId).sort()
+  }
+
+  // Hours no other watch in this database uses, and not the current one, so the app's own
+  // digest task never touches what this test creates and this test never takes someone
+  // else's digest for the stand-in sender.
+  async function quietHours(count: number): Promise<number[]> {
+    const used = new Set((await db.selectDistinct({ hour: schema.watches.digestHour }).from(schema.watches)).map(r => r.hour))
+    const now = new Date().getUTCHours()
+    const free = Array.from({ length: 24 }, (_, h) => h).filter(h => !used.has(h) && Math.abs(h - now) > 1 && Math.abs(h - now) < 23)
+    if (free.length < count) throw new Error('no free digest hour in this database')
+    return free.slice(0, count)
+  }
+
+  const sender = () => vi.fn(async (_channel: typeof schema.channels.$inferSelect, _items: AlertItem[], _intro?: string): Promise<SendResult> => ({ ok: true, permanent: false }))
+
+  it('creates deliveries only for channels whose route lets a CVE through', async () => {
+    const watchId = await makeWatch('instant', 7, [
+      { key: 'a', conditions: [critical] },
+      { key: 'b', conditions: [localOnly] },
+      { key: 'c' },
+    ])
+    expect(await createCveAlerts([cveId], 'cve')).toBeGreaterThanOrEqual(1)
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
+    const alerts = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alerts).toHaveLength(1)
+  })
+
+  it('still records the alert when no route accepts it', async () => {
+    const watchId = await makeWatch('instant', 7, [{ key: 'b', conditions: [localOnly] }])
+    await createCveAlerts([cveId], 'kev')
+    expect(await deliveredChannels(watchId)).toEqual([])
+    expect(await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))).toHaveLength(1)
+  })
+
+  it('applies only the kind condition to a release', async () => {
+    const watchId = await makeWatch('instant', 7, [
+      { key: 'a', conditions: [critical] },
+      { key: 'b', conditions: [onlyCves] },
+      { key: 'c' },
+    ], { type: 'repo', value: `${tag}/app` })
+    expect(await createReleaseAlerts([releaseId])).toBeGreaterThanOrEqual(1)
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
+  })
+
+  it('a route that no longer validates sends everything', async () => {
+    const watchId = await makeWatch('instant', 7, [{ key: 'a' }, { key: 'b' }])
+    await db.update(schema.watchChannels).set({ conditions: [{ field: 'removed', op: 'eq', value: 'x' }] as never })
+      .where(eq(schema.watchChannels.watchId, watchId))
+    await createCveAlerts([cveId], 'cve')
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.b].sort())
+  })
+
+  it('filters a daily digest per channel and carries the template', async () => {
+    const [hour] = await quietHours(1) as [number]
+    const watchId = await makeWatch('daily', hour, [
+      { key: 'a', conditions: [critical], template: '{{id}} {{score}}' },
+      { key: 'b', conditions: [localOnly] },
+      { key: 'c' },
+    ])
+    await createCveAlerts([cveId], 'cve')
+    expect(await deliveredChannels(watchId)).toEqual([])
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert).toMatchObject({ digest: true, digestSentAt: null })
+
+    const send = sender()
+    await processDigests(new Date(Date.UTC(2031, 0, 5, hour, 5)), send)
+    const sent = new Map(send.mock.calls.map(([channel, items]) => [channel.id, items]))
+    expect([...sent.keys()].sort()).toEqual([channelIds.a, channelIds.c].sort())
+    expect(sent.get(channelIds.a)![0]).toMatchObject({ id: cveId, template: '{{id}} {{score}}' })
+    expect(sent.get(channelIds.c)![0]).toMatchObject({ id: cveId, template: null })
+    const [after] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(after!.digestSentAt).not.toBeNull()
+  })
+
+  it('sends the digest alerts of an instant watch at its digest hour', async () => {
+    const [hour, otherHour] = await quietHours(2) as [number, number]
+    const watchId = await makeWatch('instant', hour, [{ key: 'a' }])
+    // What a downgrade from instant to the digest (or a switch from daily to instant) leaves behind.
+    await db.insert(schema.alerts).values({ watchId, kind: 'cve', subjectKey: cveId, cveId, matchedBy: 'test', digest: true })
+
+    const send = sender()
+    await processDigests(new Date(Date.UTC(2031, 0, 6, otherHour, 0)), send)
+    expect(send).not.toHaveBeenCalled()
+
+    await processDigests(new Date(Date.UTC(2031, 0, 6, hour, 0)), send)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]![2]).toContain('1 alert')
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert!.digestSentAt).not.toBeNull()
+
+    // Nothing left: the next day it is not picked up again.
+    await processDigests(new Date(Date.UTC(2031, 0, 7, hour, 0)), send)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves an instant watch without pending digest alerts alone', async () => {
+    const [hour] = await quietHours(1) as [number]
+    const watchId = await makeWatch('instant', hour, [{ key: 'a' }])
+    const send = sender()
+    await processDigests(new Date(Date.UTC(2031, 0, 8, hour, 0)), send)
+    expect(send).not.toHaveBeenCalled()
+    const [watch] = await db.select().from(schema.watches).where(eq(schema.watches.id, watchId))
+    expect(watch!.lastDigestAt).toBeNull()
+  })
+})

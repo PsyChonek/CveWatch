@@ -13,6 +13,6 @@ export default defineEventHandler(async (event) => {
     .set({ ...watchValues(input), updatedAt: new Date() })
     .where(eq(schema.watches.id, watch.id))
     .returning()
-  await setWatchChannels(watch.id, channelIds)
-  return { ...updated!, channelIds }
+  const routes = await setWatchChannels(watch.id, channelIds, input.routes)
+  return { ...updated!, channelIds, routes }
 })

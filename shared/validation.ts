@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { conditionFields, conditionOps, conditionProblem } from './conditions'
 import { feedMaxPage } from './paging'
 import { cveSorts } from './cve-filters'
+import { maxTemplateLength, unknownPlaceholders } from './template'
 import { channelTypes, ecosystems } from './types'
 
 const term = z.string().trim().min(2).max(100)
@@ -28,6 +29,23 @@ export const conditionSchema = z.object({
 })
 export const conditionsSchema = z.array(conditionSchema).max(20)
 
+// Blank means no template. A placeholder we do not know is a typo, so say so on save.
+export const templateSchema = z.string().trim().max(maxTemplateLength)
+  .nullable()
+  .transform(text => text || null)
+  .superRefine((text, ctx) => {
+    const unknown = text ? unknownPlaceholders(text) : []
+    if (unknown.length) ctx.addIssue({ code: 'custom', message: `Unknown placeholder: ${unknown.map(name => `{{${name}}}`).join(', ')}` })
+  })
+  .default(null)
+
+// Which of a watch's alerts one linked channel gets, and how its message reads.
+export const channelRouteSchema = z.object({
+  channelId: z.uuid(),
+  conditions: conditionsSchema.default([]),
+  template: templateSchema,
+})
+
 export const filtersSchema = z.object({
   minCvss: z.number().min(0).max(10).nullable(),
   includeUnscored: z.boolean(),
@@ -50,6 +68,17 @@ export const watchInputSchema = z.object({
   mode: z.enum(['instant', 'daily']),
   digestHour: z.number().int().min(0).max(23),
   channelIds: z.array(z.uuid()).max(20),
+  // Optional per-channel route; a linked channel without an entry gets everything in the default text.
+  routes: z.array(channelRouteSchema).max(20).default([]),
+}).superRefine((watch, ctx) => {
+  const linked = new Set(watch.channelIds)
+  const seen = new Set<string>()
+  watch.routes.forEach((route, index) => {
+    if (!linked.has(route.channelId) || seen.has(route.channelId)) {
+      ctx.addIssue({ code: 'custom', message: 'Each route must belong to a different linked channel', path: ['routes', index, 'channelId'] })
+    }
+    seen.add(route.channelId)
+  })
 })
 export type WatchInput = z.infer<typeof watchInputSchema>
 

@@ -1,3 +1,5 @@
+import { renderTemplate } from '../../shared/template'
+import type { TemplateEscaping } from '../../shared/template'
 import type { ChannelType } from '../../shared/types'
 import { hmacSha256 } from './crypto'
 import { assertPublicHttpsUrl, safePostJson } from './safe-http'
@@ -25,6 +27,9 @@ export interface AlertItem {
   watchName: string
   matchedBy: string
   publishedAt: string | null
+  // The route's message template for this channel (shared/template.ts), set when the
+  // delivery is built. Each channel type renders and escapes it itself.
+  template?: string | null
 }
 
 export interface SendResult {
@@ -95,14 +100,38 @@ function escapeSlack(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
+// Discord and Teams read markdown. Backslashes stop a CVE title from turning into a link
+// or bold text; the template's own text keeps its markdown.
+function escapeMarkdown(text: string): string {
+  return text.replace(/[\\*_~`|>[\]]/g, '\\$&')
+}
+
+// Template escaping per channel. Slack and Telegram also escape the template's own text:
+// stray markup there is misread by Slack and rejected by Telegram (HTTP 400 is permanent).
+const slackEscaping: TemplateEscaping = { value: escapeSlack, literal: escapeSlack }
+const telegramEscaping: TemplateEscaping = { value: escapeHtml, literal: escapeHtml }
+const markdownEscaping: TemplateEscaping = { value: escapeMarkdown, literal: text => text }
+
+// Longest template text per alert, in characters after escaping, sized to each service's
+// message limit with room for the headline.
+const bodyLimit = { slack: 2000, discord: 1500, teams: 1500, telegram: 600, webhook: 1000 } as const
+
+// The template's text for one alert, or null to use the built-in body.
+function templateBody(item: AlertItem, escaping: TemplateEscaping, max: number): string | null {
+  if (!item.template) return null
+  return renderTemplate(item.template, item, escaping, max).trim() || null
+}
+
 export function formatSlack(items: AlertItem[], intro?: string) {
   const blocks: unknown[] = []
   if (intro) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*${escapeSlack(intro)}*` } })
   for (const item of items.slice(0, 15)) {
+    const body = templateBody(item, slackEscaping, bodyLimit.slack)
     const lines = [
       `*<${item.url}|${escapeSlack(headline(item))}>*`,
-      escapeSlack(truncate(item.title || item.summary, 280)),
-      ...facts(item).map(([k, v]) => `${k}: ${escapeSlack(v)}`),
+      ...(body !== null
+        ? [body]
+        : [escapeSlack(truncate(item.title || item.summary, 280)), ...facts(item).map(([k, v]) => `${k}: ${escapeSlack(v)}`)]),
     ]
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: truncate(lines.join('\n'), 2900) } })
   }
@@ -114,14 +143,17 @@ export function formatDiscord(items: AlertItem[], intro?: string) {
   return {
     content: intro ? truncate(intro, 1900) : undefined,
     allowed_mentions: { parse: [] },
-    embeds: items.slice(0, 10).map(item => ({
-      title: truncate(headline(item), 250),
-      url: item.url,
-      description: truncate(item.title || item.summary, 1500),
-      color: severityColor[item.severity ?? ''] ?? 0x5A5F66,
-      fields: facts(item).map(([name, value]) => ({ name, value: truncate(value, 1000), inline: false })),
-      timestamp: item.publishedAt ?? undefined,
-    })),
+    embeds: items.slice(0, 10).map((item) => {
+      const body = templateBody(item, markdownEscaping, bodyLimit.discord)
+      return {
+        title: truncate(headline(item), 250),
+        url: item.url,
+        description: body ?? truncate(item.title || item.summary, 1500),
+        color: severityColor[item.severity ?? ''] ?? 0x5A5F66,
+        fields: body === null ? facts(item).map(([name, value]) => ({ name, value: truncate(value, 1000), inline: false })) : undefined,
+        timestamp: item.publishedAt ?? undefined,
+      }
+    }),
   }
 }
 
@@ -129,11 +161,18 @@ export function formatTeams(items: AlertItem[], intro?: string) {
   const body: unknown[] = []
   if (intro) body.push({ type: 'TextBlock', text: intro, weight: 'Bolder', size: 'Medium', wrap: true })
   for (const item of items.slice(0, 15)) {
-    body.push(
-      { type: 'TextBlock', text: `[${headline(item)}](${item.url})`, weight: 'Bolder', wrap: true, separator: true },
-      { type: 'TextBlock', text: truncate(item.title || item.summary, 400), wrap: true },
-      { type: 'FactSet', facts: facts(item).map(([title, value]) => ({ title, value })) },
-    )
+    const text = templateBody(item, markdownEscaping, bodyLimit.teams)
+    body.push({ type: 'TextBlock', text: `[${headline(item)}](${item.url})`, weight: 'Bolder', wrap: true, separator: true })
+    if (text !== null) {
+      // Teams treats a single newline as a space, a blank line as a break.
+      body.push({ type: 'TextBlock', text: text.replace(/\r?\n/g, '\n\n'), wrap: true })
+    }
+    else {
+      body.push(
+        { type: 'TextBlock', text: truncate(item.title || item.summary, 400), wrap: true },
+        { type: 'FactSet', facts: facts(item).map(([title, value]) => ({ title, value })) },
+      )
+    }
   }
   return {
     type: 'message',
@@ -144,22 +183,39 @@ export function formatTeams(items: AlertItem[], intro?: string) {
   }
 }
 
+const telegramMax = 4000
+
 export function formatTelegram(items: AlertItem[], intro?: string): string {
   const parts: string[] = []
   if (intro) parts.push(`<b>${escapeHtml(intro)}</b>`)
+  let length = parts.join('').length
+  let fitted = 0
   for (const item of items.slice(0, 10)) {
-    parts.push([
+    const body = templateBody(item, telegramEscaping, bodyLimit.telegram)
+    const part = [
       `<b><a href="${escapeHtml(item.url)}">${escapeHtml(headline(item))}</a></b>`,
-      escapeHtml(truncate(item.title || item.summary, 300)),
-      ...facts(item).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`),
-    ].join('\n'))
+      ...(body !== null
+        ? [body]
+        : [escapeHtml(truncate(item.title || item.summary, 300)), ...facts(item).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)]),
+    ].join('\n')
+    // Whole alerts only: cutting the text could end inside a tag or an entity, and Telegram rejects the message.
+    // The margin keeps room for the "and N more" line.
+    if (fitted > 0 && length + part.length + 2 > telegramMax - 40) break
+    parts.push(part)
+    length += part.length + 2
+    fitted++
   }
-  if (items.length > 10) parts.push(`and ${items.length - 10} more`)
-  return truncate(parts.join('\n\n'), 4000)
+  if (items.length > fitted) parts.push(`and ${items.length - fitted} more`)
+  return parts.join('\n\n')
 }
 
+// The payload stays complete; a route's template only adds a `text` field to each item.
 export function formatWebhook(items: AlertItem[], intro?: string) {
-  return { event: intro ? 'digest' : 'alert', message: intro ?? null, items, sentAt: new Date().toISOString() }
+  const payloadItems = items.map(({ template, ...item }) => {
+    const text = template ? renderTemplate(template, item, undefined, bodyLimit.webhook).trim() : ''
+    return text ? { ...item, text } : item
+  })
+  return { event: intro ? 'digest' : 'alert', message: intro ?? null, items: payloadItems, sentAt: new Date().toISOString() }
 }
 
 // Signature headers for generic webhooks (format in docs/webhooks.md). The timestamp is

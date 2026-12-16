@@ -1,4 +1,6 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
+import type { ChannelRoute } from '../../shared/routes'
+import { storedConditions } from '../../shared/routes'
 import type { WatchInput } from '../../shared/validation'
 import { useDb, schema } from './db'
 
@@ -22,10 +24,26 @@ export async function ownChannelIds(userId: string, ids: string[]): Promise<stri
   return rows.map(r => r.id)
 }
 
-export async function setWatchChannels(watchId: string, channelIds: string[]) {
+// Links the watch to its channels and returns the stored routes. A channel without an
+// entry in `routes` gets every alert in the default text.
+export async function setWatchChannels(watchId: string, channelIds: string[], routes: WatchInput['routes'] = []): Promise<ChannelRoute[]> {
   const db = useDb()
   await db.delete(schema.watchChannels).where(eq(schema.watchChannels.watchId, watchId))
-  if (channelIds.length) await db.insert(schema.watchChannels).values(channelIds.map(channelId => ({ watchId, channelId })))
+  if (!channelIds.length) return []
+  const byChannel = new Map(routes.map(r => [r.channelId, r]))
+  const links = channelIds.map(channelId => ({
+    watchId,
+    channelId,
+    conditions: byChannel.get(channelId)?.conditions ?? [],
+    template: byChannel.get(channelId)?.template ?? null,
+  }))
+  await db.insert(schema.watchChannels).values(links)
+  return routesOf(links)
+}
+
+// Every linked channel with its route, in the shape the API sends and accepts.
+export function routesOf(links: { channelId: string, conditions: unknown, template: string | null }[]): ChannelRoute[] {
+  return links.map(l => ({ channelId: l.channelId, conditions: storedConditions(l.conditions), template: l.template }))
 }
 
 export function watchValues(input: WatchInput) {
