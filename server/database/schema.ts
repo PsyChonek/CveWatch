@@ -50,6 +50,9 @@ export const watches = pgTable('watches', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
+  // A name the user (or their AI agent) picks to find the watch again, for example
+  // "stack:api-prod". Unique per user; MCP upsert_watch creates or updates by it.
+  key: text('key'),
   enabled: boolean('enabled').notNull().default(true),
   rules: jsonb('rules').$type<WatchRule[]>().notNull(),
   filters: jsonb('filters').$type<WatchFilters>().notNull(),
@@ -59,7 +62,10 @@ export const watches = pgTable('watches', {
   lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, t => [index('watches_user_idx').on(t.userId)])
+}, t => [
+  index('watches_user_idx').on(t.userId),
+  uniqueIndex('watches_user_key_uq').on(t.userId, t.key).where(sql`${t.key} is not null`),
+])
 
 export const watchChannels = pgTable('watch_channels', {
   watchId: uuid('watch_id').notNull().references(() => watches.id, { onDelete: 'cascade' }),

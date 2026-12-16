@@ -30,6 +30,7 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.166",
     "@iconify-json/simple-icons": "^1.2.107",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/ui": "^4.13.2",
     "@nuxtjs/i18n": "^10.8.0",
     "@scure/bip39": "^2.5.0",

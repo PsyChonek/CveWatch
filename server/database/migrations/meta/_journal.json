@@ -64,6 +64,13 @@
       "when": 1797451418327,
       "tag": "0008_api_tokens_and_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797457166476,
+      "tag": "0009_watch_keys",
+      "breakpoints": true
     }
   ]
 }
