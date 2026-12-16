@@ -34,6 +34,7 @@ You describe your stack as rules, add filters, and pick where alerts go. CVEWatc
 - **Instant or daily.** Each watch alerts right away or once a day at the hour you choose. A burst of matches becomes one message per channel.
 - **Routes and message text per channel.** Send only high severity or newly exploited CVEs to the urgent channel and everything else to a quieter one, using the same conditions as the filters. Each channel can also use its own message text, filled in from a fixed list of variables such as the CVE id, score and affected products.
 - **Signed webhooks.** Generic webhooks carry an HMAC-SHA256 signature over a timestamp and the body, so receivers can reject forged and replayed requests ([format and verification](docs/webhooks.md)). Channel URLs and chat ids are encrypted at rest.
+- **API tokens.** Create a personal token (`cvw_...`, read or read and write, with an optional expiry) on the API tokens page and call the stable `/api/v1` with it: CVE search, the KEV list, your watches, channels and alerts, and your usage. The [OpenAPI 3.1 description](https://cve.vazac.dev/api/v1/openapi.json) is public. Calls are fair-use limited per account, not per token (a per-minute burst plus daily counts for reads, previews and writes), and alerts sent to your channels never count against them.
 - **Source freshness in the open.** Every CVE has its own page, and [/status](https://cve.vazac.dev/status) shows when each source last updated. Each channel can get a weekly check-in, so silence means "nothing matched", not "something broke".
 
 <div align="center">
@@ -102,6 +103,8 @@ pnpm dev
 ```
 
 Sign in locally with `http://localhost:3000/auth/dev?name=alice` (dev builds only). The first boot backfills `NUXT_BACKFILL_DAYS` days of CVE records.
+
+The limits per plan are defaults in `shared/entitlements.ts`. Override any of them without code through `NUXT_LIMITS_<PLAN>_<LIMIT>`, for example `NUXT_LIMITS_FREE_READS_PER_DAY=5000` or `NUXT_LIMITS_SUPPORTER_ACTIVE_TOKENS=50` (limits: `BURST_PER_MINUTE`, `READS_PER_DAY`, `HEAVY_PER_DAY`, `WRITES_PER_DAY`, `ACTIVE_TOKENS`). There is no billing: an admin moves a user to the supporter plan from the admin users page.
 
 The admin page at `/app/admin` (system facts, usage per user, API calls, task runs and errors, database sizes, run a task now) is open to the accounts listed in `NUXT_ADMIN_USERS` as `provider:providerId`. The example `.env` lists `dev:admin`, so `/auth/dev?name=admin` gets in.
 
