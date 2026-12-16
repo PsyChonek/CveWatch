@@ -10,6 +10,14 @@ updates:
       dependencies:
         patterns: ['*']
         update-types: [minor, patch]
+    ignore:
+      # Types must match the runtime: Node 24 in the Dockerfile and CI. Move all three together.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # TypeScript 7 (native) drops the JS API vue-tsc 3.4 loads (typescript/lib/tsc), so
+      # nuxt typecheck cannot run. Lift once vue-tsc supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   # Workflow actions are pinned by version; keep them current.
   - package-ecosystem: github-actions

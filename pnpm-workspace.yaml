@@ -9,6 +9,9 @@ overrides:
   # audit should stay clean so a real runtime advisory stands out.
   tar@<8.0.2: ^8.0.2
   minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  # drizzle-kit's schema loader (@esbuild-kit) pins an esbuild with a dev-server advisory
+  # (GHSA-67mh-4wv8-2f99); it only transforms schema.ts, so a patched esbuild is a drop-in.
+  esbuild@<=0.24.2: ^0.25.0
 minimumReleaseAgeExclude:
   - '@vue/language-core@3.4.2'
   - vue-tsc@3.4.2
