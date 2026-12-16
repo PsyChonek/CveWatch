@@ -214,6 +214,14 @@ const watchLink = computed(() => {
         :value="cve.kevAddedAt ? t('cve.kevSince', { date: date(cve.kevAddedAt) }) : t('cve.kevNo')"
       />
     </dl>
+    <p class="mt-2 text-sm">
+      <NuxtLink
+        :to="localePath({ path: '/guide', hash: '#cvss' })"
+        class="link"
+      >
+        {{ t('cve.scoresHelp') }}
+      </NuxtLink>
+    </p>
 
     <div class="mt-6 grid gap-8 lg:grid-cols-[1fr_18rem]">
       <div class="min-w-0 space-y-8">

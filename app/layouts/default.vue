@@ -19,6 +19,7 @@ const nav = computed(() => [
   { to: localePath('/kev'), label: t('nav.kev') },
   { to: localePath('/stats'), label: t('nav.stats') },
   { to: localePath('/status'), label: t('nav.status') },
+  { to: localePath('/guide'), label: t('nav.guide') },
 ])
 
 const otherLocale = computed(() => locales.value.find(l => l.code !== locale.value))
@@ -55,13 +56,13 @@ const analyticsSrc = config.public.analytics.src
         </NuxtLink>
         <nav
           :aria-label="t('nav.main')"
-          class="order-last -mx-2.5 flex w-full gap-1 text-sm sm:order-none sm:mx-0 sm:w-auto"
+          class="order-last -mx-1.5 flex w-[calc(100%+0.75rem)] gap-0.5 overflow-x-auto text-sm sm:order-none sm:mx-0 sm:w-auto sm:gap-1 sm:overflow-visible"
         >
           <NuxtLink
             v-for="item in nav"
             :key="item.to"
             :to="item.to"
-            class="rounded-(--ui-radius) px-2.5 py-1.5 whitespace-nowrap text-(--ui-text-muted) hover:text-(--ui-text-highlighted)"
+            class="shrink-0 rounded-(--ui-radius) px-1.5 py-1.5 whitespace-nowrap text-(--ui-text-muted) sm:px-2.5 hover:text-(--ui-text-highlighted)"
             active-class="bg-(--ui-bg-accented) font-medium !text-(--ui-text-highlighted)"
           >
             {{ item.label }}
@@ -135,6 +136,10 @@ const analyticsSrc = config.public.analytics.src
               :to="localePath('/status')"
               class="hover:text-(--ui-text-highlighted)"
             >{{ t('nav.status') }}</NuxtLink>
+            <NuxtLink
+              :to="localePath('/guide')"
+              class="hover:text-(--ui-text-highlighted)"
+            >{{ t('nav.guide') }}</NuxtLink>
             <NuxtLink
               :to="localePath('/privacy')"
               class="hover:text-(--ui-text-highlighted)"

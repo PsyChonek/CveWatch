@@ -9,7 +9,8 @@
     "status": "Stav",
     "dashboard": "Nástěnka",
     "signIn": "Přihlásit",
-    "stats": "Statistiky"
+    "stats": "Statistiky",
+    "guide": "Návod"
   },
   "footer": {
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS, {names}",
@@ -97,6 +98,7 @@
     "epssPending": "Zatím bez skóre",
     "credits": "Zásluhy",
     "epssData": "Data EPSS",
+    "scoresHelp": "Co tato skóre znamenají?",
     "creditType": {
       "finder": "našel",
       "reporter": "nahlásil",
@@ -874,5 +876,218 @@
         "H": "Lze ji úplně vyřadit."
       }
     }
+  },
+  "guide": {
+    "metaTitle": "Jak používat CveWatch: pojmy, upozornění a ukázková sledování",
+    "metaDescription": "Co znamená CVE, CVSS, EPSS a CISA KEV, jak nastavit sledování a kanály, co dělat, když přijde upozornění, a ukázková sledování k převzetí.",
+    "title": "Jak CveWatch funguje",
+    "lead": "Co znamenají jednotlivé pojmy, jak nastavit upozornění a co dělat, když nějaké přijde.",
+    "toc": "Na této stránce",
+    "sections": {
+      "start": "Začínáme",
+      "terms": "Pojmy",
+      "act": "Když přijde upozornění",
+      "examples": "Ukázková sledování",
+      "search": "Hledání v přehledu",
+      "faq": "Otázky"
+    },
+    "steps": {
+      "channel": {
+        "title": "Přidejte kanál",
+        "body": "Kanál určuje, kam upozornění půjdou: webhook do Slacku, Discordu nebo Teams, chat v Telegramu nebo vlastní https endpoint. Pošlete si zkušební zprávu a ověřte, že dorazí.",
+        "link": "Otevřít kanály"
+      },
+      "watch": {
+        "title": "Vytvořte sledování",
+        "body": "Vypište produkty, balíčky a GitHub repozitáře, které provozujete, a filtry nastavte tak, aby k vám chodilo jen to podstatné. Náhled ukáže, co by sledování zachytilo za posledních 30 dní.",
+        "link": "Vytvořit sledování"
+      },
+      "act": {
+        "title": "Reagujte na upozornění",
+        "body": "Každé upozornění vede na stránku CVE se skóre, stavem zneužití, zasaženými verzemi a odkazy na opravu. Níže najdete, jak rozhodnout, co záplatovat dřív.",
+        "link": "Co dělat s upozorněním"
+      }
+    },
+    "termsLead": "Slova, na která narazíte v přehledu, na stránkách CVE a v upozorněních.",
+    "terms": {
+      "cve": {
+        "term": "CVE",
+        "body": "Common Vulnerabilities and Exposures. Veřejné označení jedné bezpečnostní chyby, například CVE-2021-44228. Záznam popisuje, co je zasažené, a odkazuje na bezpečnostní oznámení a opravy. CveWatch čte oficiální CVE List každých 5 minut.",
+        "example": "CVE-2021-44228 je chyba v Log4j, známější jako Log4Shell."
+      },
+      "ghsa": {
+        "term": "GHSA",
+        "body": "Bezpečnostní oznámení GitHubu s označením jako GHSA-jfh8-c2jp-5v3q. Uvádí přesný balíček a verze s opravou (npm, NuGet, Maven, pip a další). Většina odkazuje na CVE, některá ho nikdy nedostanou."
+      },
+      "cvss": {
+        "term": "Skóre CVSS",
+        "body": "Common Vulnerability Scoring System. Skóre od 0,0 do 10,0, které říká, jak vážné to je, když chybu někdo napadne: odkud se k ní dostane, jestli potřebuje účet nebo kliknutí uživatele a co tím získá. Neříká nic o tom, jestli ji někdo opravdu napadá.",
+        "example": "9,8 s vektorem útoku Síť, bez oprávnění a bez zásahu uživatele znamená, že na chybu může zaútočit kdokoli z internetu bez účtu. Stránka CVE skóre rozepisuje na tyto části."
+      },
+      "severity": {
+        "term": "Závažnost",
+        "body": "Skóre CVSS rozdělené do pásem: kritická 9,0 až 10,0, vysoká 7,0 až 8,9, střední 4,0 až 6,9, nízká 0,1 až 3,9."
+      },
+      "unscored": {
+        "term": "Bez skóre",
+        "body": "CVE zatím nemá skóre CVSS. Nové CVE často přijdou dřív, než je někdo ohodnotí, někdy o několik dní. Sledování s minimálním CVSS je přeskočí, pokud nezapnete „Zahrnout CVE, které ještě nemají skóre“."
+      },
+      "epss": {
+        "term": "EPSS",
+        "body": "Exploit Prediction Scoring System od FIRST. Pravděpodobnost, že chybu někdo zneužije v příštích 30 dnech, přepočítaná každý den. Většina CVE má méně než 1 %. Percentil říká, kolik CVE má skóre nižší.",
+        "example": "EPSS 45 % na 99. percentilu: téměř poloviční šance na útok do měsíce, víc než u 99 % všech CVE."
+      },
+      "kev": {
+        "term": "Zneužívané (CISA KEV)",
+        "body": "Katalog CISA Known Exploited Vulnerabilities obsahuje CVE, které útočníci prokazatelně zneužívají. Termín je lhůta pro federální úřady v USA a hodí se i pro všechny ostatní. Co je v KEV, záplatujte jako první."
+      },
+      "ransomware": {
+        "term": "Ransomware",
+        "body": "CISA ví, že se CVE používá v ransomwarových kampaních. Berte ji jako naléhavou i ve vnitřní síti."
+      },
+      "cwe": {
+        "term": "CWE",
+        "body": "Common Weakness Enumeration. Typ chyby, ze které zranitelnost vznikla, třeba CWE-79 cross-site scripting nebo CWE-89 SQL injection. Hodí se pro statistiky a filtrování přehledu."
+      },
+      "vendor": {
+        "term": "Výrobce a produkt",
+        "body": "Kdo software dělá a jak se jmenuje v záznamu CVE. Výrobci nejsou důslední: jedna chyba může být zapsaná pod jiným produktem, než čekáte. Proto vám CveWatch při přidání produktu do sledování nabídne i další názvy."
+      },
+      "package": {
+        "term": "Balíček a ekosystém",
+        "body": "Knihovna z registru balíčků (ekosystému), například npm, NuGet, Maven, pip, Go nebo Rust crates. Pravidla pro balíčky vycházejí z oznámení GitHubu a hledají přesný název balíčku."
+      },
+      "rejected": {
+        "term": "Zamítnuto",
+        "body": "CVE bylo staženo, většinou jako duplikát nebo proto, že nešlo o skutečnou zranitelnost. Můžete ho ignorovat."
+      },
+      "watch": {
+        "term": "Sledování",
+        "body": "Seznam toho, co provozujete (pravidla), plus filtry a nastavení doručení. Když nové CVE odpovídá sledování, pošle se upozornění do jeho kanálů. Sledování můžete mít víc, třeba jeden pro každý tým nebo systém."
+      },
+      "rule": {
+        "term": "Pravidlo",
+        "body": "Jeden řádek sledování: klíčové slovo, produkt (případně s výrobcem), balíček nebo GitHub repozitář. CVE odpovídá, když sedí kterékoli pravidlo. Klíčová slova a produkty se hledají jako celá slova, takže „iis“ najde „Microsoft IIS“, ale ne „iiscrypt“."
+      },
+      "filter": {
+        "term": "Filtr",
+        "body": "Zužuje shody: minimální CVSS, minimální EPSS, jen zneužívané nebo vyloučené výrazy. CVE musí odpovídat pravidlu a projít všemi filtry."
+      },
+      "channel": {
+        "term": "Kanál",
+        "body": "Kam upozornění chodí: Slack, Discord, Microsoft Teams, Telegram nebo vlastní webhook. Adresy webhooků ukládáme šifrovaně. Kanál, který opakovaně selhává, se vypne a stránka Kanály ukáže proč."
+      },
+      "delivery": {
+        "term": "Hned, nebo denní souhrn",
+        "body": "Hned pošle každou shodu, jakmile ji najdeme. Denní souhrn posbírá shody za den do jedné zprávy v hodinu, kterou si vyberete (v UTC)."
+      },
+      "heartbeat": {
+        "term": "Týdenní kontrola",
+        "body": "Volitelná krátká zpráva každé pondělí. Když přestane chodit, zkontrolujte kanál. Bez ní by tichý týden mohl znamenat rozbitý kanál stejně dobře jako žádná nová CVE."
+      },
+      "release": {
+        "term": "Upozornění na release",
+        "body": "Zpráva, když sledovaný GitHub repozitář vydá novou verzi (release). Bezpečnostní opravy často vyjdou v release o několik dní dřív, než se zveřejní CVE."
+      }
+    },
+    "actLead": "Ne každé CVE musíte řešit hned dnes. Jděte odshora: první skupina, která sedí, říká, jak rychle jednat.",
+    "when": "Kdy:",
+    "do": "Co dělat:",
+    "priorities": {
+      "kev": {
+        "title": "1. Zneužívané",
+        "when": "CVE je v CISA KEV nebo je označené jako používané v ransomwaru.",
+        "do": "záplatujte nebo zmírněte ještě dnes, nejdřív systémy dostupné z internetu."
+      },
+      "likely": {
+        "title": "2. Závažné a pravděpodobné",
+        "when": "kritická nebo vysoká závažnost a EPSS 10 % a víc.",
+        "do": "záplatujte tento týden. Většina CVE má pod 1 %, takže 10 % je vysoko nad běžnou hodnotou."
+      },
+      "severe": {
+        "title": "3. Závažné",
+        "when": "kritická nebo vysoká závažnost s nízkým EPSS, nebo zatím bez skóre.",
+        "do": "zařaďte do nejbližšího okna pro záplaty, dřív, pokud je systém vystavený do internetu. Za pár dní se podívejte znovu, skóre často přijde později."
+      },
+      "rest": {
+        "title": "4. Všechno ostatní",
+        "when": "střední nebo nízká závažnost.",
+        "do": "vyřešte v běžném cyklu aktualizací. Nejdřív si ověřte, jestli zasaženou funkci vůbec používáte."
+      }
+    },
+    "checklistTitle": "U každého upozornění",
+    "checklist": {
+      "versions": "Porovnejte zasažené verze na stránce CVE s verzí, kterou provozujete. CveWatch porovnává názvy, ne verze, takže upozornění se může týkat verze, kterou už máte za sebou.",
+      "fix": "Otevřete odkazy označené jako oprava, bulletin výrobce nebo poznámky k vydání. Najdete v nich opravenou verzi. U balíčků ukazuje stránka CVE rovnou „opraveno ve verzi“.",
+      "mitigate": "Oprava zatím není? Hledejte odkaz označený jako zmírnění. Běžná dočasná řešení: zablokovat přístup z internetu, vypnout zasaženou funkci, přidat pravidlo do WAF.",
+      "notAffected": "Netýká se vás a nikdy nebude? Přidejte do sledování vyloučený výraz, ať podobná upozornění přestanou chodit.",
+      "followKev": "Nechte zapnuté „Upozornit, když CISA označí shodu jako zneužívanou“. CVE, které jste odložili, se vám pak ozve, jakmile ji útočníci začnou používat."
+    },
+    "readTitle": "Vyzkoušejte si to na skutečném CVE",
+    "readBody": "Na stránce Log4Shell je všechno pohromadě: kritické skóre, vysoké EPSS, termín z KEV, značka ransomwaru, seznam zasažených produktů a odkazy na opravy.",
+    "readLink": "Otevřít CVE-2021-44228 (Log4Shell)",
+    "examplesLead": "Výchozí nastavení k převzetí. Názvy změňte na to, co provozujete vy.",
+    "why": "Proč:",
+    "seeInFeed": "Zobrazit CVE pro „{q}“ v přehledu",
+    "startWatch": "Založit toto sledování",
+    "examples": {
+      "web": {
+        "title": "Veřejný webový server",
+        "who": "Reverzní proxy nginx a Keycloak pro přihlašování.",
+        "why": "Pravidlo pro produkt zachytí CVE zapsané pod nginx, klíčové slovo najde Keycloak i v popisech. Minimální CVSS 7,0 odfiltruje šum a CVE bez skóre přesto projdou, protože ty naléhavé často přijdou dřív než jejich skóre."
+      },
+      "windows": {
+        "title": "Windows servery s IIS",
+        "who": "Weby a API běžící na IIS.",
+        "why": "Prosincová chyba v IIS (CVE-2026-142748) byla zapsaná pod .NET Framework, takže pravidlo jen pro IIS by ji nezachytilo. Když přidáváte produkt, převezměte i další názvy, které CveWatch nabídne."
+      },
+      "node": {
+        "title": "Aplikace v Node.js",
+        "who": "Backend postavený na balíčcích z npm.",
+        "why": "Pravidla pro balíčky hledají přesný název, takže express nezachytí express-session. Minimální EPSS 1 % skryje chyby, které nikdo nenapadá, a nová CVE bez EPSS přesto projdou. Pro takové riziko stačí denní souhrn."
+      },
+      "repo": {
+        "title": "Open source na vlastním serveru",
+        "who": "Provozujete Keycloak z releasů na GitHubu.",
+        "why": "Pravidlo pro repozitář zachytí CVE, která na repozitář odkazují. Upozornění na release vám řekne o nové verzi, často i s bezpečnostní opravou, ještě než vyjde CVE."
+      },
+      "exploited": {
+        "title": "Jen to, co útočníci už používají",
+        "who": "Malý tým, který nestíhá procházet každé CVE.",
+        "why": "S volbou „Jen CVE, o kterých se ví, že se zneužívají“ přijde zpráva až poté, co CISA útoky potvrdí. Málo šumu, ale žádné včasné varování, proto to kombinujte se širším denním souhrnem."
+      }
+    },
+    "searchLead": "Hledání v přehledu prochází název, popis, výrobce, produkty a balíčky. Kliknutím na příklad ho vyzkoušíte.",
+    "searches": {
+      "words": "Každé slovo se musí v záznamu někde vyskytovat. Počítají se i části slov, takže tohle najde chyby v PHP se vzdáleným spuštěním kódu (RCE).",
+      "phrase": "Uvozovky drží frázi pohromadě.",
+      "id": "Celé označení CVE nebo GHSA otevře přímo ten jeden záznam.",
+      "name": "Fungují i známé názvy jako Log4Shell.",
+      "filters": "Filtry (závažnost, EPSS, zneužívané, výrobce, produkt, CWE, data) jsou součástí adresy, takže si pohled můžete uložit do záložek nebo poslat kolegovi."
+    },
+    "searchFiltersLink": "Zneužívané za posledních 30 dní",
+    "faq": {
+      "missed": {
+        "q": "Proč mi nepřišlo upozornění?",
+        "a": "Nejčastější důvody:\nVýrobce chybu zapsal pod jiným názvem. Přidejte názvy, které CveWatch nabízí, nebo pravidlo s klíčovým slovem.\nVyřadil ji filtr. Nové CVE často ještě nemá CVSS, zapněte proto „Zahrnout CVE, které ještě nemají skóre“.\nKanál se vypnul po opakovaných chybách. Uvidíte to na stránce Kanály.\nNěkterý zdroj dat se zpožďuje. Stránka Stav ukazuje, kdy se který zdroj naposledy aktualizoval."
+      },
+      "noScore": {
+        "q": "Proč CVE nemá skóre?",
+        "a": "Kdo CVE zapisuje, nemusí skóre CVSS uvést. Často se doplní až po několika dnech. Do té doby CveWatch ukazuje „Bez skóre“."
+      },
+      "noEpss": {
+        "q": "Proč chybí EPSS?",
+        "a": "FIRST počítá EPSS jednou denně, takže nové CVE ho do dalšího dne nemá. Sledování s minimálním EPSS taková CVE propustí, abyste o ně nepřišli."
+      },
+      "versions": {
+        "q": "Ví CveWatch, jaké verze provozuji?",
+        "a": "Neví. Porovnává názvy, ne verze. Zasažené verze na stránce CVE si porovnejte se svými."
+      },
+      "free": {
+        "q": "Kolik to stojí?",
+        "a": "Je to zdarma. Stačí se přihlásit přes GitHub nebo Google, aby se vaše sledování a kanály uložily. E-mail po vás nechceme."
+      }
+    },
+    "moreHelp": "Pořád nevíte? Podívejte se na stránku {status} nebo založte issue na {github}."
   }
 }

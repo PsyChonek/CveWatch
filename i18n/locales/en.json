@@ -9,7 +9,8 @@
     "status": "Status",
     "dashboard": "Dashboard",
     "signIn": "Sign in",
-    "stats": "Statistics"
+    "stats": "Statistics",
+    "guide": "Guide"
   },
   "footer": {
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS, {names}",
@@ -97,6 +98,7 @@
     "epssPending": "Not scored yet",
     "credits": "Credits",
     "epssData": "EPSS data",
+    "scoresHelp": "What do these scores mean?",
     "creditType": {
       "finder": "found it",
       "reporter": "reported it",
@@ -874,5 +876,218 @@
         "H": "Can be taken down completely."
       }
     }
+  },
+  "guide": {
+    "metaTitle": "How to use CveWatch: terms, alerts and example watches",
+    "metaDescription": "What CVE, CVSS, EPSS and CISA KEV mean, how to set up watches and channels, what to do when an alert arrives, and example watches to copy.",
+    "title": "How CveWatch works",
+    "lead": "What the terms mean, how to set up alerts, and what to do when one arrives.",
+    "toc": "On this page",
+    "sections": {
+      "start": "Get started",
+      "terms": "Terms",
+      "act": "When an alert arrives",
+      "examples": "Example watches",
+      "search": "Searching the feed",
+      "faq": "Questions"
+    },
+    "steps": {
+      "channel": {
+        "title": "Add a channel",
+        "body": "A channel is where alerts go: a Slack, Discord or Teams webhook, a Telegram chat or your own https endpoint. Send a test message to check that it arrives.",
+        "link": "Open channels"
+      },
+      "watch": {
+        "title": "Create a watch",
+        "body": "List the products, packages and GitHub repos you run and set filters so only what matters reaches you. The preview shows what the watch would have caught in the last 30 days.",
+        "link": "Create a watch"
+      },
+      "act": {
+        "title": "Act on alerts",
+        "body": "Each alert links to the CVE page with the score, exploit status, affected versions and links to the fix. Below is how to decide what to patch first.",
+        "link": "What to do with an alert"
+      }
+    },
+    "termsLead": "The words you will see in the feed, on CVE pages and in alerts.",
+    "terms": {
+      "cve": {
+        "term": "CVE",
+        "body": "Common Vulnerabilities and Exposures. A public ID for one security bug, such as CVE-2021-44228. The record says what is affected and links to advisories and fixes. CveWatch reads the official CVE List every 5 minutes.",
+        "example": "CVE-2021-44228 is the Log4j bug better known as Log4Shell."
+      },
+      "ghsa": {
+        "term": "GHSA",
+        "body": "A GitHub security advisory, with an ID like GHSA-jfh8-c2jp-5v3q. Advisories name the exact package and the versions that fix it (npm, NuGet, Maven, pip and more). Most link to a CVE, some never get one."
+      },
+      "cvss": {
+        "term": "CVSS score",
+        "body": "Common Vulnerability Scoring System. A score from 0.0 to 10.0 for how bad the bug is if someone attacks it: how it can be reached, whether an account or a user click is needed, and what an attacker gains. It says nothing about whether anyone is attacking it.",
+        "example": "9.8 with attack vector Network, no privileges and no user interaction means anyone on the internet can attack it without an account. The CVE page breaks the score down into these parts."
+      },
+      "severity": {
+        "term": "Severity",
+        "body": "The CVSS score in bands: Critical 9.0 to 10.0, High 7.0 to 8.9, Medium 4.0 to 6.9, Low 0.1 to 3.9."
+      },
+      "unscored": {
+        "term": "Not scored",
+        "body": "The CVE has no CVSS score yet. New CVEs often arrive before anyone scores them, sometimes for days. A watch with a minimum CVSS skips them unless you turn on \"Include CVEs that are not scored yet\"."
+      },
+      "epss": {
+        "term": "EPSS",
+        "body": "Exploit Prediction Scoring System, from FIRST. The chance that the CVE gets exploited in the next 30 days, recalculated daily. Most CVEs sit below 1%. The percentile says how many CVEs score lower.",
+        "example": "EPSS 45% at the 99th percentile: almost half a chance of an attack within a month, higher than 99% of all CVEs."
+      },
+      "kev": {
+        "term": "Exploited (CISA KEV)",
+        "body": "The CISA Known Exploited Vulnerabilities catalog lists CVEs that attackers are confirmed to be using. The due date is the deadline for US federal agencies, and a good deadline for anyone else too. If a CVE is in KEV, patch it first."
+      },
+      "ransomware": {
+        "term": "Ransomware",
+        "body": "CISA knows the CVE is used in ransomware campaigns. Treat it as urgent even inside an internal network."
+      },
+      "cwe": {
+        "term": "CWE",
+        "body": "Common Weakness Enumeration. The type of mistake behind the bug, such as CWE-79 cross-site scripting or CWE-89 SQL injection. Useful for statistics and for filtering the feed."
+      },
+      "vendor": {
+        "term": "Vendor and product",
+        "body": "Who makes the software and what it is called in the CVE record. Vendors are not consistent: one bug can be filed under a different product than you expect. That is why CveWatch suggests other names when you add a product to a watch."
+      },
+      "package": {
+        "term": "Package and ecosystem",
+        "body": "A library from a package registry (the ecosystem), such as npm, NuGet, Maven, pip, Go or Rust crates. Package rules use GitHub advisories and match the exact package name."
+      },
+      "rejected": {
+        "term": "Rejected",
+        "body": "The CVE was withdrawn, usually as a duplicate or because it was not a real vulnerability. You can ignore it."
+      },
+      "watch": {
+        "term": "Watch",
+        "body": "A list of what you run (rules), plus filters and delivery settings. When a new CVE matches a watch, the watch sends an alert to its channels. You can have several, for example one per team or system."
+      },
+      "rule": {
+        "term": "Rule",
+        "body": "One line of a watch: a keyword, a product (optionally with its vendor), a package, or a GitHub repo. A CVE matches when any rule matches. Keywords and products match whole words, so \"iis\" matches \"Microsoft IIS\" but not \"iiscrypt\"."
+      },
+      "filter": {
+        "term": "Filter",
+        "body": "Cuts the matches down: minimum CVSS, minimum EPSS, exploited only, or exclude terms. A CVE has to match a rule and pass every filter."
+      },
+      "channel": {
+        "term": "Channel",
+        "body": "Where alerts go: Slack, Discord, Microsoft Teams, Telegram or your own webhook. Webhook addresses are stored encrypted. A channel that keeps failing is turned off, and the Channels page says why."
+      },
+      "delivery": {
+        "term": "Instant or daily digest",
+        "body": "Instant sends each match as soon as it is found. A daily digest collects the day's matches into one message at the hour you pick (in UTC)."
+      },
+      "heartbeat": {
+        "term": "Weekly check-in",
+        "body": "An optional short message every Monday. If it stops arriving, check the channel. Without it, a quiet week could mean a broken channel as easily as no new CVEs."
+      },
+      "release": {
+        "term": "Release alert",
+        "body": "A message when a watched GitHub repo publishes a new release. Security fixes often ship in a release days before the CVE is published."
+      }
+    },
+    "actLead": "Not every CVE needs action today. Go from the top: the first group that fits says how fast to move.",
+    "when": "When:",
+    "do": "Do:",
+    "priorities": {
+      "kev": {
+        "title": "1. Exploited",
+        "when": "the CVE is in CISA KEV, or marked as used in ransomware.",
+        "do": "patch or mitigate today, starting with systems reachable from the internet."
+      },
+      "likely": {
+        "title": "2. Severe and likely",
+        "when": "Critical or High, and EPSS of 10% or more.",
+        "do": "patch this week. Most CVEs score under 1%, so 10% is far above normal."
+      },
+      "severe": {
+        "title": "3. Severe",
+        "when": "Critical or High with a low EPSS, or not scored yet.",
+        "do": "put it into the next patch window, sooner if the system faces the internet. Check back in a few days, scores often arrive later."
+      },
+      "rest": {
+        "title": "4. Everything else",
+        "when": "Medium or Low.",
+        "do": "handle it in your regular update cycle. First check whether you even use the affected feature."
+      }
+    },
+    "checklistTitle": "For each alert",
+    "checklist": {
+      "versions": "Compare the affected versions on the CVE page with the version you run. CveWatch matches names, not versions, so an alert can be about a version you have already moved past.",
+      "fix": "Open the references tagged patch, vendor advisory or release notes. They name the fixed version. For packages the CVE page shows \"fixed in\" directly.",
+      "mitigate": "No fix yet? Look for a reference tagged mitigation. Common stopgaps: block access from the internet, turn off the affected feature, add a WAF rule.",
+      "notAffected": "Not affected, and never will be? Add an exclude term to the watch so similar alerts stop coming.",
+      "followKev": "Keep \"Alert when CISA marks a match as exploited\" on. A CVE you put off will come back as soon as attackers start using it."
+    },
+    "readTitle": "Try it on a real CVE",
+    "readBody": "Log4Shell shows all of it on one page: a Critical score, a high EPSS, the KEV deadline, the ransomware mark, the list of affected products and the links to fixes.",
+    "readLink": "Open CVE-2021-44228 (Log4Shell)",
+    "examplesLead": "Starting points to copy. Change the names to what you run.",
+    "why": "Why:",
+    "seeInFeed": "See CVEs for \"{q}\" in the feed",
+    "startWatch": "Start this watch",
+    "examples": {
+      "web": {
+        "title": "Public web server",
+        "who": "An nginx reverse proxy with Keycloak for sign-in.",
+        "why": "The product rule catches CVEs filed under nginx, the keyword also finds Keycloak in descriptions. Minimum CVSS 7.0 drops the noise, and unscored CVEs still pass, because the urgent ones often come before their score."
+      },
+      "windows": {
+        "title": "Windows servers with IIS",
+        "who": "Websites and APIs hosted on IIS.",
+        "why": "The December 2026 IIS bug (CVE-2026-142748) was filed under .NET Framework, so a rule for IIS alone would have missed it. When you add a product, take the other names CveWatch suggests."
+      },
+      "node": {
+        "title": "Node.js application",
+        "who": "A backend built on npm packages.",
+        "why": "Package rules match the exact name, so express does not pull in express-session. Minimum EPSS 1% hides bugs nobody attacks, and new CVEs without EPSS still get through. A daily digest is enough for this kind of risk."
+      },
+      "repo": {
+        "title": "Self-hosted open source",
+        "who": "You run Keycloak from its GitHub releases.",
+        "why": "The repo rule matches CVEs that link to the repository. Release alerts tell you about a new version, often with the security fix inside, before the CVE is out."
+      },
+      "exploited": {
+        "title": "Only what attackers already use",
+        "who": "A small team that cannot go through every CVE.",
+        "why": "With \"Only CVEs known to be exploited\" you get a message only after CISA confirms attacks. Little noise, but no early warning, so pair it with a broader daily digest."
+      }
+    },
+    "searchLead": "The feed search covers the title, description, vendors, products and packages. Click an example to try it.",
+    "searches": {
+      "words": "Every word has to appear somewhere in the record. Parts of words count too, so this finds PHP bugs with remote code execution (RCE).",
+      "phrase": "Quotes keep a phrase together.",
+      "id": "A full CVE or GHSA ID opens that one record.",
+      "name": "Well-known names like Log4Shell work too.",
+      "filters": "Filters (severity, EPSS, exploited, vendor, product, CWE, dates) are part of the address, so you can bookmark a view or send it to a colleague."
+    },
+    "searchFiltersLink": "Exploited in the last 30 days",
+    "faq": {
+      "missed": {
+        "q": "Why did I not get an alert?",
+        "a": "The most common causes:\nThe vendor filed it under a different name. Add the names CveWatch suggests, or a keyword rule.\nA filter dropped it. A new CVE often has no CVSS yet, so turn on \"Include CVEs that are not scored yet\".\nThe channel was turned off after repeated errors. The Channels page shows it.\nA data source is behind. The Status page shows when each source last updated."
+      },
+      "noScore": {
+        "q": "Why does a CVE have no score?",
+        "a": "Whoever files the CVE does not have to include a CVSS score. It is often added days later. Until then CveWatch shows \"Not scored\"."
+      },
+      "noEpss": {
+        "q": "Why is EPSS missing?",
+        "a": "FIRST calculates EPSS once a day, so a new CVE has none until the next day. A watch with a minimum EPSS lets these through so you do not miss them."
+      },
+      "versions": {
+        "q": "Does CveWatch know which versions I run?",
+        "a": "No. It matches by name, not by version. Check the affected versions on the CVE page against your own."
+      },
+      "free": {
+        "q": "What does it cost?",
+        "a": "It is free. You only need to sign in with GitHub or Google, so your watches and channels are kept. We do not ask for your email."
+      }
+    },
+    "moreHelp": "Still stuck? Check the {status} page or open an issue on {github}."
   }
 }
