@@ -62,7 +62,20 @@ export const filtersSchema = z.object({
   noUserInteraction: z.boolean().default(false),
 })
 
+// The filters with every key optional and no default, for a patch: z.partial() keeps the
+// defaults, so a key left out would come back as false and undo what the watch has.
+export const filtersPatchSchema = z.object(Object.fromEntries(
+  Object.entries(filtersSchema.shape).map(([name, field]) => [name, (field instanceof z.ZodDefault ? field.removeDefault() : field).optional()]),
+)) as unknown as z.ZodType<Partial<z.output<typeof filtersSchema>>>
+
+// A handle the user or their AI agent picks for a watch ("stack:api-prod"), unique per
+// user. MCP upsert_watch finds the watch by it, so a rerun updates instead of duplicating.
+export const watchKeyPattern = /^[a-z0-9][a-z0-9:._-]{0,63}$/
+export const watchKeySchema = z.string().regex(watchKeyPattern, 'Use 1 to 64 characters: lowercase letters, digits and : . _ - (starting with a letter or digit), for example stack:api-prod')
+
 export const watchInputSchema = z.object({
+  // Left out keeps the watch's current key (the web form never sends one), null removes it.
+  key: watchKeySchema.nullable().optional(),
   name: z.string().trim().min(1).max(80),
   enabled: z.boolean().default(true),
   rules: z.array(ruleSchema).min(1).max(100),

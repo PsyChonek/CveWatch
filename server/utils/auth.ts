@@ -157,6 +157,13 @@ export async function ownedWatch(userId: string, id: string) {
   return watch ?? notFound()
 }
 
+// The same ownership check by the user's own key; a key is only unique per user.
+export async function ownedWatchByKey(userId: string, key: string) {
+  const db = useDb()
+  const [watch] = await db.select().from(schema.watches).where(and(eq(schema.watches.key, key), eq(schema.watches.userId, userId)))
+  return watch ?? notFound()
+}
+
 export async function ownedChannel(userId: string, id: string) {
   if (!isUuid(id)) notFound()
   const db = useDb()

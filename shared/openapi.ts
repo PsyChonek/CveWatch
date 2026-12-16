@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
-import { previewInputSchema, watchInputSchema } from './validation'
+import { previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
 
 // OpenAPI 3.1 description of /api/v1, served at /api/v1/openapi.json. The request bodies
 // are generated from the same zod schemas the handlers validate with, so they cannot
@@ -27,6 +27,8 @@ interface Operation {
   body?: string
   response: { status: '200' | '201' | '204', schema?: unknown, description: string }
   notFound?: boolean
+  // The body can clash with something that already exists (a watch key).
+  conflict?: boolean
 }
 
 interface Param {
@@ -82,7 +84,8 @@ export const operations: Operation[] = [
   },
   {
     id: 'createWatch', method: 'post', path: '/api/v1/watches', summary: 'Create a watch', tag: 'Watches', scope: 'write', limit: 'writes',
-    body: 'WatchInput', response: { status: '201', schema: ref('Watch'), description: 'The new watch.' },
+    description: 'A `key` is optional. A key that one of your watches already has is refused with 409, so a rerun cannot create a duplicate. MCP `upsert_watch` creates or updates by key in one call.',
+    body: 'WatchInput', conflict: true, response: { status: '201', schema: ref('Watch'), description: 'The new watch.' },
   },
   {
     id: 'getWatch', method: 'get', path: '/api/v1/watches/{id}', summary: 'Get a watch', tag: 'Watches', scope: 'read', limit: 'reads',
@@ -90,8 +93,8 @@ export const operations: Operation[] = [
   },
   {
     id: 'replaceWatch', method: 'put', path: '/api/v1/watches/{id}', summary: 'Replace a watch', tag: 'Watches', scope: 'write', limit: 'writes',
-    description: 'Takes the same body as create and replaces the watch, its channels and its routes.',
-    parameters: [idParam], body: 'WatchInput', response: { status: '200', schema: ref('Watch'), description: 'The updated watch.' }, notFound: true,
+    description: 'Takes the same body as create and replaces the watch, its channels and its routes. Leave `key` out to keep the watch\'s key, send null to remove it.',
+    parameters: [idParam], body: 'WatchInput', conflict: true, response: { status: '200', schema: ref('Watch'), description: 'The updated watch.' }, notFound: true,
   },
   {
     id: 'deleteWatch', method: 'delete', path: '/api/v1/watches/{id}', summary: 'Delete a watch', tag: 'Watches', scope: 'write', limit: 'writes',
@@ -209,6 +212,7 @@ function schemas(): Record<string, unknown> {
       additionalProperties: true,
       properties: {
         id: { type: 'string', format: 'uuid' },
+        key: nullable({ type: 'string', pattern: watchKeyPattern.source, description: 'Your own handle for the watch, unique per account, for example stack:api-prod. Null when none is set.' }),
         name: { type: 'string' },
         enabled: { type: 'boolean' },
         rules: { type: 'array', items: { type: 'object' } },
@@ -305,6 +309,7 @@ function pathItem(op: Operation) {
   if (op.notFound) responses[404] = errorResponse('Not found, or not yours.')
   if (op.body || op.parameters?.some(p => p.in === 'query')) responses[400] = errorResponse('The request did not validate.')
   if (op.body) responses[422] = errorResponse('Valid but refused, for example a channel that is not yours or a plan limit.')
+  if (op.conflict) responses[409] = errorResponse('Another of your watches already uses this key.')
   const limitText = op.limit === 'burst only' ? 'only the per-minute limit' : `the "${op.limit}" daily class`
   return {
     operationId: op.id,
@@ -335,7 +340,7 @@ export function buildOpenApi(serverUrl: string) {
       summary: 'Search CVEs and KEV, and manage your watches with a personal access token.',
       description: [
         'Create a token on the API tokens page of the web app and send it as `Authorization: Bearer cvw_...`.',
-        'The cookie session is not accepted here.',
+        'The cookie session is not accepted here. The same token also works with the MCP server at `/mcp`, for AI agents.',
         '',
         `Fair use is counted per user, not per token. Free plan: ${defaultLimits.free.burstPerMinute} calls a minute, ${defaultLimits.free.readsPerDay} reads, ${defaultLimits.free.heavyPerDay} previews and ${defaultLimits.free.writesPerDay} writes a day (UTC), ${defaultLimits.free.activeTokens} active tokens.`,
         'The supporter plan raises each of them. Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Resource`; a refused call is a 429 with `Retry-After`.',

@@ -1,12 +1,16 @@
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
+import type { ChannelRoute } from '../../shared/routes'
+import { defaultFilters } from '../../shared/types'
+import type { WatchFilters } from '../../shared/types'
+import { watchInputSchema } from '../../shared/validation'
 import type { previewInputSchema, WatchInput } from '../../shared/validation'
-import { ownedWatch } from './auth'
+import { notFound, ownedWatch, ownedWatchByKey } from './auth'
 import { namesByCve } from './cve-query'
 import { useDb, schema } from './db'
 import { matchCve, prefilterTerms } from './matcher'
 import { toMatchable } from './store'
-import { assertWatchLimit, ownChannelIds, routesOf, setWatchChannels, watchValues } from './watch-write'
+import { assertWatchLimit, ownChannelIds, routesOf, setWatchChannels, watchValues, withKeyConflict } from './watch-write'
 
 // The watch, channel and preview operations behind both the UI's /api routes and the
 // stable /api/v1 routes (and, later, the MCP tools). Callers have authenticated and
@@ -41,7 +45,7 @@ export async function getWatch(userId: string, id: string) {
 export async function createWatch(userId: string, input: WatchInput) {
   await assertWatchLimit(userId)
   const channelIds = await ownChannelIds(userId, input.channelIds)
-  const [watch] = await useDb().insert(schema.watches).values({ userId, ...watchValues(input) }).returning()
+  const [watch] = await withKeyConflict(() => useDb().insert(schema.watches).values({ userId, ...watchValues(input) }).returning())
   const routes = await setWatchChannels(watch!.id, channelIds, input.routes)
   return { ...watch!, channelIds, routes }
 }
@@ -51,12 +55,70 @@ export async function updateWatch(userId: string, id: string, readInput: () => P
   const watch = await ownedWatch(userId, id)
   const input = await readInput()
   const channelIds = await ownChannelIds(userId, input.channelIds)
-  const [updated] = await useDb().update(schema.watches)
+  const [updated] = await withKeyConflict(() => useDb().update(schema.watches)
     .set({ ...watchValues(input), updatedAt: new Date() })
     .where(eq(schema.watches.id, watch.id))
-    .returning()
+    .returning())
   const routes = await setWatchChannels(watch.id, channelIds, input.routes)
   return { ...updated!, channelIds, routes }
+}
+
+// What an agent sends to upsert_watch, with the channel links already mapped to ids and
+// routes. Anything left out keeps its value on an existing watch and takes the default
+// on a new one; `links` replaces all of a watch's channels when given.
+export interface WatchPatch {
+  name: string
+  rules: WatchInput['rules']
+  enabled?: boolean
+  filters?: Partial<WatchFilters>
+  mode?: WatchInput['mode']
+  digestHour?: number
+  links?: { channelIds: string[], routes: ChannelRoute[] }
+}
+
+type StoredWatch = Awaited<ReturnType<typeof getWatch>>
+
+function mergeInput(key: string, patch: WatchPatch, current?: StoredWatch): WatchInput {
+  return watchInputSchema.parse({
+    key,
+    name: patch.name,
+    enabled: patch.enabled ?? current?.enabled ?? true,
+    rules: patch.rules,
+    filters: { ...defaultFilters, ...current?.filters, ...patch.filters },
+    mode: patch.mode ?? current?.mode ?? 'instant',
+    digestHour: patch.digestHour ?? current?.digestHour ?? 7,
+    channelIds: patch.links?.channelIds ?? current?.channelIds ?? [],
+    routes: patch.links?.routes ?? current?.routes ?? [],
+  })
+}
+
+// Creates the watch with this key, or updates the one that has it. The key is scoped to
+// the user, so two users can use the same one. Two runs racing on a new key both reach
+// the insert; the loser hits the unique index (a 409) and updates instead.
+export async function upsertWatch(userId: string, key: string, patch: WatchPatch) {
+  const db = useDb()
+  const find = async () => (await db.select({ id: schema.watches.id }).from(schema.watches)
+    .where(and(eq(schema.watches.userId, userId), eq(schema.watches.key, key))))[0]
+  const update = async (id: string) => await updateWatch(userId, id, async () => mergeInput(key, patch, await getWatch(userId, id)))
+
+  const existing = await find()
+  if (existing) return { created: false, watch: await update(existing.id) }
+  try {
+    return { created: true, watch: await createWatch(userId, mergeInput(key, patch)) }
+  }
+  catch (err) {
+    if ((err as { statusCode?: number }).statusCode !== 409) throw err
+    const raced = await find()
+    if (!raced) throw err
+    return { created: false, watch: await update(raced.id) }
+  }
+}
+
+// The id of one of the user's watches, named by id or by key. Anything else is a 404.
+export async function watchIdOf(userId: string, ref: { id?: string, key?: string }): Promise<string> {
+  if (ref.id !== undefined) return (await ownedWatch(userId, ref.id)).id
+  if (ref.key !== undefined) return (await ownedWatchByKey(userId, ref.key)).id
+  return notFound()
 }
 
 export async function deleteWatch(userId: string, id: string) {

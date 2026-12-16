@@ -48,11 +48,38 @@ export function routesOf(links: { channelId: string, conditions: unknown, templa
 
 export function watchValues(input: WatchInput) {
   return {
+    // Left out keeps the stored key on update and starts a new watch without one.
+    ...(input.key !== undefined ? { key: input.key } : {}),
     name: input.name,
     enabled: input.enabled,
     rules: input.rules,
     filters: input.filters,
     mode: input.mode,
     digestHour: input.digestHour,
+  }
+}
+
+const keyIndex = 'watches_user_key_uq'
+
+// Drizzle wraps the driver error, so look through the cause chain for Postgres'
+// unique violation on the (user, key) index.
+export function isKeyConflict(err: unknown): boolean {
+  let current: unknown = err
+  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
+    const { code, constraint_name: constraint, cause } = current as { code?: string, constraint_name?: string, cause?: unknown }
+    if (code === '23505' && constraint === keyIndex) return true
+    current = cause
+  }
+  return false
+}
+
+// Runs a write that can set a key and turns the unique violation into a 409.
+export async function withKeyConflict<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  }
+  catch (err) {
+    if (isKeyConflict(err)) throw createError({ statusCode: 409, statusMessage: 'Another of your watches already uses this key' })
+    throw err
   }
 }
