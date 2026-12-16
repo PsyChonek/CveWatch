@@ -43,8 +43,10 @@ const draft = reactive({
   window: 'any',
   from: '',
   to: '',
-  vendor: '',
-  product: '',
+  vendor: [] as string[],
+  product: [] as string[],
+  vendorText: '',
+  productText: '',
   cwe: '',
   unscored: false,
   kev: false,
@@ -60,8 +62,10 @@ function loadDraft() {
   draft.from = queryString(route.query.from)
   draft.to = queryString(route.query.to)
   draft.window = queryString(route.query.within) || (draft.from || draft.to ? 'custom' : 'any')
-  draft.vendor = queryString(route.query.vendor)
-  draft.product = queryString(route.query.product)
+  draft.vendor = queryList(route.query.vendor)
+  draft.product = queryList(route.query.product)
+  draft.vendorText = ''
+  draft.productText = ''
   draft.cwe = queryString(route.query.cwe)
   draft.unscored = route.query.unscored === '1'
   draft.kev = route.query.kev === '1'
@@ -81,6 +85,9 @@ const cweInvalid = computed(() => draft.cwe.trim() !== '' && !normalizeCwe(draft
 // Number inputs hand back '' when cleared.
 const numOrUndefined = (v: number | string | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
+// Text typed but not picked yet counts as a name too.
+const withTyped = (values: string[], text: string) => [...new Set([...values, text.trim()].filter(Boolean))]
+
 function apply() {
   if (cweInvalid.value) return
   const custom = draft.window === 'custom'
@@ -96,8 +103,8 @@ function apply() {
           to: custom ? draft.to : undefined,
         }
       : {}),
-    vendor: draft.vendor.trim(),
-    product: draft.product.trim(),
+    vendor: withTyped(draft.vendor, draft.vendorText),
+    product: withTyped(draft.product, draft.productText),
     cwe: normalizeCwe(draft.cwe) ?? undefined,
     unscored: draft.unscored ? '1' : undefined,
     kev: draft.kev && !props.kevOnly ? '1' : undefined,
@@ -127,30 +134,6 @@ const activeCount = computed(() => {
   return n
 })
 const panelOpen = ref(activeCount.value > 0)
-
-// Vendor and product names as the records spell them, offered while typing. The
-// product list follows the vendor field, so "Microsoft" narrows it to Microsoft's.
-interface Suggestion { value: string, vendor: string, count: number }
-const suggestions = reactive({ vendor: [] as Suggestion[], product: [] as Suggestion[] })
-const timers: Partial<Record<'vendor' | 'product', ReturnType<typeof setTimeout>>> = {}
-function suggest(field: 'vendor' | 'product') {
-  clearTimeout(timers[field])
-  const q = draft[field].trim()
-  if (q.length < 2) {
-    suggestions[field] = []
-    return
-  }
-  timers[field] = setTimeout(async () => {
-    try {
-      suggestions[field] = await $fetch<Suggestion[]>('/api/products', {
-        query: { field, q, vendor: field === 'product' ? draft.vendor.trim() || undefined : undefined },
-      })
-    }
-    catch {
-      suggestions[field] = []
-    }
-  }, 200)
-}
 </script>
 
 <template>
@@ -318,45 +301,27 @@ function suggest(field: 'vendor' | 'product') {
         <UFormField
           :label="t('feed.vendor')"
           name="vendor"
-          :help="t('feed.vendorHelp')"
+          :help="t('feed.nameHelp')"
         >
-          <UInput
+          <AffectedNameInput
             v-model="draft.vendor"
-            maxlength="100"
-            autocomplete="off"
-            :list="`${panelId}-vendors`"
-            class="w-full"
-            @update:model-value="suggest('vendor')"
+            v-model:search="draft.vendorText"
+            field="vendor"
+            placeholder="Microsoft"
           />
-          <datalist :id="`${panelId}-vendors`">
-            <option
-              v-for="s in suggestions.vendor"
-              :key="s.value"
-              :value="s.value"
-            />
-          </datalist>
         </UFormField>
         <UFormField
           :label="t('feed.product')"
           name="product"
-          :help="t('feed.productHelp')"
+          :help="t('feed.nameHelp')"
         >
-          <UInput
+          <AffectedNameInput
             v-model="draft.product"
-            maxlength="100"
-            autocomplete="off"
-            :list="`${panelId}-products`"
-            class="w-full"
-            @update:model-value="suggest('product')"
+            v-model:search="draft.productText"
+            field="product"
+            :vendors="draft.vendor"
+            placeholder="Exchange"
           />
-          <datalist :id="`${panelId}-products`">
-            <option
-              v-for="s in suggestions.product"
-              :key="`${s.vendor}/${s.value}`"
-              :value="s.value"
-              :label="s.vendor"
-            />
-          </datalist>
         </UFormField>
         <UFormField
           :label="t('feed.cwe')"

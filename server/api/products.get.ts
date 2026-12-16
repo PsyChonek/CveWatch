@@ -10,7 +10,9 @@ export default defineEventHandler(async (event) => {
   const c = schema.cves
   const like = (v: string) => `%${likeEscape(v.toLowerCase())}%`
   const field = input.field === 'vendor' ? sql`a->>'vendor'` : sql`a->>'product'`
-  const vendor = input.vendor ? sql`and a->>'vendor' ilike ${like(input.vendor)}` : sql``
+  // The product list follows the vendors already chosen.
+  const vendors = input.vendor ?? []
+  const vendor = vendors.length ? sql`and (${sql.join(vendors.map(v => sql`a->>'vendor' ilike ${like(v)}`), sql` or `)})` : sql``
   const rows = await useDb().execute<{ value: string, vendor: string, count: number }>(sql`
     select mode() within group (order by ${field}) as value, mode() within group (order by a->>'vendor') as vendor,
       count(distinct ${c.id})::int as count

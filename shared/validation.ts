@@ -60,7 +60,11 @@ export const telegramLinkSchema = z.object({
 // Empty query values ("?minCvss=") mean "not set", not zero.
 const blank = (v: unknown) => (v === '' || v === null ? undefined : v)
 const queryNumber = (min: number, max: number) => z.preprocess(blank, z.coerce.number().min(min).max(max).optional())
-const queryText = (max: number) => z.preprocess(blank, z.string().trim().max(max).optional())
+// A repeated query parameter (`product=a&product=b`); one value arrives as a string.
+const queryList = (max: number, count: number) => z.preprocess(
+  v => (v === undefined || v === null ? undefined : (Array.isArray(v) ? v : [v]).filter(x => x !== '')),
+  z.array(z.string().trim().max(max)).max(count).optional(),
+)
 const queryDate = z.preprocess(blank, z.iso.date().optional())
 
 export const cveSearchSchema = z.object({
@@ -73,8 +77,8 @@ export const cveSearchSchema = z.object({
   within: z.enum(['24h', '7d', '30d', '90d', '1y']).optional(),
   from: queryDate,
   to: queryDate,
-  vendor: queryText(100),
-  product: queryText(100),
+  vendor: queryList(100, 10),
+  product: queryList(100, 10),
   cwe: z.preprocess(blank, z.string().trim().regex(/^(cwe-)?\d{1,5}$/i).optional()),
   kev: z.enum(['1']).optional(),
   ransomware: z.enum(['1']).optional(),
@@ -86,7 +90,7 @@ export const cveSearchSchema = z.object({
 export const productSuggestSchema = z.object({
   field: z.enum(['vendor', 'product']).default('product'),
   q: z.string().trim().min(2).max(100),
-  vendor: queryText(100),
+  vendor: queryList(100, 10),
 })
 
 // The statistics page takes the feed's filters, but its period is one of a fixed set
