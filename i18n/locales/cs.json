@@ -260,15 +260,27 @@
     "ageOfLimit": "{age} z {limit}",
     "updatedAgo": "Aktualizováno před {age}",
     "staleAfter": "Zastará po {limit}",
-    "runsTitle": "Posledních 24 hodin",
+    "runsTitle": {
+      "hour": "Posledních 24 hodin",
+      "day": "Posledních 30 dní"
+    },
     "runs": "Běhy",
     "succeeded": "Úspěšné",
     "avgRun": "Průměrný běh",
-    "noRuns": "Za posledních 24 hodin žádný zaznamenaný běh.",
-    "stripLabel": "{source}, posledních 24 hodin: v pořádku {ok} h, s částí chybných běhů {partial} h, selhalo {failed} h, bez běhu {none} h",
+    "noRuns": {
+      "hour": "Za posledních 24 hodin žádný zaznamenaný běh.",
+      "day": "Za posledních 30 dní žádný zaznamenaný běh."
+    },
+    "stripLabel": {
+      "hour": "{source}, posledních 24 hodin: v pořádku {ok} h, s částí chybných běhů {partial} h, selhalo {failed} h, bez běhu {none} h",
+      "day": "{source}, posledních 30 dní. Dny v pořádku: {ok}, s částí chybných běhů: {partial}, se selháním: {failed}, bez běhu: {none}"
+    },
     "cellTitle": "{time}: prošlo {ok} z {runs} běhů",
     "cellNone": "{time}: žádný běh",
-    "stripStart": "před 24 h",
+    "stripStart": {
+      "hour": "před 24 h",
+      "day": "před 30 dny"
+    },
     "stripEnd": "teď",
     "legendOk": "Všechny běhy prošly",
     "legendPartial": "Část běhů selhala",

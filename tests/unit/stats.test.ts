@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillCountBuckets, fillHours, fillSeverityBuckets, periodBuckets, severityKey, weekStart } from '../../shared/stats'
+import { fillCountBuckets, fillRunBuckets, fillSeverityBuckets, periodBuckets, severityKey, weekStart } from '../../shared/stats'
 
 describe('severityKey', () => {
   it('maps NVD severities and folds the rest into unscored', () => {
@@ -19,21 +19,30 @@ describe('weeks', () => {
   })
 })
 
-describe('fillHours', () => {
+describe('fillRunBuckets', () => {
   const now = new Date('2026-12-16T11:40:00Z')
 
-  it('returns one bucket per hour ending with the current hour', () => {
-    const hours = fillHours([], 3, now)
-    expect(hours.map(h => h.hour)).toEqual(['2026-12-16T09:00:00.000Z', '2026-12-16T10:00:00.000Z', '2026-12-16T11:00:00.000Z'])
+  it('returns 24 hourly buckets ending with the current hour', () => {
+    const hours = fillRunBuckets([], 'hour', now)
+    expect(hours).toHaveLength(24)
+    expect(hours.slice(-2).map(h => h.start)).toEqual(['2026-12-16T10:00:00.000Z', '2026-12-16T11:00:00.000Z'])
+    expect(hours[0]!.start).toBe('2026-12-15T12:00:00.000Z')
     expect(hours.every(h => h.state === 'none')).toBe(true)
   })
 
-  it('marks hours by how many runs worked', () => {
-    const hours = fillHours([
-      { hour: '2026-12-16T09:00:00Z', runs: 12, ok: 12 },
-      { hour: '2026-12-16T10:00:00+00:00', runs: 12, ok: 7 },
-      { hour: '2026-12-16T11:00:00.000Z', runs: 8, ok: 0 },
-    ], 3, now)
+  it('returns 30 daily buckets ending with the current UTC day', () => {
+    const days = fillRunBuckets([{ start: '2026-12-16T00:00:00Z', runs: 1, ok: 1 }], 'day', now)
+    expect(days).toHaveLength(30)
+    expect(days[0]!.start).toBe('2026-11-17T00:00:00.000Z')
+    expect(days.at(-1)).toMatchObject({ start: '2026-12-16T00:00:00.000Z', state: 'ok' })
+  })
+
+  it('marks buckets by how many runs worked', () => {
+    const hours = fillRunBuckets([
+      { start: '2026-12-16T09:00:00Z', runs: 12, ok: 12 },
+      { start: '2026-12-16T10:00:00+00:00', runs: 12, ok: 7 },
+      { start: '2026-12-16T11:00:00.000Z', runs: 8, ok: 0 },
+    ], 'hour', now).slice(-3)
     expect(hours.map(h => h.state)).toEqual(['ok', 'partial', 'failed'])
     expect(hours[1]).toMatchObject({ runs: 12, ok: 7 })
   })

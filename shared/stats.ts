@@ -23,26 +23,38 @@ export function weekStart(d: Date): Date {
   return new Date(day - weekday * 86400000)
 }
 
-export type HourState = 'none' | 'ok' | 'partial' | 'failed'
+export type RunState = 'none' | 'ok' | 'partial' | 'failed'
 
-export interface HourBucket {
-  hour: string // ISO start of the UTC hour
-  runs: number
-  ok: number
-  state: HourState
+// Run history cells on the status page. Sources that run hourly or more often get the
+// last 24 hours; daily sources get the last 30 days, which is how long runs are kept.
+export type RunUnit = 'hour' | 'day'
+export const runHistory: Record<RunUnit, { count: number, stepMs: number }> = {
+  hour: { count: 24, stepMs: 3600000 },
+  day: { count: 30, stepMs: 86400000 },
 }
 
-// One bucket per UTC hour for the `hours` hours ending with the current one, oldest first.
-export function fillHours(rows: { hour: string, runs: number, ok: number }[], hours: number, now: Date): HourBucket[] {
-  const byHour = new Map(rows.map(r => [new Date(r.hour).toISOString(), r]))
-  const end = Math.floor(now.getTime() / 3600000) * 3600000
-  return Array.from({ length: hours }, (_, i) => {
-    const hour = new Date(end - (hours - 1 - i) * 3600000).toISOString()
-    const r = byHour.get(hour)
+export interface RunBucket {
+  start: string // ISO start of the UTC hour or day
+  runs: number
+  ok: number
+  state: RunState
+}
+
+// ISO starts of the buckets ending with the current hour or day, oldest first.
+export function runBucketStarts(unit: RunUnit, now: Date): string[] {
+  const { count, stepMs } = runHistory[unit]
+  const end = Math.floor(now.getTime() / stepMs) * stepMs
+  return Array.from({ length: count }, (_, i) => new Date(end - (count - 1 - i) * stepMs).toISOString())
+}
+
+export function fillRunBuckets(rows: { start: string, runs: number, ok: number }[], unit: RunUnit, now: Date): RunBucket[] {
+  const byStart = new Map(rows.map(r => [new Date(r.start).toISOString(), r]))
+  return runBucketStarts(unit, now).map((start) => {
+    const r = byStart.get(start)
     const runs = r?.runs ?? 0
     const ok = r?.ok ?? 0
-    const state: HourState = runs === 0 ? 'none' : ok === runs ? 'ok' : ok === 0 ? 'failed' : 'partial'
-    return { hour, runs, ok, state }
+    const state: RunState = runs === 0 ? 'none' : ok === runs ? 'ok' : ok === 0 ? 'failed' : 'partial'
+    return { start, runs, ok, state }
   })
 }
 

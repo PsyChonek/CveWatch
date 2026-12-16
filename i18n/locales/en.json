@@ -260,15 +260,27 @@
     "ageOfLimit": "{age} of {limit}",
     "updatedAgo": "Updated {age} ago",
     "staleAfter": "Stale after {limit}",
-    "runsTitle": "Last 24 hours",
+    "runsTitle": {
+      "hour": "Last 24 hours",
+      "day": "Last 30 days"
+    },
     "runs": "Runs",
     "succeeded": "Succeeded",
     "avgRun": "Average run",
-    "noRuns": "No runs recorded in the last 24 hours.",
-    "stripLabel": "{source}, last 24 hours: {ok} hours OK, {partial} with some failed runs, {failed} failed, {none} without a run",
+    "noRuns": {
+      "hour": "No runs recorded in the last 24 hours.",
+      "day": "No runs recorded in the last 30 days."
+    },
+    "stripLabel": {
+      "hour": "{source}, last 24 hours: {ok} hours OK, {partial} with some failed runs, {failed} failed, {none} without a run",
+      "day": "{source}, last 30 days. Days OK: {ok}, with some failed runs: {partial}, failed: {failed}, without a run: {none}"
+    },
     "cellTitle": "{time}: {ok} of {runs} runs succeeded",
     "cellNone": "{time}: no run",
-    "stripStart": "24 h ago",
+    "stripStart": {
+      "hour": "24 h ago",
+      "day": "30 days ago"
+    },
     "stripEnd": "Now",
     "legendOk": "All runs succeeded",
     "legendPartial": "Some runs failed",

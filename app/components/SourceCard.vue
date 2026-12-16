@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { HourBucket, HourState } from '~~/shared/stats'
+import type { RunBucket, RunState, RunUnit } from '~~/shared/stats'
 
-// One data source on the status page: freshness against its limit, the last 24 hours
-// of runs as hourly cells, run figures and a few counts from the source's own data.
+// One data source on the status page: freshness against its limit, recent runs as
+// hourly or daily cells, run figures and a few counts from the source's own data.
 export interface SourceCardData {
   name: string
   state: 'ok' | 'warning' | 'critical'
@@ -11,7 +11,7 @@ export interface SourceCardData {
   ratio: number
   staleAfterMinutes: number
   lastSuccessAt: string | null
-  history: { hours: HourBucket[], runs: number, ok: number, items: number, avgMs: number | null }
+  history: { unit: RunUnit, buckets: RunBucket[], runs: number, ok: number, items: number, avgMs: number | null }
 }
 
 const props = defineProps<{ source: SourceCardData, facts: { key: string, label: string, value: string }[] }>()
@@ -27,24 +27,28 @@ const meterStyles = {
   critical: { fill: 'bg-red-600 dark:bg-red-500', track: 'bg-red-100 dark:bg-red-950' },
 }
 
-const cellStyles: Record<HourState, string> = {
+const cellStyles: Record<RunState, string> = {
   ok: 'bg-green-600 dark:bg-green-500',
   partial: 'bg-amber-500',
   failed: 'bg-red-600 dark:bg-red-500',
   none: 'bg-(--ui-bg-accented)',
 }
 
-const hourCounts = computed(() => {
-  const c: Record<HourState, number> = { ok: 0, partial: 0, failed: 0, none: 0 }
-  for (const h of props.source.history.hours) c[h.state]++
+const unit = computed(() => props.source.history.unit)
+
+const stateCounts = computed(() => {
+  const c: Record<RunState, number> = { ok: 0, partial: 0, failed: 0, none: 0 }
+  for (const b of props.source.history.buckets) c[b.state]++
   return c
 })
 
-const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))
+const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, unit.value === 'day'
+  ? { day: 'numeric', month: 'short', timeZone: 'UTC' }
+  : { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))
 
-function cellTitle(h: HourBucket) {
-  const time = `${timeFormat.value.format(new Date(h.hour))} UTC`
-  return h.runs ? t('status.cellTitle', { time, ok: h.ok, runs: h.runs }) : t('status.cellNone', { time })
+function cellTitle(b: RunBucket) {
+  const time = unit.value === 'day' ? timeFormat.value.format(new Date(b.start)) : `${timeFormat.value.format(new Date(b.start))} UTC`
+  return b.runs ? t('status.cellTitle', { time, ok: b.ok, runs: b.runs }) : t('status.cellNone', { time })
 }
 </script>
 
@@ -92,26 +96,26 @@ function cellTitle(h: HourBucket) {
 
     <div>
       <p class="text-sm font-medium text-(--ui-text-highlighted)">
-        {{ t('status.runsTitle') }}
+        {{ t(`status.runsTitle.${unit}`) }}
       </p>
       <div
         class="mt-2 flex h-6 gap-[2px]"
         role="img"
-        :aria-label="t('status.stripLabel', { source: title, ...hourCounts })"
+        :aria-label="t(`status.stripLabel.${unit}`, { source: title, ...stateCounts })"
       >
         <span
-          v-for="h in source.history.hours"
-          :key="h.hour"
+          v-for="b in source.history.buckets"
+          :key="b.start"
           class="min-w-0 flex-1 rounded-[2px]"
-          :class="cellStyles[h.state]"
-          :title="cellTitle(h)"
+          :class="cellStyles[b.state]"
+          :title="cellTitle(b)"
         />
       </div>
       <p
         class="mt-1 flex justify-between text-xs text-(--ui-text-muted)"
         aria-hidden="true"
       >
-        <span>{{ t('status.stripStart') }}</span>
+        <span>{{ t(`status.stripStart.${unit}`) }}</span>
         <span>{{ t('status.stripEnd') }}</span>
       </p>
       <dl
@@ -147,7 +151,7 @@ function cellTitle(h: HourBucket) {
         v-else
         class="mt-3 text-sm text-(--ui-text-muted)"
       >
-        {{ t('status.noRuns') }}
+        {{ t(`status.noRuns.${unit}`) }}
       </p>
     </div>
 
