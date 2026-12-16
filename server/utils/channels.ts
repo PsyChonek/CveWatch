@@ -71,25 +71,37 @@ const severityColor: Record<string, number> = {
   LOW: 0x4B6B3C,
 }
 
+// Upstream text is untrusted and unbounded: a CVE title, a product name or a release tag
+// can be any length. Every such piece is cut to a fixed size before it is escaped, and
+// each formatter below checks the finished message against its service's limit. Slack,
+// Discord, Teams and Telegram answer 400 to an oversized message, and repeated failures
+// count toward disabling the channel, so one huge record must never be able to cause that.
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text
+}
+
+// A link target that is short and cannot break out of the markup it is written into
+// (a quote ends a Telegram attribute, `>` or `|` ends a Slack link). Otherwise no link.
+function linkUrl(url: string): string | null {
+  return url.length <= 300 && /^https?:\/\/[^\s<>|"\\]+$/.test(url) ? url : null
+}
+
 function headline(item: AlertItem): string {
-  if (item.kind === 'release') return `New release ${item.id}`
+  const id = truncate(item.id, 100)
+  if (item.kind === 'release') return `New release ${id}`
   const prefix = item.kind === 'kev' ? 'Actively exploited (CISA KEV)' : 'New CVE'
   const score = item.score !== null ? ` - CVSS ${item.score.toFixed(1)}${item.severity ? ` ${item.severity.toLowerCase()}` : ''}` : ' - not scored yet'
-  return `${prefix}: ${item.id}${score}`
+  return `${prefix}: ${id}${score}`
 }
 
 function facts(item: AlertItem): [string, string][] {
   const out: [string, string][] = []
-  if (item.products.length) out.push(['Affects', item.products.slice(0, 4).join(', ')])
+  if (item.products.length) out.push(['Affects', item.products.slice(0, 4).map(p => truncate(p, 100)).join(', ')])
   if (item.kevAddedAt) out.push(['CISA KEV', `added ${item.kevAddedAt}${item.kevDueDate ? `, due ${item.kevDueDate}` : ''}${item.ransomware ? ', used in ransomware' : ''}`])
   if (item.epss !== null) out.push(['EPSS', `${(item.epss * 100).toFixed(1)}%`])
-  if (item.cveIds.length) out.push(['CVEs', item.cveIds.slice(0, 10).join(', ')])
-  out.push(['Watch', `${item.watchName} (${item.matchedBy})`])
+  if (item.cveIds.length) out.push(['CVEs', item.cveIds.slice(0, 10).map(id => truncate(id, 40)).join(', ')])
+  out.push(['Watch', truncate(`${item.watchName} (${item.matchedBy})`, 300)])
   return out
-}
-
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text
 }
 
 function escapeHtml(text: string): string {
@@ -114,7 +126,7 @@ const markdownEscaping: TemplateEscaping = { value: escapeMarkdown, literal: tex
 
 // Longest template text per alert, in characters after escaping, sized to each service's
 // message limit with room for the headline.
-const bodyLimit = { slack: 2000, discord: 1500, teams: 1500, telegram: 600, webhook: 1000 } as const
+const bodyLimit = { slack: 1500, discord: 1500, teams: 1500, telegram: 600, webhook: 1000 } as const
 
 // The template's text for one alert, or null to use the built-in body.
 function templateBody(item: AlertItem, escaping: TemplateEscaping, max: number): string | null {
@@ -122,58 +134,98 @@ function templateBody(item: AlertItem, escaping: TemplateEscaping, max: number):
   return renderTemplate(item.template, item, escaping, max).trim() || null
 }
 
+// Slack allows 3000 characters in a section. Whole lines only, so a cut never lands inside
+// an escape like `&amp;`; the first line (the headline) always stays.
+const slackSectionMax = 2900
+
+function fitLines(lines: string[], max: number): string {
+  const kept: string[] = []
+  let length = 0
+  for (const line of lines) {
+    const next = length + line.length + (kept.length ? 1 : 0)
+    if (kept.length && next > max) continue
+    kept.push(line)
+    length = next
+  }
+  return kept.join('\n')
+}
+
 export function formatSlack(items: AlertItem[], intro?: string) {
   const blocks: unknown[] = []
-  if (intro) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*${escapeSlack(intro)}*` } })
+  const lead = intro ? escapeSlack(truncate(intro, 500)) : null
+  if (lead) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*${lead}*` } })
   for (const item of items.slice(0, 15)) {
     const body = templateBody(item, slackEscaping, bodyLimit.slack)
+    const link = linkUrl(item.url)
+    const title = escapeSlack(headline(item))
     const lines = [
-      `*<${item.url}|${escapeSlack(headline(item))}>*`,
+      link ? `*<${link}|${title}>*` : `*${title}*`,
       ...(body !== null
         ? [body]
         : [escapeSlack(truncate(item.title || item.summary, 280)), ...facts(item).map(([k, v]) => `${k}: ${escapeSlack(v)}`)]),
     ]
-    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: truncate(lines.join('\n'), 2900) } })
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: fitLines(lines, slackSectionMax) } })
   }
   if (items.length > 15) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `and ${items.length - 15} more` }] })
-  return { text: intro ?? headline(items[0]!), blocks }
+  // The fallback text shown in notifications is mrkdwn too, so it is escaped like the rest.
+  return { text: lead ?? escapeSlack(headline(items[0]!)), blocks }
 }
 
+// Discord refuses a message whose embeds hold more than 6000 characters together.
+const discordEmbedBudget = 5500
+
 export function formatDiscord(items: AlertItem[], intro?: string) {
-  return {
-    content: intro ? truncate(intro, 1900) : undefined,
-    allowed_mentions: { parse: [] },
-    embeds: items.slice(0, 10).map((item) => {
-      const body = templateBody(item, markdownEscaping, bodyLimit.discord)
-      return {
-        title: truncate(headline(item), 250),
-        url: item.url,
-        description: body ?? truncate(item.title || item.summary, 1500),
-        color: severityColor[item.severity ?? ''] ?? 0x5A5F66,
-        fields: body === null ? facts(item).map(([name, value]) => ({ name, value: truncate(value, 1000), inline: false })) : undefined,
-        timestamp: item.publishedAt ?? undefined,
-      }
-    }),
+  const embeds = []
+  let size = 0
+  for (const item of items.slice(0, 10)) {
+    const body = templateBody(item, markdownEscaping, bodyLimit.discord)
+    const embed = {
+      title: truncate(headline(item), 250),
+      // Discord rejects the whole message when an embed url is not a valid link.
+      url: linkUrl(item.url) ?? undefined,
+      description: body ?? truncate(item.title || item.summary, 1500),
+      color: severityColor[item.severity ?? ''] ?? 0x5A5F66,
+      fields: body === null ? facts(item).map(([name, value]) => ({ name, value: truncate(value, 500), inline: false })) : undefined,
+      timestamp: item.publishedAt ?? undefined,
+    }
+    const length = embed.title.length + embed.description.length + (embed.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0)
+    if (embeds.length && size + length > discordEmbedBudget) break
+    embeds.push(embed)
+    size += length
   }
+  const hidden = items.length - embeds.length
+  const content = [intro ? truncate(intro, 1900) : '', hidden > 0 ? `and ${hidden} more` : ''].filter(Boolean).join('\n')
+  return { content: content || undefined, allowed_mentions: { parse: [] }, embeds }
 }
+
+// Teams refuses a message of about 28 KB or more.
+const teamsCardBudget = 24000
 
 export function formatTeams(items: AlertItem[], intro?: string) {
   const body: unknown[] = []
-  if (intro) body.push({ type: 'TextBlock', text: intro, weight: 'Bolder', size: 'Medium', wrap: true })
+  if (intro) body.push({ type: 'TextBlock', text: truncate(intro, 500), weight: 'Bolder', size: 'Medium', wrap: true })
+  let size = JSON.stringify(body).length
+  let shown = 0
   for (const item of items.slice(0, 15)) {
     const text = templateBody(item, markdownEscaping, bodyLimit.teams)
-    body.push({ type: 'TextBlock', text: `[${headline(item)}](${item.url})`, weight: 'Bolder', wrap: true, separator: true })
-    if (text !== null) {
-      // Teams treats a single newline as a space, a blank line as a break.
-      body.push({ type: 'TextBlock', text: text.replace(/\r?\n/g, '\n\n'), wrap: true })
-    }
-    else {
-      body.push(
-        { type: 'TextBlock', text: truncate(item.title || item.summary, 400), wrap: true },
-        { type: 'FactSet', facts: facts(item).map(([title, value]) => ({ title, value })) },
-      )
-    }
+    const link = linkUrl(item.url)
+    const blocks: unknown[] = [
+      { type: 'TextBlock', text: link ? `[${headline(item)}](${link})` : headline(item), weight: 'Bolder', wrap: true, separator: true },
+      ...(text !== null
+        // Teams treats a single newline as a space, a blank line as a break.
+        ? [{ type: 'TextBlock', text: text.replace(/\r?\n/g, '\n\n'), wrap: true }]
+        : [
+            { type: 'TextBlock', text: truncate(item.title || item.summary, 400), wrap: true },
+            { type: 'FactSet', facts: facts(item).map(([title, value]) => ({ title, value })) },
+          ]),
+    ]
+    const length = JSON.stringify(blocks).length
+    if (shown && size + length > teamsCardBudget) break
+    body.push(...blocks)
+    size += length
+    shown++
   }
+  if (items.length > shown) body.push({ type: 'TextBlock', text: `and ${items.length - shown} more`, wrap: true, separator: true })
   return {
     type: 'message',
     attachments: [{
@@ -183,24 +235,33 @@ export function formatTeams(items: AlertItem[], intro?: string) {
   }
 }
 
-const telegramMax = 4000
+// Telegram refuses a message over 4096 characters; the margin leaves room for "and N more".
+const telegramBudget = 3940
 
+function telegramHeadline(item: AlertItem): string {
+  const link = linkUrl(item.url)
+  const text = escapeHtml(headline(item))
+  return link ? `<b><a href="${escapeHtml(link)}">${text}</a></b>` : `<b>${text}</b>`
+}
+
+// Whole alerts only: cutting finished HTML could end inside a tag or an entity. Every piece
+// is bounded before escaping, but "&" grows five times, so an alert that does not fit a
+// message on its own falls back to its headline, which always does.
 export function formatTelegram(items: AlertItem[], intro?: string): string {
-  const parts: string[] = []
-  if (intro) parts.push(`<b>${escapeHtml(intro)}</b>`)
-  let length = parts.join('').length
+  const lead = intro ? `<b>${escapeHtml(truncate(intro, 200))}</b>` : ''
+  const parts = lead ? [lead] : []
+  let length = lead.length
   let fitted = 0
   for (const item of items.slice(0, 10)) {
     const body = templateBody(item, telegramEscaping, bodyLimit.telegram)
-    const part = [
-      `<b><a href="${escapeHtml(item.url)}">${escapeHtml(headline(item))}</a></b>`,
+    const full = [
+      telegramHeadline(item),
       ...(body !== null
         ? [body]
         : [escapeHtml(truncate(item.title || item.summary, 300)), ...facts(item).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)]),
     ].join('\n')
-    // Whole alerts only: cutting the text could end inside a tag or an entity, and Telegram rejects the message.
-    // The margin keeps room for the "and N more" line.
-    if (fitted > 0 && length + part.length + 2 > telegramMax - 40) break
+    const part = lead.length + full.length + 2 <= telegramBudget ? full : telegramHeadline(item)
+    if (length + part.length + 2 > telegramBudget) break
     parts.push(part)
     length += part.length + 2
     fitted++
