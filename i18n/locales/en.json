@@ -32,7 +32,17 @@
   },
   "kev": {
     "short": "Exploited",
-    "addedOn": "Added to CISA KEV on {date}"
+    "addedOn": "Added to CISA KEV on {date}",
+    "ransomware": "Ransomware"
+  },
+  "table": {
+    "cve": "ID",
+    "score": "Score",
+    "summary": "Summary",
+    "epssTitle": "Exploit Prediction Scoring System: chance of exploitation in the next 30 days",
+    "published": "Published",
+    "kevAdded": "Added",
+    "kevDue": "Due"
   },
   "cve": {
     "published": "Published",
@@ -59,22 +69,29 @@
     "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
     "metaDescription": "Free CVE alerts for the products, packages and GitHub repos you run. New CVEs within minutes of publication, CISA KEV, GitHub advisories and release feeds.",
     "title": "CVE alerts for the software you run",
-    "lead": "Tell CveWatch what is in your stack. It reads the official CVE List every five minutes, plus CISA KEV, GitHub advisories and release feeds, and posts what matches to Slack, Discord, Telegram, Teams or a webhook. Free.",
+    "lead": "CveWatch matches new CVEs, CISA KEV entries and GitHub advisories to your stack and posts them to Slack, Discord, Telegram, Teams or a webhook. Free.",
     "cta": "Start watching",
     "browse": "Browse the CVE feed",
     "tryTitle": "Try it on your stack",
-    "tryHint": "No account needed. Shows CVEs with CVSS 7.0 or more from the last 30 days.",
-    "stackLabel": "Your stack",
-    "stackHelp": "Comma separated, for example: Keycloak, IIS, nginx, PostgreSQL",
+    "stackLabel": "Products you run",
+    "stackHelp": "Comma separated. Shows CVSS 7.0+ from the last 30 days, no account needed.",
     "tryButton": "Show matches",
     "tryResult": "Matches in the last 30 days: {count}",
-    "tryCta": "Sign in to get these alerts as they happen",
-    "whyTitle": "Why we built it",
-    "why1": "Vendors name products differently from how you do. The December 2026 IIS bug (CVE-2026-142748) is filed under .NET Framework, not IIS. CveWatch suggests those aliases when you add a product.",
-    "why2": "NVD often takes days to tag a CVE with product data, and tools that filter on that data stay silent until then. CveWatch matches the CVE record itself and also watches release feeds, so a Keycloak fix shows up when the release does.",
-    "why3": "A quiet alert feed can mean nothing happened or that the feed is broken. Every source is listed on a public status page, and each channel can get a weekly check-in message.",
-    "kevTitle": "Recently exploited (CISA KEV)",
-    "latestTitle": "Latest critical CVEs"
+    "tryCta": "Get these as alerts",
+    "whyTitle": "Why CveWatch",
+    "kevTitle": "Recently exploited",
+    "latestTitle": "Latest critical",
+    "tryNone": "Nothing at CVSS 7.0 or above in the last 30 days.",
+    "statTracked": "CVEs tracked",
+    "statDay": "Updated in 24 h",
+    "statKev": "In CISA KEV",
+    "statSync": "Last CVE sync",
+    "point1Title": "Vendor aliases",
+    "point1": "The December 2026 IIS bug (CVE-2026-142748) is filed under .NET Framework. CveWatch suggests those aliases when you add a product.",
+    "point2Title": "No waiting for NVD",
+    "point2": "Matches the CVE record as soon as it is published. Release feeds also flag fixes, which often ship before the CVE.",
+    "point3Title": "Public source status",
+    "point3": "The status page shows when each source last updated, and each channel can get a weekly check-in message."
   },
   "common": {
     "error": "Something went wrong. Try again in a moment.",
@@ -85,7 +102,7 @@
     "metaTitle": "CVE feed: new vulnerabilities as they are published",
     "metaDescription": "New and updated CVEs from the official CVE List, with CVSS, CISA KEV status and EPSS scores. Updated every five minutes.",
     "title": "CVE feed",
-    "lead": "New vulnerabilities from the CVE List and GitHub advisories, newest first.",
+    "lead": "From the CVE List and GitHub advisories, newest first. Updated every 5 minutes.",
     "search": "Search",
     "searchPlaceholder": "Product, keyword or CVE ID",
     "severity": "Severity",
@@ -94,13 +111,14 @@
     "empty": "Nothing matches these filters.",
     "pagination": "Pages",
     "newer": "Newer",
-    "older": "Older"
+    "older": "Older",
+    "page": "Page {page}"
   },
   "kevPage": {
     "metaTitle": "Known exploited vulnerabilities (CISA KEV)",
     "metaDescription": "Vulnerabilities CISA has confirmed as exploited in the wild, newest additions first.",
     "title": "Exploited in the wild",
-    "lead": "CVEs from the CISA Known Exploited Vulnerabilities catalog, sorted by the date CISA added them. If something here affects you, patch it first."
+    "lead": "Confirmed exploited by CISA, newest additions first. Patch these first."
   },
   "status": {
     "metaTitle": "CveWatch status: data source health",

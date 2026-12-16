@@ -26,5 +26,22 @@ export function useFormat() {
     return new Intl.NumberFormat(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)
   }
 
-  return { date, dateTime, percent, score }
+  function count(value: number | null | undefined): string {
+    if (value === null || value === undefined) return '-'
+    return new Intl.NumberFormat(locale.value).format(value)
+  }
+
+  // "3 minutes ago". Pass `now` so server and client render the same text.
+  function relative(value: string | Date | null | undefined, now: number): string {
+    if (!value) return ''
+    const d = typeof value === 'string' ? new Date(value) : value
+    const minutes = Math.round((d.getTime() - now) / 60000)
+    const rtf = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' })
+    if (Math.abs(minutes) < 60) return rtf.format(minutes, 'minute')
+    const hours = Math.round(minutes / 60)
+    if (Math.abs(hours) < 48) return rtf.format(hours, 'hour')
+    return rtf.format(Math.round(hours / 24), 'day')
+  }
+
+  return { date, dateTime, percent, score, count, relative }
 }

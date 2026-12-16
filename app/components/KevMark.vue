@@ -1,5 +1,6 @@
 <script setup lang="ts">
-defineProps<{ addedAt: string | null }>()
+// Hazard tag for CVEs in CISA KEV: black and yellow, the sign for "this is happening".
+defineProps<{ addedAt: string | null, ransomware?: boolean | null }>()
 const { t } = useI18n()
 const { date } = useFormat()
 </script>
@@ -7,10 +8,15 @@ const { date } = useFormat()
 <template>
   <span
     v-if="addedAt"
-    class="sev-critical inline-flex items-center rounded-sm px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-white"
-    style="background: var(--sev)"
+    class="inline-flex h-6 items-center gap-1 rounded-(--ui-radius) border px-1.5 text-xs font-semibold whitespace-nowrap"
+    style="background: var(--hazard-ink); color: var(--hazard); border-color: var(--hazard)"
     :title="t('kev.addedOn', { date: date(addedAt) })"
   >
-    {{ t('kev.short') }}
+    <UIcon
+      name="i-lucide-triangle-alert"
+      class="size-3.5"
+      aria-hidden="true"
+    />
+    {{ ransomware ? t('kev.ransomware') : t('kev.short') }}
   </span>
 </template>

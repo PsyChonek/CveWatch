@@ -1,47 +1,80 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+/* Art direction: hazard signage (ANSI Z535 / ISO 3864). Severity reads like a warning
+   sign: white on red for danger, black on yellow for caution. Blue is reserved for
+   things you can click. Neutrals are cool ink, never pure black or white. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-ink-50: #f6f7f8;
+  --color-ink-100: #eceef1;
+  --color-ink-200: #d9dde3;
+  --color-ink-300: #bcc3cc;
+  --color-ink-400: #8d96a3;
+  --color-ink-500: #677080;
+  --color-ink-600: #4f5766;
+  --color-ink-700: #3c4350;
+  --color-ink-800: #272d37;
+  --color-ink-900: #181c23;
+  --color-ink-950: #0e1116;
+
+  --color-signal-50: #eef5ff;
+  --color-signal-100: #d9e8ff;
+  --color-signal-200: #bcd6ff;
+  --color-signal-300: #8ebcfd;
+  --color-signal-400: #5a98f5;
+  --color-signal-500: #3577e6;
+  --color-signal-600: #2160cc;
+  --color-signal-700: #1c4ea6;
+  --color-signal-800: #1c4385;
+  --color-signal-900: #1c3a6b;
+  --color-signal-950: #142545;
 }
 
-/* Paper and ink: a printed security bulletin, not a dashboard. */
 :root {
-  --ui-bg: #f5f3ee;
-  --ui-bg-muted: #ece9e1;
-  --ui-bg-elevated: #fbfaf7;
-  --ui-border: #d9d4c7;
-  --ui-text: #1b1a17;
-  --ui-text-muted: #5d594f;
-  --ui-text-dimmed: #6e6a60;
-  --ui-primary: #1b1a17;
+  --ui-bg: #f4f5f7;
+  --ui-bg-muted: #eceef1;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #e3e6ea;
+  --ui-border: #d9dde3;
+  --ui-border-muted: #e3e6ea;
+  --ui-border-accented: #bcc3cc;
+  --ui-text: #181c23;
+  --ui-text-highlighted: #0e1116;
+  --ui-text-muted: #4f5766;
+  --ui-text-dimmed: #626b7a;
+  --ui-primary: var(--color-signal-600);
+  --ui-radius: 0.25rem;
+
+  --link: var(--color-signal-700);
+  --row-hover: #f0f4fb;
+  --scroll-thumb: #9aa2ae;
 }
 
 .dark {
-  --ui-bg: #15140f;
-  --ui-bg-muted: #1f1d17;
-  --ui-bg-elevated: #1b1a14;
-  --ui-border: #39362d;
-  --ui-text: #ece8dc;
-  --ui-text-muted: #b5b0a2;
-  --ui-text-dimmed: #9a9587;
-  --ui-primary: #ece8dc;
-}
+  --ui-bg: #0e1116;
+  --ui-bg-muted: #1b2029;
+  --ui-bg-elevated: #151920;
+  --ui-bg-accented: #232934;
+  --ui-border: #272d37;
+  --ui-border-muted: #1f242d;
+  --ui-border-accented: #3c4350;
+  --ui-text: #e6e9ee;
+  --ui-text-highlighted: #ffffff;
+  --ui-text-muted: #aab2bf;
+  --ui-text-dimmed: #8d96a3;
+  --ui-primary: var(--color-signal-400);
 
-/* Thin ink-on-paper scrollbars everywhere (page, menus, code blocks). The gutter stays
-   reserved so pages with and without a scrollbar do not shift sideways. */
-/* About 3:1 against the paper, enough to find the thumb without shouting. */
-:root {
-  --scroll-thumb: #8f8877;
-}
-
-.dark {
-  --scroll-thumb: #6b6656;
+  --link: var(--color-signal-300);
+  --row-hover: #18202c;
+  --scroll-thumb: #4f5766;
 }
 
 html {
   scrollbar-gutter: stable;
+  font-feature-settings: "tnum" 1;
 }
 
 * {
@@ -49,13 +82,87 @@ html {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 
-.sev-critical { --sev: #a3241b; }
-.sev-high { --sev: #9c4614; }
-.sev-medium { --sev: #8a6a0b; }
-.sev-low { --sev: #4b6b3c; }
-.sev-none { --sev: #6e6a60; }
-.dark .sev-critical { --sev: #f08a7e; }
-.dark .sev-high { --sev: #f0a76e; }
-.dark .sev-medium { --sev: #e3c25c; }
-.dark .sev-low { --sev: #9cc48a; }
-.dark .sev-none { --sev: #a8a395; }
+/* Severity: --sev is the sign fill, --sev-ink the text on it, --sev-text the color
+   for plain text on the page background. */
+.sev-critical { --sev: #b3121f; --sev-ink: #ffffff; --sev-text: #a1121f; }
+.sev-high { --sev: #c2410c; --sev-ink: #ffffff; --sev-text: #a13a0b; }
+.sev-medium { --sev: #f5c400; --sev-ink: #181c23; --sev-text: #7a5c00; }
+.sev-low { --sev: #2f7d4a; --sev-ink: #ffffff; --sev-text: #24683c; }
+.sev-none { --sev: #677080; --sev-ink: #ffffff; --sev-text: #4f5766; }
+.dark .sev-critical { --sev-text: #ff8f8f; }
+.dark .sev-high { --sev-text: #ffa86b; }
+.dark .sev-medium { --sev-text: #f5c400; }
+.dark .sev-low { --sev-text: #7fd19b; }
+.dark .sev-none { --sev-text: #aab2bf; }
+
+/* Hazard pair for "exploited in the wild". */
+:root {
+  --hazard: #ffd23f;
+  --hazard-ink: #181c23;
+}
+
+/* Shared data table. Wrap in <DataTable>, which adds the frame and scrolling. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-muted);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.data-table tbody td,
+.data-table tbody th {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border-muted);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td,
+.data-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.data-table tbody tr {
+  position: relative;
+}
+
+.data-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+/* Whole row clickable: the row's main link stretches over it. */
+.data-table .row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.data-table .row-link:focus-visible {
+  outline: none;
+}
+
+.data-table tbody tr:has(.row-link:focus-visible) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+
+.link {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration: underline;
+}

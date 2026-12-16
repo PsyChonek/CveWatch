@@ -32,7 +32,17 @@
   },
   "kev": {
     "short": "Zneužívaná",
-    "addedOn": "Do katalogu CISA KEV přidána {date}"
+    "addedOn": "Do katalogu CISA KEV přidána {date}",
+    "ransomware": "Ransomware"
+  },
+  "table": {
+    "cve": "ID",
+    "score": "Skóre",
+    "summary": "Shrnutí",
+    "epssTitle": "Exploit Prediction Scoring System: pravděpodobnost zneužití v příštích 30 dnech",
+    "published": "Zveřejněno",
+    "kevAdded": "Přidáno",
+    "kevDue": "Termín"
   },
   "cve": {
     "published": "Zveřejněno",
@@ -59,22 +69,29 @@
     "metaTitle": "CveWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",
     "metaDescription": "Upozornění na CVE pro produkty, balíčky a GitHub repozitáře, které provozujete. Nové CVE pár minut po zveřejnění, CISA KEV, GitHub advisories a release feedy. Zdarma.",
     "title": "Upozornění na CVE pro software, který provozujete",
-    "lead": "Řekněte CveWatch, co máte ve stacku. Každých pět minut čte oficiální CVE List, k tomu CISA KEV, GitHub advisories a release feedy, a co odpovídá, pošle do Slacku, Discordu, Telegramu, Teams nebo na webhook. Zdarma.",
+    "lead": "CveWatch páruje nové CVE, záznamy CISA KEV a GitHub advisories s vaším stackem a posílá je do Slacku, Discordu, Telegramu, Teams nebo na webhook. Zdarma.",
     "cta": "Začít sledovat",
     "browse": "Projít přehled CVE",
     "tryTitle": "Vyzkoušejte na svém stacku",
-    "tryHint": "Bez účtu. Ukáže CVE se skóre CVSS 7.0 a vyšším za posledních 30 dní.",
-    "stackLabel": "Váš stack",
-    "stackHelp": "Oddělte čárkou, například: Keycloak, IIS, nginx, PostgreSQL",
+    "stackLabel": "Co provozujete",
+    "stackHelp": "Oddělte čárkou. Ukáže CVSS 7,0 a víc za posledních 30 dní, bez účtu.",
     "tryButton": "Ukázat shody",
     "tryResult": "Shody za posledních 30 dní: {count}",
-    "tryCta": "Přihlaste se a upozornění budou chodit hned",
-    "whyTitle": "Proč jsme ho postavili",
-    "why1": "Výrobci produkty pojmenovávají jinak než vy. Prosincová chyba v IIS (CVE-2026-142748) je vedená pod .NET Framework, ne pod IIS. CveWatch vám takové aliasy nabídne, když produkt přidáte.",
-    "why2": "NVD často doplní k CVE data o produktech až po několika dnech a nástroje, které filtrují podle nich, do té doby mlčí. CveWatch páruje přímo CVE záznam a sleduje i release feedy, takže oprava Keycloaku dorazí spolu s releasem.",
-    "why3": "Když upozornění nechodí, buď se nic nestalo, nebo je zdroj rozbitý. Stav všech zdrojů je na veřejné stránce a každý kanál může dostávat týdenní kontrolní zprávu.",
-    "kevTitle": "Nedávno zneužité (CISA KEV)",
-    "latestTitle": "Nejnovější kritické CVE"
+    "tryCta": "Chci tato upozornění",
+    "whyTitle": "Proč CveWatch",
+    "kevTitle": "Nedávno zneužité",
+    "latestTitle": "Nejnovější kritické",
+    "tryNone": "Za posledních 30 dní nic se skóre CVSS 7,0 a víc.",
+    "statTracked": "Sledovaných CVE",
+    "statDay": "Změněno za 24 h",
+    "statKev": "V CISA KEV",
+    "statSync": "Poslední stažení CVE",
+    "point1Title": "Aliasy výrobců",
+    "point1": "Prosincová chyba v IIS (CVE-2026-142748) je vedená pod .NET Framework. CveWatch takové aliasy nabídne, když produkt přidáte.",
+    "point2Title": "Bez čekání na NVD",
+    "point2": "Páruje CVE záznam hned po zveřejnění. Release feedy navíc hlásí opravy, které často vyjdou dřív než CVE.",
+    "point3Title": "Veřejný stav zdrojů",
+    "point3": "Stránka stavu ukazuje, kdy se který zdroj naposledy aktualizoval, a každý kanál může dostávat týdenní kontrolní zprávu."
   },
   "common": {
     "error": "Něco se nepovedlo. Zkuste to za chvíli znovu.",
@@ -85,7 +102,7 @@
     "metaTitle": "Přehled CVE: nové zranitelnosti hned po zveřejnění",
     "metaDescription": "Nové a aktualizované CVE z oficiálního CVE Listu se skóre CVSS, stavem v CISA KEV a skóre EPSS. Aktualizace každých pět minut.",
     "title": "Přehled CVE",
-    "lead": "Nové zranitelnosti z CVE Listu a GitHub advisories, od nejnovějších.",
+    "lead": "Z CVE Listu a GitHub advisories, od nejnovějších. Aktualizace každých 5 minut.",
     "search": "Hledat",
     "searchPlaceholder": "Produkt, klíčové slovo nebo ID CVE",
     "severity": "Závažnost",
@@ -94,13 +111,14 @@
     "empty": "Těmto filtrům nic neodpovídá.",
     "pagination": "Stránky",
     "newer": "Novější",
-    "older": "Starší"
+    "older": "Starší",
+    "page": "Strana {page}"
   },
   "kevPage": {
     "metaTitle": "Aktivně zneužívané zranitelnosti (CISA KEV)",
     "metaDescription": "Zranitelnosti, u kterých CISA potvrdila zneužívání, od nejnovějších.",
     "title": "Aktivně zneužívané",
-    "lead": "CVE z katalogu CISA Known Exploited Vulnerabilities seřazené podle data přidání. Pokud se vás něco z toho týká, opravte to jako první."
+    "lead": "Zneužívání potvrdila CISA, nejnovější nahoře. Opravte je jako první."
   },
   "status": {
     "metaTitle": "Stav CveWatch: zdroje dat",

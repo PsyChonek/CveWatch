@@ -2,7 +2,7 @@
 import { suggestionsFor } from '~~/shared/aliases'
 import { defaultFilters, ecosystems } from '~~/shared/types'
 import type { Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
-import type { CveListItem } from '~/components/CveList.vue'
+import type { CveListItem } from '~/components/CveTable.vue'
 
 interface EditableRule {
   key: number
@@ -513,9 +513,11 @@ async function remove() {
           {{ t('watch.previewEmpty') }}
         </template>
       </p>
-      <CveList
+      <CveTable
         v-if="preview?.items.length"
         class="mt-3"
+        variant="compact"
+        :caption="t('watch.previewTitle')"
         :items="preview.items.slice(0, 25)"
       />
     </section>

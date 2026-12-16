@@ -33,57 +33,60 @@ const analyticsSrc = config.public.analytics.src
   <div class="flex min-h-dvh flex-col">
     <a
       :href="`#${mainId}`"
-      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-(--ui-bg-elevated) focus:px-3 focus:py-2"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-(--ui-radius) focus:bg-(--ui-bg-elevated) focus:px-3 focus:py-2"
     >{{ t('a11y.skip') }}</a>
-    <header class="border-b border-(--ui-border)">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+    <header class="sticky top-0 z-30 border-b border-(--ui-border) bg-(--ui-bg-elevated)/95 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:py-0">
         <NuxtLink
           :to="localePath('/')"
-          class="flex items-center gap-2 font-semibold tracking-tight"
+          class="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-(--ui-text-highlighted)"
         >
           <img
             src="/favicon.svg"
             alt=""
             width="24"
             height="24"
+            class="rounded-md dark:ring-1 dark:ring-(--ui-border-accented)"
           >
           CveWatch
         </NuxtLink>
         <nav
           :aria-label="t('nav.main')"
-          class="flex gap-4 text-sm"
+          class="order-last -mx-2.5 flex w-full gap-1 text-sm sm:order-none sm:mx-0 sm:w-auto"
         >
           <NuxtLink
             v-for="item in nav"
             :key="item.to"
             :to="item.to"
-            class="text-(--ui-text-muted) hover:text-(--ui-text)"
-            active-class="!text-(--ui-text) underline underline-offset-4"
+            class="rounded-(--ui-radius) px-2.5 py-1.5 whitespace-nowrap text-(--ui-text-muted) hover:text-(--ui-text-highlighted)"
+            active-class="bg-(--ui-bg-accented) font-medium !text-(--ui-text-highlighted)"
           >
             {{ item.label }}
           </NuxtLink>
         </nav>
-        <div class="ml-auto flex items-center gap-3 text-sm">
-          <button
+        <div class="ml-auto flex shrink-0 items-center gap-1 text-sm">
+          <UButton
             v-if="otherLocale"
-            type="button"
-            class="text-(--ui-text-muted) hover:text-(--ui-text)"
+            color="neutral"
+            variant="ghost"
             :lang="otherLocale.code"
+            :aria-label="otherLocale.name"
             @click="setLocale(otherLocale.code)"
           >
-            {{ otherLocale.name }}
-          </button>
+            {{ otherLocale.code.toUpperCase() }}
+          </UButton>
+          <UColorModeButton color="neutral" />
           <UButton
             v-if="loggedIn"
             :to="localePath('/app')"
-            size="sm"
+            class="ml-1"
           >
             {{ t('nav.dashboard') }}
           </UButton>
           <UButton
             v-else
             :to="localePath('/login')"
-            size="sm"
+            class="ml-1"
           >
             {{ t('nav.signIn') }}
           </UButton>
@@ -94,30 +97,32 @@ const analyticsSrc = config.public.analytics.src
     <main
       :id="mainId"
       tabindex="-1"
-      class="mx-auto w-full max-w-5xl flex-1 px-4 py-8 outline-none"
+      class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none sm:py-10"
     >
       <slot />
     </main>
 
     <footer class="border-t border-(--ui-border) text-sm text-(--ui-text-muted)">
-      <div class="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-2 px-4 py-6">
-        <span>{{ t('footer.sources') }}</span>
-        <NuxtLink
-          :to="localePath('/status')"
-          class="hover:text-(--ui-text)"
-        >{{ t('nav.status') }}</NuxtLink>
-        <NuxtLink
-          :to="localePath('/privacy')"
-          class="hover:text-(--ui-text)"
-        >{{ t('footer.privacy') }}</NuxtLink>
-        <NuxtLink
-          :to="localePath('/terms')"
-          class="hover:text-(--ui-text)"
-        >{{ t('footer.terms') }}</NuxtLink>
-        <a
-          href="https://github.com/PsyChonek/CveWatch"
-          class="hover:text-(--ui-text)"
-        >GitHub</a>
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6">
+        <span class="text-(--ui-text-dimmed)">{{ t('footer.sources') }}</span>
+        <span class="flex flex-wrap gap-x-5 gap-y-2 sm:ml-auto">
+          <NuxtLink
+            :to="localePath('/status')"
+            class="hover:text-(--ui-text-highlighted)"
+          >{{ t('nav.status') }}</NuxtLink>
+          <NuxtLink
+            :to="localePath('/privacy')"
+            class="hover:text-(--ui-text-highlighted)"
+          >{{ t('footer.privacy') }}</NuxtLink>
+          <NuxtLink
+            :to="localePath('/terms')"
+            class="hover:text-(--ui-text-highlighted)"
+          >{{ t('footer.terms') }}</NuxtLink>
+          <a
+            href="https://github.com/PsyChonek/CveWatch"
+            class="hover:text-(--ui-text-highlighted)"
+          >GitHub</a>
+        </span>
       </div>
     </footer>
     <ConsentBanner v-if="analyticsSrc" />

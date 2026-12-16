@@ -21,9 +21,9 @@
     "Run the project's fast check afterwards."
   ],
   "style": {
-    "id": "cvewatch_bulletin_v1",
-    "art_direction": "Paper-and-ink security bulletin: off-white paper, near-black ink, one signal red. Flat, printed, typographic feel. See app/assets/css/main.css for tokens.",
-    "palette": "paper #f5f3ee, ink #1b1a17, muted ink #5f5a50, signal red #d9483b (critical severity only)",
+    "id": "cvewatch_signage_v2",
+    "art_direction": "Hazard signage (ANSI Z535 / ISO 3864): cool ink neutrals, flat solid fills, sign colors used only for meaning (danger red, warning orange, caution yellow, safe green), blue only for interactive elements. Typographic and technical, set in IBM Plex. See app/assets/css/main.css for tokens.",
+    "palette": "background #f4f5f7 / dark #0e1116, ink #181c23, signal blue #2160cc, danger #b3121f, warning #c2410c, caution #f5c400, safe #2f7d4a, hazard yellow #ffd23f on ink",
     "references": [
       "public/favicon.svg"
     ],

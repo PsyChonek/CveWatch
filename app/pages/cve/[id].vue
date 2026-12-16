@@ -65,14 +65,6 @@ useHead({
   }],
 })
 
-function productLine(a: AffectedEntry): string {
-  const vendor = a.vendor && a.vendor.toLowerCase() !== 'n/a' ? a.vendor : ''
-  const product = a.product && a.product.toLowerCase() !== 'n/a' ? a.product : ''
-  // CNAs often repeat the vendor in the product name ("Microsoft" + "Microsoft .NET Framework").
-  if (vendor && product.toLowerCase().startsWith(vendor.toLowerCase())) return product
-  return [vendor, product].filter(Boolean).join(' ')
-}
-
 function versionText(versions: string[]): string {
   return versions.map(v => (v === '*' || v === '< *' || v === '<= *') ? t('cve.allVersions') : v).join(', ')
 }

@@ -23,6 +23,8 @@ export default defineEventHandler(async (event) => {
     cvssScore: schema.cves.cvssScore,
     cvssSeverity: schema.cves.cvssSeverity,
     kevAddedAt: schema.cves.kevAddedAt,
+    kevDueDate: schema.cves.kevDueDate,
+    kevRansomware: schema.cves.kevRansomware,
     epss: schema.cves.epss,
     affected: schema.cves.affected,
   }).from(schema.cves).where(and(...conditions)).orderBy(orderBy).limit(pageSize + 1).offset((input.page - 1) * pageSize)

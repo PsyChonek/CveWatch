@@ -8,12 +8,10 @@ useSeoMeta({
 
 <template>
   <div>
-    <h1 class="mb-2 text-2xl font-semibold tracking-tight">
-      {{ t('feed.title') }}
-    </h1>
-    <p class="mb-6 text-(--ui-text-muted)">
-      {{ t('feed.lead') }}
-    </p>
+    <PageHeader
+      :title="t('feed.title')"
+      :lead="t('feed.lead')"
+    />
     <CveFeed />
   </div>
 </template>
