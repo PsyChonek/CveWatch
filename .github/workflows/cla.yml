@@ -23,9 +23,10 @@ jobs:
       contents: write
       pull-requests: write
       statuses: write
-    # Dependabot is allowlisted, so its PRs skip the job instead of failing to start.
+    # Dependabot is allowlisted, so its own PRs skip the job instead of failing to start.
+    # Keyed on the PR author, not github.actor (whoever triggered this event).
     if: >-
-      github.actor != 'dependabot[bot]'
+      (github.event.pull_request.user.login || github.event.issue.user.login) != 'dependabot[bot]'
       && (github.event_name == 'pull_request_target'
       || (github.event.issue.pull_request
         && (github.event.comment.body == 'recheck'
