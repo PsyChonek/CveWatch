@@ -77,6 +77,23 @@ function segments(item: ChartItem) {
   })
 }
 
+// The tooltip sits beside the active column, centred on the top of its bar and kept
+// inside the plot, so it stays next to what the pointer is on.
+const tip = ref<HTMLElement | null>(null)
+const tipHeight = ref(0)
+function setTip(el: unknown) {
+  tip.value = el instanceof HTMLElement ? el : null
+}
+watch(active, async () => {
+  await nextTick()
+  tipHeight.value = tip.value?.offsetHeight ?? 0
+})
+function tipTop(i: number) {
+  const barTop = props.height - (totals.value[i]! / scale.value.top) * props.height
+  const want = barTop - tipHeight.value / 2
+  return Math.min(Math.max(0, want), Math.max(0, props.height - tipHeight.value))
+}
+
 function onKey(e: KeyboardEvent) {
   const last = props.items.length - 1
   const at = active.value ?? last
@@ -190,8 +207,10 @@ const activeText = computed(() => {
             <!-- tooltip -->
             <div
               v-if="active === i"
-              class="pointer-events-none absolute bottom-full z-10 mb-2 w-max min-w-36 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) px-3 py-2 text-sm shadow-md"
-              :class="i < items.length / 2 ? 'left-0' : 'right-0'"
+              :ref="setTip"
+              class="pointer-events-none absolute z-10 w-max min-w-36 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) px-3 py-2 text-sm shadow-md"
+              :class="i < items.length / 2 ? 'left-full ml-2' : 'right-full mr-2'"
+              :style="{ top: `${tipTop(i)}px` }"
             >
               <p class="text-xs text-(--ui-text-muted)">
                 {{ item.label }}
