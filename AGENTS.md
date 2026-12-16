@@ -25,7 +25,7 @@ Do not run `nuxt typecheck` while `pnpm dev` is running: it regenerates `.nuxt` 
 
 ## Jobs
 
-Nitro scheduled tasks (`nuxt.config.ts`) run inside the app container: CVE List delta every 5 min, GHSA and release feeds every 10 min, KEV hourly, EPSS daily, digests and the stale-source check every 15 min, weekly heartbeat, nightly prune. `NUXT_JOBS_ENABLED=false` turns them off. Source state is in the `sources` table and on `/status`. Every task run goes through `runJob`, which writes `job_runs` (the admin task log, 30 days). API traffic is counted per normalized route and hour in `api_usage` and per user and day in `user_api_usage` (90 days), flushed once a minute by `server/plugins/usage.ts`.
+Nitro scheduled tasks (`nuxt.config.ts`) run inside the app container: CVE List delta every 5 min, GHSA and release feeds every 10 min, KEV and vulnerability names (Named Vulnerabilities Dataset, CC BY-SA 4.0, credited in the footer) hourly, EPSS daily, digests and the stale-source check every 15 min, weekly heartbeat, nightly prune. `NUXT_JOBS_ENABLED=false` turns them off. Source state is in the `sources` table and on `/status`. Every task run goes through `runJob`, which writes `job_runs` (the admin task log, 30 days). API traffic is counted per normalized route and hour in `api_usage` and per user and day in `user_api_usage` (90 days), flushed once a minute by `server/plugins/usage.ts`.
 
 ## Release and deploy
 

@@ -14,6 +14,7 @@ const rows = computed(() => {
     { key: 'ghsa', label: t('coverage.ghsa'), count: c.ghsa.count, from: c.ghsa.from, to: c.ghsa.to, note: t('coverage.ghsaNote') },
     { key: 'epss', label: t('coverage.epss'), count: c.epss.count, from: null, to: c.epss.updated, note: t('coverage.epssNote') },
     { key: 'releases', label: t('coverage.releases'), count: c.releases.count, from: c.releases.from, to: c.releases.to, note: t('coverage.releasesNote') },
+    { key: 'names', label: t('coverage.names'), count: c.names.count, from: null, to: c.names.updated, note: t('coverage.namesNote') },
   ]
 })
 </script>

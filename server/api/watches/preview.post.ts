@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, or, sql } from 'drizzle-orm'
 import { previewInputSchema } from '../../../shared/validation'
+import { namesByCve } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 import { matchCve, prefilterTerms } from '../../utils/matcher'
 import { toMatchable } from '../../utils/store'
@@ -32,9 +33,11 @@ export default defineEventHandler(async (event) => {
     const result = matchCve(input.rules, input.filters, toMatchable(row))
     if (result.matched) matched.push({ row, by: result.by })
   }
+  const shown = matched.slice(0, 100)
+  const names = await namesByCve(shown.map(m => m.row.id))
   return {
     total: matched.length,
-    items: matched.slice(0, 100).map(({ row, by }) => ({
+    items: shown.map(({ row, by }) => ({
       id: row.id,
       title: row.title,
       description: row.description.slice(0, 280),
@@ -44,6 +47,7 @@ export default defineEventHandler(async (event) => {
       kevAddedAt: row.kevAddedAt,
       epss: row.epss,
       matchedBy: by,
+      names: names.get(row.id) ?? [],
     })),
   }
 })

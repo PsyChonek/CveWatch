@@ -76,6 +76,7 @@ export default defineNuxtConfig({
       '*/5 * * * *': ['ingest:cvelist', 'dispatch:retry'],
       '*/10 * * * *': ['ingest:ghsa', 'ingest:releases'],
       '15 * * * *': ['ingest:kev'],
+      '25 * * * *': ['ingest:names'],
       '40 7 * * *': ['ingest:epss'],
       '*/15 * * * *': ['dispatch:digest', 'health:check'],
       '0 8 * * 1': ['dispatch:heartbeat'],

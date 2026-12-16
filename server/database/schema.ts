@@ -152,6 +152,19 @@ export const sources = pgTable('sources', {
   staleAlertedAt: timestamp('stale_alerted_at', { withTimezone: true }),
 })
 
+// Names researchers and the press give to vulnerabilities (NemesIIS, Log4Shell), from
+// the Named Vulnerabilities Dataset (CC BY-SA 4.0). Replaced in full on every import.
+// No foreign key: a name can point at a CVE this database does not store.
+export const vulnNames = pgTable('vuln_names', {
+  cveId: text('cve_id').notNull(),
+  name: text('name').notNull(),
+  // Lower-case letters and digits only, so "nemes iis" finds "NemesIIS".
+  key: text('key').notNull(),
+}, t => [
+  primaryKey({ columns: [t.cveId, t.name] }),
+  index('vuln_names_key_idx').on(t.key),
+])
+
 // One row per ingest run, for the per-source history on the status page. The error
 // text stays on `sources`; this table only says whether a run worked. Pruned after 30 days.
 export const sourceRuns = pgTable('source_runs', {

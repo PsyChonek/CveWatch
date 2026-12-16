@@ -3,7 +3,7 @@ import type { SQL } from 'drizzle-orm'
 import { resolveCveFilters } from '../../../shared/cve-filters'
 import { feedPageSize as pageSize } from '../../../shared/paging'
 import { cveSearchSchema } from '../../../shared/validation'
-import { cveConditions } from '../../utils/cve-query'
+import { cveConditions, namesByCve } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
@@ -37,13 +37,16 @@ export default defineEventHandler(async (event) => {
   }).from(schema.cves).where(where).orderBy(...orderBy).limit(pageSize + 1).offset((input.page - 1) * pageSize),
   db.select({ total: sql<number>`count(*)::int` }).from(schema.cves).where(where),
   ])
+  const page = rows.slice(0, pageSize)
+  const names = await namesByCve(page.map(r => r.id))
   return {
     total: counted!.total,
     page: input.page,
     pageSize,
     hasMore: rows.length > pageSize,
-    items: rows.slice(0, pageSize).map(r => ({
+    items: page.map(r => ({
       ...r,
+      names: names.get(r.id) ?? [],
       description: r.description.slice(0, 240),
       affected: r.affected.slice(0, 3).map(a => ({ vendor: a.vendor, product: a.product })),
     })),

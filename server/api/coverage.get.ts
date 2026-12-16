@@ -12,7 +12,7 @@ export default defineCachedEventHandler(async () => {
   const db = useDb()
   const c = schema.cves
   const r = schema.releases
-  const [[cve], [rel], epssRun, marker] = await Promise.all([
+  const [[cve], [rel], runs, marker, [names]] = await Promise.all([
     db.select({
       firstIngest: sql<string | null>`min(${c.ingestedAt})`,
       records: sql<number>`count(*) filter (where ${c.state} = 'PUBLISHED')::int`,
@@ -31,8 +31,9 @@ export default defineCachedEventHandler(async () => {
       from: sql<string | null>`min(${r.publishedAt})`,
       to: sql<string | null>`max(${r.publishedAt})`,
     }).from(r),
-    db.select({ at: schema.sources.lastSuccessAt }).from(schema.sources).where(sql`${schema.sources.name} = 'epss'`),
+    db.select({ name: schema.sources.name, at: schema.sources.lastSuccessAt }).from(schema.sources).where(sql`${schema.sources.name} in ('epss', 'names')`),
     db.select({ day: schema.sources.cursor }).from(schema.sources).where(sql`${schema.sources.name} = ${coverageMarker}`),
+    db.select({ count: sql<number>`count(distinct ${schema.vulnNames.name})::int` }).from(schema.vulnNames),
   ])
 
   return {
@@ -42,7 +43,8 @@ export default defineCachedEventHandler(async () => {
     cves: { count: cve!.records, from: day(cve!.oldest), to: day(cve!.newest) },
     kev: { count: cve!.kev, from: day(cve!.kevFrom), to: day(cve!.kevTo) },
     ghsa: { count: cve!.ghsa, from: day(cve!.ghsaFrom), to: day(cve!.ghsaTo) },
-    epss: { count: cve!.epss, updated: day(epssRun[0]?.at) },
+    epss: { count: cve!.epss, updated: day(runs.find(x => x.name === 'epss')?.at) },
     releases: { count: rel!.count, from: day(rel!.from), to: day(rel!.to) },
+    names: { count: names!.count, updated: day(runs.find(x => x.name === 'names')?.at) },
   }
 }, { maxAge: 600, name: 'coverage' })

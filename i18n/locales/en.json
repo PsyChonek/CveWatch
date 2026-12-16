@@ -12,12 +12,14 @@
     "stats": "Statistics"
   },
   "footer": {
-    "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
+    "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS, {names}",
     "privacy": "Privacy",
     "terms": "Terms",
     "author": "Made by {name}",
     "contact": "Contact",
-    "madeWith": "Built with {clusto}"
+    "madeWith": "Built with {clusto}",
+    "namesDataset": "Named Vulnerabilities Dataset, PenTestIT.com",
+    "adapted": "adapted"
   },
   "consent": {
     "title": "Analytics",
@@ -78,7 +80,8 @@
     "watchTitle": "Alerts for this product",
     "watchBody": "Watch this product and get new CVEs for it in Slack, Discord, Telegram or Teams.",
     "watchButton": "Watch this product",
-    "knownAs": "Known as {names}"
+    "knownAs": "Known as {names}",
+    "namesSource": "Source"
   },
   "home": {
     "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
@@ -192,14 +195,16 @@
       "kev": "CISA KEV",
       "ghsa": "GitHub advisories",
       "releases": "GitHub release feeds",
-      "epss": "FIRST EPSS"
+      "epss": "FIRST EPSS",
+      "names": "Vulnerability names"
     },
     "schedules": {
       "cvelist": "Every 5 minutes",
       "kev": "Hourly",
       "ghsa": "Every 10 minutes",
       "releases": "Every 10 minutes",
-      "epss": "Daily"
+      "epss": "Daily",
+      "names": "Hourly"
     },
     "meterLabel": "{source}: time since the last update",
     "ageOfLimit": "{age} of {limit}",
@@ -244,6 +249,10 @@
       "epss": {
         "scored": "CVEs scored",
         "high": "EPSS 10% or higher"
+      },
+      "names": {
+        "names": "Names",
+        "cves": "CVEs with a name"
       }
     },
     "statsLink": "See CVE statistics"
@@ -709,6 +718,8 @@
     "completeFrom": "Complete since {date}",
     "partialPeriod": "Complete data starts on {date}. Days before that only count older CVEs that changed later, so they read low.",
     "seeRanges": "Data coverage",
-    "recordCount": "{count} records"
+    "recordCount": "{count} records",
+    "names": "Vulnerability names",
+    "namesNote": "Names like Log4Shell or NemesIIS, from the Named Vulnerabilities Dataset. The date is the last check."
   }
 }

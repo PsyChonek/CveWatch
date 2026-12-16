@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { nicknamesFor } from '~~/shared/nicknames'
-
 export interface CveListItem {
   id: string
   title: string | null
@@ -13,6 +11,7 @@ export interface CveListItem {
   kevRansomware?: boolean | null
   epss: number | null
   matchedBy?: string
+  names?: string[]
   affected?: { vendor: string, product: string }[]
 }
 
@@ -33,7 +32,8 @@ const { date, percent } = useFormat()
 // search shows why the row matched.
 function headline(item: CveListItem): string {
   const text = item.title || item.description
-  const names = nicknamesFor(item.id)
+  // Two names at most, so a CVE with four aliases keeps a readable row.
+  const names = (item.names ?? []).slice(0, 2)
   return names.length ? `${names.join(', ')}: ${text}` : text
 }
 

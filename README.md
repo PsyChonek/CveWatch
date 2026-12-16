@@ -13,6 +13,7 @@ You describe your stack as rules (keywords, vendor and product, package and ecos
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploitation, due dates, ransomware use | hourly |
 | [FIRST EPSS](https://www.first.org/epss/) | Exploit probability | daily |
 | GitHub release feeds | New releases of watched repositories | 10 min |
+| [Named Vulnerabilities Dataset](https://github.com/mayur-esh/named-vulnerabilities), PenTestIT.com (CC BY-SA 4.0) | Names like Log4Shell or NemesIIS for search and titles; aliases listed together are split into separate names | hourly |
 
 ## Development
 

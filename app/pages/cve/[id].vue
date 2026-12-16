@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nicknamesFor } from '~~/shared/nicknames'
+import { namedVulnsRepo } from '~~/shared/vuln-names'
 import type { AffectedEntry, CveReference, PackageRef } from '~~/shared/types'
 
 interface CveDetail {
@@ -25,6 +25,7 @@ interface CveDetail {
   epss: number | null
   epssPercentile: number | null
   ghsaIds: string[]
+  names: string[]
 }
 
 const route = useRoute()
@@ -41,7 +42,7 @@ if (error.value?.statusCode === 404) {
 
 const packages = computed(() => [...(cve.value?.packages ?? []), ...(cve.value?.ghsaPackages ?? [])])
 const isCve = computed(() => id.value.startsWith('CVE-'))
-const nicknames = computed(() => nicknamesFor(id.value))
+const nicknames = computed(() => cve.value?.names ?? [])
 const pageTitle = computed(() => {
   const head = nicknames.value.length ? `${id.value} (${nicknames.value.join(', ')})` : id.value
   return cve.value?.title ? `${head}: ${cve.value.title}` : head
@@ -107,6 +108,12 @@ const watchLink = computed(() => {
       class="mt-1 text-(--ui-text-muted)"
     >
       {{ t('cve.knownAs', { names: nicknames.join(', ') }) }}
+      <a
+        :href="namedVulnsRepo"
+        class="link ml-1 text-sm"
+        rel="noopener"
+        target="_blank"
+      >{{ t('cve.namesSource') }}</a>
     </p>
 
     <div class="mt-3 flex flex-wrap items-center gap-2">

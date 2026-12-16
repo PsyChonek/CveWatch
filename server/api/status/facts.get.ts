@@ -7,7 +7,8 @@ export default defineCachedEventHandler(async () => {
   const db = useDb()
   const c = schema.cves
   const r = schema.releases
-  const [[cve], [rel]] = await Promise.all([
+  const n = schema.vulnNames
+  const [[cve], [rel], [names]] = await Promise.all([
     db.select({
       cveRecords: sql<number>`count(*) filter (where ${c.id} like 'CVE-%')::int`,
       published24h: sql<number>`count(*) filter (where ${c.publishedAt} > now() - interval '24 hours')::int`,
@@ -27,6 +28,10 @@ export default defineCachedEventHandler(async () => {
       week: sql<number>`count(*) filter (where ${r.publishedAt} > now() - interval '7 days')::int`,
       withCve: sql<number>`count(*) filter (where cardinality(${r.cveIds}) > 0)::int`,
     }).from(r),
+    db.select({
+      names: sql<number>`count(distinct ${n.name})::int`,
+      cves: sql<number>`count(distinct ${n.cveId})::int`,
+    }).from(n),
   ])
   return {
     cvelist: { records: cve!.cveRecords, published24h: cve!.published24h, rejected: cve!.rejected },
@@ -34,5 +39,6 @@ export default defineCachedEventHandler(async () => {
     ghsa: { linked: cve!.ghsaLinked, only: cve!.ghsaOnly },
     releases: { releases: rel!.releases, repos: rel!.repos, week: rel!.week, withCve: rel!.withCve },
     epss: { scored: cve!.epssScored, high: cve!.epssHigh },
+    names: { names: names!.names, cves: names!.cves },
   }
 }, { maxAge: 600, name: 'status-facts' })

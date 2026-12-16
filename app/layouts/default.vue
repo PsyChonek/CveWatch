@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { namedVulnsLicense, namedVulnsRepo } from '~~/shared/vuln-names'
+
 const { t, locale, locales, setLocale } = useI18n()
 const localePath = useLocalePath()
 const { loggedIn } = useUserSession()
@@ -105,7 +107,23 @@ const analyticsSrc = config.public.analytics.src
 
     <footer class="border-t border-(--ui-border) text-sm text-(--ui-text-muted)">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6">
-        <span class="text-(--ui-text-dimmed)">{{ t('footer.sources') }}</span>
+        <i18n-t
+          keypath="footer.sources"
+          tag="span"
+          scope="global"
+          class="text-(--ui-text-dimmed)"
+        >
+          <template #names>
+            <a
+              :href="namedVulnsRepo"
+              class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
+            >{{ t('footer.namesDataset') }}</a>
+            (<a
+              :href="namedVulnsLicense"
+              class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
+            >CC BY-SA 4.0</a>, {{ t('footer.adapted') }})
+          </template>
+        </i18n-t>
         <span class="flex flex-wrap gap-x-5 gap-y-2 sm:ml-auto">
           <NuxtLink
             :to="localePath('/status')"

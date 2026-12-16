@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { namesByCve } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
@@ -7,5 +8,6 @@ export default defineEventHandler(async (event) => {
   const [row] = await useDb().select().from(schema.cves).where(eq(schema.cves.id, id))
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   const { haystack: _haystack, ...rest } = row
-  return rest
+  const names = await namesByCve([id])
+  return { ...rest, names: names.get(id) ?? [] }
 })

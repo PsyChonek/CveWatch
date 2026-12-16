@@ -83,7 +83,7 @@ export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult
   return result
 }
 
-export type SourceName = 'cvelist' | 'kev' | 'ghsa' | 'releases' | 'epss'
+export type SourceName = 'cvelist' | 'kev' | 'ghsa' | 'releases' | 'epss' | 'names'
 
 // Expected maximum age of a successful run before the source counts as stale.
 export const sourceStaleAfterMinutes: Record<SourceName, number> = {
@@ -92,6 +92,7 @@ export const sourceStaleAfterMinutes: Record<SourceName, number> = {
   ghsa: 60,
   releases: 60,
   epss: 60 * 30,
+  names: 60 * 6,
 }
 
 export async function getSource(name: SourceName) {
