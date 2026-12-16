@@ -67,6 +67,15 @@ function ruleSummary(rules: { type: string, value?: string, product?: string, na
           >
             {{ w.name }}
           </NuxtLink>
+          <UBadge
+            v-if="w.key"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+            class="ml-2 align-middle font-mono"
+          >
+            {{ w.key }}
+          </UBadge>
           <p class="truncate text-sm text-(--ui-text-muted)">
             {{ ruleSummary(w.rules) }}
           </p>

@@ -22,6 +22,8 @@ interface EditableRule {
 
 export interface WatchModel {
   id?: string
+  // Set by an AI agent or the API; shown here, never sent back, so saving keeps it.
+  key?: string | null
   name: string
   enabled: boolean
   rules: WatchRule[]
@@ -254,6 +256,18 @@ async function remove() {
           :label="t('watch.enabled')"
         />
       </div>
+      <UFormField
+        v-if="initial?.key"
+        :label="t('watch.key')"
+        name="key"
+        :help="t('watch.keyHelp')"
+      >
+        <UInput
+          :model-value="initial.key"
+          class="w-full font-mono"
+          readonly
+        />
+      </UFormField>
     </section>
 
     <section aria-labelledby="rules-title">

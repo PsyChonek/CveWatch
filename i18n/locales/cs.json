@@ -393,6 +393,8 @@
     "notFound": "Sledování nenalezeno",
     "name": "Název",
     "nameHelp": "Například: Produkční webový stack",
+    "key": "Klíč",
+    "keyHelp": "Nastavil ho AI agent nebo API, aby toto sledování znovu našel. Jen pro čtení.",
     "enabled": "Aktivní",
     "rulesTitle": "Co sledovat",
     "rulesHelp": "CVE se zachytí, když odpovídá kterémukoli pravidlu. Klíčová slova se hledají v názvu, popisu a zasažených produktech.",
@@ -1420,6 +1422,17 @@
     "copied": "Token je zkopírovaný",
     "copyFailed": "Kopírování se nepovedlo. Token označte a zkopírujte ručně.",
     "done": "Hotovo",
-    "example": "Vyzkoušejte:"
+    "example": "Vyzkoušejte:",
+    "agentTitle": "Připojit AI agenta",
+    "agentLead": "CVEWatch má server MCP. Claude Code a další AI agenti přes něj mohou hledat CVE a zkoušet sledování, s tokenem pro čtení i zápis je také zakládat a upravovat.",
+    "agentUrl": "Adresa MCP serveru",
+    "agentCommand": "Příkaz pro Claude Code",
+    "agentPlaceholder": "Místo YOUR_TOKEN vložte token, který jste vytvořili výše.",
+    "agentWithToken": "Nový token už je v příkazu.",
+    "agentAccess": "Token jen pro čtení agentovi stačí k hledání a ke zkoušení sledování. Sledování zakládá a mění až token pro čtení i zápis. Volání agenta se počítají do vašich limitů férového používání.",
+    "copyUrl": "Kopírovat adresu",
+    "urlCopied": "Adresa je zkopírovaná",
+    "copyCommand": "Kopírovat příkaz",
+    "commandCopied": "Příkaz je zkopírovaný"
   }
 }

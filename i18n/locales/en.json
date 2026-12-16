@@ -393,6 +393,8 @@
     "notFound": "Watch not found",
     "name": "Name",
     "nameHelp": "For example: Production web stack",
+    "key": "Key",
+    "keyHelp": "Set by an AI agent or the API so it can find this watch again. Read only.",
     "enabled": "Active",
     "rulesTitle": "What to watch",
     "rulesHelp": "A CVE matches when any rule matches. Keywords search the title, description and affected products.",
@@ -1420,6 +1422,17 @@
     "copied": "Token copied",
     "copyFailed": "Could not copy. Select the token and copy it by hand.",
     "done": "Done",
-    "example": "Try it:"
+    "example": "Try it:",
+    "agentTitle": "Connect an AI agent",
+    "agentLead": "CVEWatch speaks MCP, so Claude Code and other AI agents can search CVEs, preview a watch and, with a read and write token, create it.",
+    "agentUrl": "MCP server URL",
+    "agentCommand": "Command for Claude Code",
+    "agentPlaceholder": "Replace YOUR_TOKEN with a token you created above.",
+    "agentWithToken": "Your new token is already in the command.",
+    "agentAccess": "A read token lets the agent search and preview. Only a read and write token can create or change watches. Its calls count against your fair-use limits.",
+    "copyUrl": "Copy URL",
+    "urlCopied": "URL copied",
+    "copyCommand": "Copy command",
+    "commandCopied": "Command copied"
   }
 }

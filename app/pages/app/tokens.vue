@@ -47,16 +47,19 @@ async function create() {
   }
 }
 
-async function copy() {
-  if (!created.value) return
+async function copyText(text: string, doneKey: string) {
   try {
-    await navigator.clipboard.writeText(created.value.token)
-    toast.add({ title: t('tokens.copied'), color: 'success' })
+    await navigator.clipboard.writeText(text)
+    toast.add({ title: t(doneKey), color: 'success' })
   }
   catch {
     toast.add({ title: t('tokens.copyFailed'), color: 'error' })
   }
 }
+
+// Once a token was just created its value is in the command, so it works on paste.
+const mcpUrl = `${siteUrl}/mcp`
+const claudeCommand = computed(() => `claude mcp add --transport http cvewatch ${mcpUrl} --header "Authorization: Bearer ${created.value?.token ?? 'YOUR_TOKEN'}"`)
 
 const revoking = ref<{ id: string, name: string } | null>(null)
 const revokeOpen = computed({
@@ -260,7 +263,7 @@ function expired(expiresAt: string | null) {
             color="neutral"
             variant="outline"
             icon="i-lucide-copy"
-            @click="copy"
+            @click="copyText(created.token, 'tokens.copied')"
           >
             {{ t('tokens.copy') }}
           </UButton>
@@ -278,6 +281,63 @@ function expired(expiresAt: string | null) {
         </p>
         <code class="mt-1 block font-mono text-xs break-all">curl -H "Authorization: Bearer {{ created.token.slice(0, 10) }}..." {{ siteUrl }}/api/v1/kev</code>
       </ContentPanel>
+    </section>
+
+    <section
+      aria-labelledby="tokens-agent"
+      class="mt-10 max-w-3xl"
+    >
+      <h2
+        id="tokens-agent"
+        class="text-lg font-semibold"
+      >
+        {{ t('tokens.agentTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('tokens.agentLead') }}
+      </p>
+      <div class="mt-4 grid items-start gap-4">
+        <div>
+          <p class="text-sm font-medium">
+            {{ t('tokens.agentUrl') }}
+          </p>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <code class="min-w-0 flex-1 rounded-md border border-(--ui-border) bg-(--ui-bg-elevated) px-2 py-1.5 font-mono text-xs break-all">{{ mcpUrl }}</code>
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-copy"
+              @click="copyText(mcpUrl, 'tokens.urlCopied')"
+            >
+              {{ t('tokens.copyUrl') }}
+            </UButton>
+          </div>
+        </div>
+        <div>
+          <p class="text-sm font-medium">
+            {{ t('tokens.agentCommand') }}
+          </p>
+          <div class="mt-1 flex flex-wrap items-start gap-2">
+            <code class="min-w-0 flex-1 rounded-md border border-(--ui-border) bg-(--ui-bg-elevated) px-2 py-1.5 font-mono text-xs break-words">{{ claudeCommand }}</code>
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-copy"
+              @click="copyText(claudeCommand, 'tokens.commandCopied')"
+            >
+              {{ t('tokens.copyCommand') }}
+            </UButton>
+          </div>
+          <p class="mt-1 text-xs text-(--ui-text-muted)">
+            {{ created ? t('tokens.agentWithToken') : t('tokens.agentPlaceholder') }}
+          </p>
+        </div>
+      </div>
+      <p class="mt-3 text-xs text-(--ui-text-muted)">
+        {{ t('tokens.agentAccess') }}
+      </p>
     </section>
 
     <UModal
