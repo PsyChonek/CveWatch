@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Nightly database dump, run from cron on the server:
-#   15 2 * * * /opt/cvewatch/backup.sh >> /opt/cvewatch/backups/backup.log 2>&1
-# Keeps 14 daily dumps in /opt/cvewatch/backups. Copying them off the host is a separate step (see AGENTS.md).
+#   15 2 * * * sh ~/apps/cvewatch/backup.sh >> ~/apps/cvewatch/backups/backup.log 2>&1  (installed by server-setup.sh)
+# Keeps 14 daily dumps in ~/apps/cvewatch/backups. Copying them off the host is a separate step (see AGENTS.md).
 set -eu
 cd "$(dirname "$0")"
 mkdir -p backups

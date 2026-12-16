@@ -129,7 +129,7 @@ jobs:
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      APP_DIR: /opt/cvewatch
+      APP_DIR: apps/cvewatch # relative to the deploy user's home, set up by deploy/server-setup.sh
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -147,7 +147,13 @@ jobs:
 
       # The host-managed .env and the backups folder are never touched.
       - name: Publish the compose files
-        run: rsync -a --exclude '.env' --exclude 'backups/' deploy/ "prod:$APP_DIR/"
+        run: |
+          # shellcheck disable=SC2029
+          ssh prod "test -f $APP_DIR/.env" || {
+            echo "::error::~/$APP_DIR/.env is missing on the server. Render it with scripts/prod-env.mjs (see AGENTS.md)."
+            exit 1
+          }
+          rsync -a --exclude '.env' --exclude 'backups/' --exclude 'server-setup.sh' deploy/ "prod:$APP_DIR/"
 
       - name: Pull and start the release
         env:

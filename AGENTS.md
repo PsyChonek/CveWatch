@@ -5,7 +5,7 @@ Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with 
 ## Rules
 
 - Public repo: CI and deploy run on GitHub-hosted runners only. Never add a self-hosted runner label to a workflow here.
-- No secrets in the repo, ever. Local `.env` holds dev placeholders only; production values live in Bitwarden (`CVEWATCH__*`) and in `/opt/cvewatch/.env` on the server.
+- No secrets in the repo, ever. Local `.env` holds dev placeholders only; production values live in Bitwarden (`CVEWATCH__*`) and in `~/apps/cvewatch/.env` on the server, rendered by `scripts/prod-env.mjs`.
 - Never surface numeric ids in URLs. Watches, channels and alerts use UUIDs; CVEs use their CVE/GHSA id.
 - Every API route that touches user data goes through `requireUserId` and `ownedWatch`/`ownedChannel` (404 for anything not owned). `tests/db/authz.test.ts` proves it; extend it for every new owned resource.
 - Admin routes (`server/api/admin/**`) start with `requireAdmin`, which checks `NUXT_ADMIN_USERS` (`provider:providerId`, e.g. `github:123456`) on every request and answers 404 to everyone else. The session `admin` flag only shows the nav link. Extend the admin block in `tests/db/authz.test.ts` for every new admin route.
@@ -31,19 +31,25 @@ Nitro scheduled tasks (`nuxt.config.ts`) run inside the app container: CVE List 
 
 `pnpm deploy:patch|minor|major` runs `scripts/release.mjs`: gate, bump, tag, two pushes, then follows `.github/workflows/deploy.yml` (gate, amd64 and arm64 image builds, multi-arch tag, SSH deploy, `/health` version check). Check it with `node scripts/release.mjs patch --dry-run`, never through `pnpm run`.
 
-Repository secrets the deploy needs (environment `production`):
+The server is the Oracle VM (`130.61.191.51`, arm64, Oracle Linux with SELinux). The app runs as `vazy` from `~/apps/cvewatch`, like the other apps there, behind the host nginx.
+
+Secrets in the GitHub environment `production`, which only `v*` tags may deploy to:
 
 | Secret | Value |
 | --- | --- |
-| `DEPLOY_HOST` | Oracle VM address |
-| `DEPLOY_USER` | user that owns `/opt/cvewatch` and is in the `docker` group |
-| `DEPLOY_SSH_KEY` | private key for that user, used only for this deploy |
-| `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan` line for the host |
+| `DEPLOY_HOST` | `130.61.191.51` |
+| `DEPLOY_USER` | `vazy` |
+| `DEPLOY_SSH_KEY` | private key used only for this deploy, also in Bitwarden as `CVEWATCH__ORACLE_DEPLOY_SSH_KEY` |
+| `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan` output for the host |
 
-One-time server setup: create `/opt/cvewatch` owned by the deploy user, put `.env` there (template: `deploy/.env.example`, including `NUXT_ADMIN_USERS`), add the nginx vhost for `cve.vazac.dev` proxying to `127.0.0.1:$CVEWATCH_PORT` with a certbot certificate, and add the backup cron line from `deploy/backup.sh`.
+One-time server setup, from a machine with the VM login key (`~/.ssh/id_hive`) and `bws`:
 
-Rollback: on the server, `cd /opt/cvewatch && IMAGE_TAG=v<previous> docker compose up -d`. Images for every tag stay in GHCR. Do not roll back across a destructive migration.
+1. `node scripts/prod-env.mjs init` creates the generated secrets in Bitwarden. Add the rest as `CVEWATCH__<KEY>` (a login provider pair and `NUXT_ADMIN_USERS` at least) until `node scripts/prod-env.mjs check` passes.
+2. Copy `deploy/server-setup.sh` to the VM and run it with the sudo password (`INFRA__ORACLE_HOST_PASSWORD`) as the only stdin line and the deploy public key as the argument. It creates the folder, authorizes the key with `restrict`, sets up the nginx vhost and certificate for `cve.vazac.dev`, enables the SELinux proxy permission and installs the backup cron. Safe to re-run.
+3. `node scripts/prod-env.mjs render | ssh -i ~/.ssh/id_hive vazy@130.61.191.51 'umask 077; cat > apps/cvewatch/.env'`. Re-run it after changing a secret, then restart with `docker compose up -d` on the server.
+
+Rollback: on the server, `cd ~/apps/cvewatch && IMAGE_TAG=v<previous> docker compose up -d`. Images for every tag stay in GHCR. Do not roll back across a destructive migration.
 
 ## Backups
 
-`deploy/backup.sh` writes a nightly `pg_dump -Fc` to `/opt/cvewatch/backups` and keeps 14 days. A local restore drill of the dump format passed on 2026-12-16 (every table count matched). Production is not covered until the cron runs on the server, the dumps are copied off the host, and a restore from a production dump has been tested. Write the date here when that happens.
+`deploy/backup.sh` writes a nightly `pg_dump -Fc` to `~/apps/cvewatch/backups` and keeps 14 days. A local restore drill of the dump format passed on 2026-12-16 (every table count matched). Production is not covered until the cron runs on the server, the dumps are copied off the host, and a restore from a production dump has been tested. Write the date here when that happens.
