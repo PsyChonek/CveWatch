@@ -16,11 +16,12 @@
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS, {names}",
     "privacy": "Privacy",
     "terms": "Terms",
-    "author": "Made by {name}",
+    "author": "{project} by {name}",
     "contact": "Contact",
     "madeWith": "Built with {clusto}",
     "namesDataset": "Named Vulnerabilities Dataset, PenTestIT.com",
     "adapted": "adapted",
+    "source": "Source code",
     "nav": "Site links"
   },
   "consent": {

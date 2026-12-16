@@ -24,6 +24,7 @@ const nav = computed(() => [
 
 const otherLocale = computed(() => locales.value.find(l => l.code !== locale.value))
 const mainId = 'main'
+const sourceRepo = 'https://github.com/PsyChonek/CveWatch'
 
 // Move focus to the page content on navigation, for screen reader users.
 watch(() => route.fullPath, () => {
@@ -110,7 +111,22 @@ const analyticsSrc = config.public.analytics.src
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6">
         <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex flex-wrap gap-x-5 gap-y-2">
-            <span>{{ t('footer.author', { name: 'Daniel Vazač' }) }}</span>
+            <!-- Attribution required by NOTICE (AGPL section 7(b)). Forks keep it. -->
+            <i18n-t
+              keypath="footer.author"
+              tag="span"
+              scope="global"
+            >
+              <template #project>
+                <a
+                  :href="sourceRepo"
+                  class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
+                >CveWatch</a>
+              </template>
+              <template #name>
+                Daniel Vazač
+              </template>
+            </i18n-t>
             <a
               href="mailto:daniel.vazac@email.cz"
               class="hover:text-(--ui-text-highlighted)"
@@ -149,9 +165,9 @@ const analyticsSrc = config.public.analytics.src
               class="hover:text-(--ui-text-highlighted)"
             >{{ t('footer.terms') }}</NuxtLink>
             <a
-              href="https://github.com/PsyChonek/CveWatch"
+              :href="sourceRepo"
               class="hover:text-(--ui-text-highlighted)"
-            >GitHub</a>
+            >{{ t('footer.source') }}</a>
           </nav>
         </div>
         <i18n-t
