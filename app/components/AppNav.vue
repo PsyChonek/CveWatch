@@ -19,6 +19,10 @@ const { user } = useUserSession()
         active-class="font-semibold underline underline-offset-4"
       >{{ t('app.channels') }}</NuxtLink>
       <NuxtLink
+        :to="localePath('/app/tokens')"
+        active-class="font-semibold underline underline-offset-4"
+      >{{ t('app.tokens') }}</NuxtLink>
+      <NuxtLink
         :to="localePath('/app/account')"
         active-class="font-semibold underline underline-offset-4"
       >{{ t('app.account') }}</NuxtLink>

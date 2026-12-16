@@ -129,6 +129,12 @@ const columns = computed(() => [
                   variant="subtle"
                   size="sm"
                 >{{ t('admin.users.adminBadge') }}</UBadge>
+                <UBadge
+                  v-if="u.plan === 'supporter'"
+                  color="primary"
+                  variant="subtle"
+                  size="sm"
+                >{{ t('admin.plans.supporter') }}</UBadge>
               </span>
               <span class="block text-xs font-normal text-(--ui-text-muted)">{{ u.provider }}</span>
             </th>

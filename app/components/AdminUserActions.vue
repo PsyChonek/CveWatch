@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
-// Suspend, restore, export and delete for one user, as a row menu in the users table
+// Plan, suspend, restore, export and delete for one user, as a row menu in the users table
 // or as buttons on the user page. Admins (yourself included) cannot be suspended or
 // deleted; the server refuses it too.
 const props = defineProps<{
-  user: { id: string, name: string, suspendedAt: string | Date | null, admin: boolean }
+  user: { id: string, name: string, suspendedAt: string | Date | null, admin: boolean, plan: 'free' | 'supporter' }
   layout?: 'menu' | 'buttons'
 }>()
 const emit = defineEmits<{ changed: [], deleted: [] }>()
@@ -29,6 +29,23 @@ async function setSuspended(value: boolean) {
     await $fetch(`/api/admin/users/${props.user.id}/suspend`, { method: 'POST', body: { suspended: value } })
     toast.add({ title: t(value ? 'admin.userActions.suspendedToast' : 'admin.userActions.restoredToast', { name: props.user.name }), color: 'success' })
     suspendOpen.value = false
+    emit('changed')
+  }
+  catch {
+    toast.add({ title: t('admin.userActions.failed'), color: 'error' })
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+// There is no billing yet: the plan is set by hand and applies to the user's next call.
+async function setPlan() {
+  const plan = props.user.plan === 'supporter' ? 'free' : 'supporter'
+  busy.value = true
+  try {
+    await $fetch(`/api/admin/users/${props.user.id}/plan`, { method: 'POST', body: { plan } })
+    toast.add({ title: t('admin.userActions.planToast', { name: props.user.name, plan: t(`admin.plans.${plan}`) }), color: 'success' })
     emit('changed')
   }
   catch {
@@ -69,6 +86,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('admin.userActions.view'), icon: 'i-lucide-user', to: localePath(`/app/admin/users/${props.user.id}`) },
     { label: t('admin.userActions.export'), icon: 'i-lucide-download', onSelect: download },
+    { label: t(props.user.plan === 'supporter' ? 'admin.userActions.makeFree' : 'admin.userActions.makeSupporter'), icon: 'i-lucide-badge-check', onSelect: setPlan },
   ],
   [
     suspended.value
@@ -106,6 +124,15 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
         @click="download"
       >
         {{ t('admin.userActions.export') }}
+      </UButton>
+      <UButton
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-badge-check"
+        :loading="busy"
+        @click="setPlan"
+      >
+        {{ t(user.plan === 'supporter' ? 'admin.userActions.makeFree' : 'admin.userActions.makeSupporter') }}
       </UButton>
       <UButton
         v-if="suspended"

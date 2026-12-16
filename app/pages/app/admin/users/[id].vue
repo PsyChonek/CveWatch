@@ -83,6 +83,13 @@ function channelState(c: { disabledAt: string | Date | null, consecutiveFailures
               >
                 {{ t('admin.users.adminBadge') }}
               </UBadge>
+              <UBadge
+                v-if="data.user.plan === 'supporter'"
+                color="primary"
+                variant="subtle"
+              >
+                {{ t('admin.plans.supporter') }}
+              </UBadge>
             </h2>
             <p class="text-sm text-(--ui-text-muted)">
               {{ t('admin.user.meta', { provider: data.user.provider, joined: date(data.user.createdAt), login: relative(data.user.lastLoginAt, now) }) }}

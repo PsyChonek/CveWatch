@@ -378,7 +378,8 @@
     "noWatches": "No watches yet. A watch is a list of products, packages or repos plus filters.",
     "channelCount": "Channels: {count}",
     "alertCount": "Alerts in 30 days: {count}",
-    "admin": "Admin"
+    "admin": "Admin",
+    "tokens": "API tokens"
   },
   "watch": {
     "matchedBy": "Matched by",
@@ -608,7 +609,28 @@
       "dev": "the dev login"
     },
     "adminId": "Account id",
-    "adminIdHelp": "If you run your own CVEWatch, add this to NUXT_ADMIN_USERS to open the admin page."
+    "adminIdHelp": "If you run your own CVEWatch, add this to NUXT_ADMIN_USERS to open the admin page.",
+    "usageTitle": "API usage today",
+    "usageBody": "Calls made with API tokens, counted per account on the {plan} plan. Alerts to your channels are never counted.",
+    "usageTokens": "Manage tokens",
+    "callClass": "Calls",
+    "used": "Used today",
+    "limit": "Limit",
+    "classes": {
+      "burst": "Any call",
+      "reads": "Reads",
+      "heavy": "Previews",
+      "writes": "Writes",
+      "tokens": "Active tokens"
+    },
+    "perMinute": "{count} per minute",
+    "perDay": "{count} per day",
+    "plans": {
+      "free": "Free",
+      "supporter": "Supporter"
+    },
+    "usageResets": "Daily counters reset at 00:00 UTC.",
+    "usageSupporter": "The supporter plan raises these limits."
   },
   "privacy": {
     "metaTitle": "Privacy policy",
@@ -622,7 +644,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
@@ -638,7 +660,7 @@
       },
       {
         "title": "How long",
-        "body": "Until you delete your account. Alert history older than 12 months is deleted automatically. Deleting your account removes everything right away; database backups roll over within 30 days."
+        "body": "Until you delete your account. Alert history older than 12 months is deleted automatically. Revoked and expired API tokens are deleted after a month, and API usage counts after 90 days. Deleting your account removes everything right away; database backups roll over within 30 days."
       },
       {
         "title": "Your rights",
@@ -662,7 +684,7 @@
       },
       {
         "title": "Fair use",
-        "body": "Do not use the service to attack anyone, overload it, or point webhooks at systems you do not control. We may limit or suspend accounts that do."
+        "body": "Do not use the service to attack anyone, overload it, or point webhooks at systems you do not control. The API and the MCP endpoint are for your own watches and tools. Their limits count per account, not per token, so extra tokens do not raise them; the numbers for your plan are on the Account page and in the API reference. Do not share a token between people or resell access. Alerts to your channels are never counted. We may limit or suspend accounts that break these rules."
       },
       {
         "title": "Data sources",
@@ -970,7 +992,10 @@
       "suspendedToast": "{name} is suspended",
       "restoredToast": "{name} is restored",
       "deletedToast": "{name} was deleted",
-      "failed": "That did not work. Refresh and try again."
+      "failed": "That did not work. Refresh and try again.",
+      "makeSupporter": "Make supporter",
+      "makeFree": "Move to free plan",
+      "planToast": "{name} is on the {plan} plan"
     },
     "user": {
       "back": "All users",
@@ -1003,6 +1028,10 @@
       "apiSubtitle": "Last 30 days, UTC",
       "apiOk": "Answered",
       "apiErrors": "Errors"
+    },
+    "plans": {
+      "free": "Free",
+      "supporter": "Supporter"
     }
   },
   "coverage": {
@@ -1348,5 +1377,49 @@
       }
     },
     "moreHelp": "Still stuck? Check the {status} page or open an issue on {github}."
+  },
+  "tokens": {
+    "title": "API tokens",
+    "lead": "A token lets a script or an AI agent use the CVEWatch API as you. Keep it secret, like a password.",
+    "docs": "API reference (OpenAPI)",
+    "listTitle": "Your tokens",
+    "slots": "{active} of {limit} tokens in use",
+    "empty": "You have no tokens yet.",
+    "neverUsed": "Never used",
+    "lastUsed": "Last used {when}",
+    "expiresOn": "Expires {when}",
+    "noExpiry": "No expiry",
+    "expired": "Expired",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke token {name}",
+    "revokeTitle": "Revoke {name}?",
+    "revokeBody": "Anything that uses this token stops working at once. This cannot be undone.",
+    "revoked": "Token revoked",
+    "revokeFailed": "Could not revoke the token. Try again.",
+    "cancel": "Cancel",
+    "createTitle": "Create a token",
+    "name": "Name",
+    "nameHelp": "Say where it will be used, for example CI sync.",
+    "accessLabel": "Access",
+    "access": {
+      "read": "Read only",
+      "write": "Read and write"
+    },
+    "expiresLabel": "Expires",
+    "expiry": {
+      "never": "Never",
+      "30": "In 30 days",
+      "90": "In 90 days",
+      "365": "In 1 year"
+    },
+    "create": "Create token",
+    "createFailed": "Could not create the token",
+    "createdTitle": "Token \"{name}\" is ready",
+    "createdBody": "Copy it now. It is shown only once and cannot be looked up later.",
+    "copy": "Copy token",
+    "copied": "Token copied",
+    "copyFailed": "Could not copy. Select the token and copy it by hand.",
+    "done": "Done",
+    "example": "Try it:"
   }
 }

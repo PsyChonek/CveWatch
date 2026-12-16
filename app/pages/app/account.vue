@@ -3,6 +3,7 @@ definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { clear } = useUserSession()
+const { count } = useFormat()
 useSeoMeta({ title: () => t('account.title'), robots: 'noindex' })
 const confirmText = ref('')
 const deleting = ref(false)
@@ -13,6 +14,20 @@ const methods = ['github', 'passphrase', 'dev']
 const method = computed(() => {
   const provider = account.value?.provider ?? ''
   return methods.includes(provider) ? t(`account.methods.${provider}`) : provider
+})
+
+// Today's counted API and MCP calls against the plan's limits.
+const { data: usage } = await useFetch('/api/account/usage')
+const usageRows = computed(() => {
+  const u = usage.value
+  if (!u) return []
+  return [
+    { key: 'burst', used: '-', limit: t('account.perMinute', { count: count(u.limits.burstPerMinute) }) },
+    { key: 'reads', used: count(u.usage.reads), limit: t('account.perDay', { count: count(u.limits.readsPerDay) }) },
+    { key: 'heavy', used: count(u.usage.heavy), limit: t('account.perDay', { count: count(u.limits.heavyPerDay) }) },
+    { key: 'writes', used: count(u.usage.writes), limit: t('account.perDay', { count: count(u.limits.writesPerDay) }) },
+    { key: 'tokens', used: count(u.tokens.active), limit: count(u.tokens.limit) },
+  ]
 })
 
 async function deleteAccount() {
@@ -51,6 +66,75 @@ async function deleteAccount() {
       <code class="mt-1 block break-all rounded-md border border-(--ui-border) px-2 py-1.5 font-mono text-xs">{{ account.adminId }}</code>
       <p class="mt-1 text-xs text-(--ui-text-muted)">
         {{ t('account.adminIdHelp') }}
+      </p>
+    </section>
+
+    <section
+      v-if="usage"
+      aria-labelledby="usage-title"
+      class="mt-10 max-w-2xl"
+    >
+      <h2
+        id="usage-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('account.usageTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('account.usageBody', { plan: t(`account.plans.${usage.plan}`) }) }}
+        <NuxtLink
+          :to="localePath('/app/tokens')"
+          class="link"
+        >{{ t('account.usageTokens') }}</NuxtLink>
+      </p>
+      <DataTable
+        class="mt-3"
+        :caption="t('account.usageTitle')"
+      >
+        <thead>
+          <tr>
+            <th scope="col">
+              {{ t('account.callClass') }}
+            </th>
+            <th
+              scope="col"
+              class="text-right"
+            >
+              {{ t('account.used') }}
+            </th>
+            <th
+              scope="col"
+              class="text-right"
+            >
+              {{ t('account.limit') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="row in usageRows"
+            :key="row.key"
+          >
+            <th
+              scope="row"
+              class="font-medium"
+            >
+              {{ t(`account.classes.${row.key}`) }}
+            </th>
+            <td class="text-right">
+              {{ row.used }}
+            </td>
+            <td class="text-right">
+              {{ row.limit }}
+            </td>
+          </tr>
+        </tbody>
+      </DataTable>
+      <p class="mt-2 text-xs text-(--ui-text-muted)">
+        {{ t('account.usageResets') }}
+        <template v-if="usage.plan === 'free'">
+          {{ t('account.usageSupporter') }}
+        </template>
       </p>
     </section>
 

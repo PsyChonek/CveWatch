@@ -378,7 +378,8 @@
     "noWatches": "Zatím nic nesledujete. Sledování je seznam produktů, balíčků nebo repozitářů s filtry.",
     "channelCount": "Kanály: {count}",
     "alertCount": "Upozornění za 30 dní: {count}",
-    "admin": "Administrace"
+    "admin": "Administrace",
+    "tokens": "API tokeny"
   },
   "watch": {
     "matchedBy": "Shoda podle",
@@ -608,7 +609,28 @@
       "dev": "vývojové přihlášení"
     },
     "adminId": "ID účtu",
-    "adminIdHelp": "Pokud provozujete vlastní CVEWatch, přidejte ho do NUXT_ADMIN_USERS a otevře se vám administrace."
+    "adminIdHelp": "Pokud provozujete vlastní CVEWatch, přidejte ho do NUXT_ADMIN_USERS a otevře se vám administrace.",
+    "usageTitle": "Využití API dnes",
+    "usageBody": "Volání přes API tokeny, počítaná za celý účet dohromady v tarifu {plan}. Upozornění do vašich kanálů se nepočítají.",
+    "usageTokens": "Spravovat tokeny",
+    "callClass": "Volání",
+    "used": "Dnes využito",
+    "limit": "Limit",
+    "classes": {
+      "burst": "Jakékoli volání",
+      "reads": "Čtení",
+      "heavy": "Náhledy",
+      "writes": "Zápisy",
+      "tokens": "Aktivní tokeny"
+    },
+    "perMinute": "{count} za minutu",
+    "perDay": "{count} za den",
+    "plans": {
+      "free": "Zdarma",
+      "supporter": "Podporovatel"
+    },
+    "usageResets": "Denní čítače se nulují o půlnoci UTC.",
+    "usageSupporter": "Tarif Podporovatel tyto limity zvyšuje."
   },
   "privacy": {
     "metaTitle": "Zásady ochrany osobních údajů",
@@ -622,7 +644,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
@@ -638,7 +660,7 @@
       },
       {
         "title": "Jak dlouho",
-        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců mažeme automaticky. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
+        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců mažeme automaticky. Odvolané a vypršelé API tokeny mažeme po měsíci, počty volání API po 90 dnech. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
       },
       {
         "title": "Vaše práva",
@@ -662,7 +684,7 @@
       },
       {
         "title": "Férové používání",
-        "body": "Nepoužívejte službu k útokům, nepřetěžujte ji a nesměrujte webhooky na systémy, které nespravujete. Účty, které to dělají, můžeme omezit nebo zablokovat."
+        "body": "Nepoužívejte službu k útokům, nepřetěžujte ji a nesměrujte webhooky na systémy, které nespravujete. API a koncový bod MCP jsou určené pro vaše vlastní sledování a nástroje. Limity se počítají na účet, ne na token, takže další tokeny je nezvyšují. Čísla pro váš tarif najdete na stránce Účet a v popisu API. Token nesdílejte mezi lidmi a přístup dál neprodávejte. Upozornění do vašich kanálů se do limitů nepočítají. Účty, které tato pravidla porušují, můžeme omezit nebo zablokovat."
       },
       {
         "title": "Zdroje dat",
@@ -970,7 +992,10 @@
       "suspendedToast": "Účet {name} je pozastavený",
       "restoredToast": "Účet {name} je obnovený",
       "deletedToast": "Účet {name} byl smazán",
-      "failed": "Nepovedlo se. Obnovte stránku a zkuste to znovu."
+      "failed": "Nepovedlo se. Obnovte stránku a zkuste to znovu.",
+      "makeSupporter": "Nastavit tarif Podporovatel",
+      "makeFree": "Nastavit tarif Zdarma",
+      "planToast": "{name} má tarif {plan}"
     },
     "user": {
       "back": "Všichni uživatelé",
@@ -1003,6 +1028,10 @@
       "apiSubtitle": "Posledních 30 dní, UTC",
       "apiOk": "Vyřízené",
       "apiErrors": "Chyby"
+    },
+    "plans": {
+      "free": "Zdarma",
+      "supporter": "Podporovatel"
     }
   },
   "coverage": {
@@ -1348,5 +1377,49 @@
       }
     },
     "moreHelp": "Pořád nevíte? Podívejte se na stránku {status} nebo založte issue na {github}."
+  },
+  "tokens": {
+    "title": "API tokeny",
+    "lead": "Token umožní skriptu nebo AI agentovi používat API CVEWatch pod vaším účtem. Chraňte ho jako heslo.",
+    "docs": "Popis API (OpenAPI)",
+    "listTitle": "Vaše tokeny",
+    "slots": "Používáte {active} z {limit} tokenů",
+    "empty": "Zatím nemáte žádný token.",
+    "neverUsed": "Nikdy nepoužit",
+    "lastUsed": "Naposledy použit {when}",
+    "expiresOn": "Vyprší {when}",
+    "noExpiry": "Bez vypršení",
+    "expired": "Vypršel",
+    "revoke": "Odvolat",
+    "revokeLabel": "Odvolat token {name}",
+    "revokeTitle": "Odvolat token {name}?",
+    "revokeBody": "Všechno, co tento token používá, přestane hned fungovat. Nejde to vrátit.",
+    "revoked": "Token byl odvolán",
+    "revokeFailed": "Token se nepodařilo odvolat. Zkuste to znovu.",
+    "cancel": "Zpět",
+    "createTitle": "Vytvořit token",
+    "name": "Název",
+    "nameHelp": "Napište, kde ho použijete, třeba CI synchronizace.",
+    "accessLabel": "Oprávnění",
+    "access": {
+      "read": "Jen čtení",
+      "write": "Čtení a zápis"
+    },
+    "expiresLabel": "Platnost",
+    "expiry": {
+      "never": "Bez omezení",
+      "30": "30 dní",
+      "90": "90 dní",
+      "365": "1 rok"
+    },
+    "create": "Vytvořit token",
+    "createFailed": "Token se nepodařilo vytvořit",
+    "createdTitle": "Token „{name}“ byl vytvořen",
+    "createdBody": "Zkopírujte si ho hned. Zobrazí se jen jednou, později už ho nezjistíte.",
+    "copy": "Kopírovat token",
+    "copied": "Token je zkopírovaný",
+    "copyFailed": "Kopírování se nepovedlo. Token označte a zkopírujte ručně.",
+    "done": "Hotovo",
+    "example": "Vyzkoušejte:"
   }
 }
