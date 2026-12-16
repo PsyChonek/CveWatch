@@ -77,7 +77,7 @@ Everything runs in one Nuxt app: Nitro scheduled tasks ingest the feeds, store n
 Every release is published as a multi-arch image (`linux/amd64`, `linux/arm64`) at `ghcr.io/psychonek/cvewatch`.
 
 1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) to a folder, and [`deploy/.env.example`](deploy/.env.example) next to it as `.env`.
-2. Fill in `POSTGRES_PASSWORD`, `NUXT_PUBLIC_SITE_URL`, `NUXT_APP_URL`, `NUXT_APP_SECRET`, `NUXT_ENCRYPTION_KEY` and at least one OAuth pair (GitHub or Google). The file explains each value.
+2. Fill in `POSTGRES_PASSWORD`, `NUXT_PUBLIC_SITE_URL`, `NUXT_APP_URL`, `NUXT_APP_SECRET`, `NUXT_ENCRYPTION_KEY` and optionally an OAuth pair (GitHub or Google); without one, users sign in with a 12-word passphrase. The file explains each value.
 3. `docker compose up -d` and put a TLS reverse proxy in front of `127.0.0.1:3092`.
 
 The first boot runs the migrations and backfills `NUXT_BACKFILL_DAYS` days of CVE records. `/health` reports the running version. Keep the footer credit: the [license](#license) requires it on public instances.

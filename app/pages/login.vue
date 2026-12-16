@@ -27,7 +27,10 @@ const suspended = computed(() => route.query.error === 'suspended')
     >
       {{ suspended ? t('login.suspended') : t('login.failed') }}
     </p>
-    <div class="mt-6 flex flex-col gap-3">
+    <div
+      v-if="providers?.github || providers?.google || providers?.dev"
+      class="mt-6 flex flex-col gap-3"
+    >
       <UButton
         v-if="providers?.github"
         href="/auth/github"
@@ -61,14 +64,15 @@ const suspended = computed(() => route.query.error === 'suspended')
       >
         Dev login (alice)
       </UButton>
-      <p
-        v-if="providers && !providers.github && !providers.google && !providers.dev"
-        class="text-sm text-(--ui-text-muted)"
-      >
-        {{ t('login.none') }}
-      </p>
     </div>
-    <p class="mt-6 text-xs text-(--ui-text-muted)">
+    <p
+      v-if="providers?.github || providers?.google || providers?.dev"
+      class="my-6 text-center text-xs text-(--ui-text-muted)"
+    >
+      {{ t('login.or') }}
+    </p>
+    <PassphraseAuth />
+    <p class="mt-8 text-xs text-(--ui-text-muted)">
       {{ t('login.legalPrefix') }}
       <NuxtLink
         :to="localePath('/terms')"

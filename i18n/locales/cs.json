@@ -326,10 +326,43 @@
     "failed": "Přihlášení se nepovedlo. Zkuste to znovu.",
     "github": "Pokračovat přes GitHub",
     "google": "Pokračovat přes Google",
-    "none": "Přihlášení na tomto serveru zatím není nastavené.",
     "legalPrefix": "Přihlášením souhlasíte s dokumenty",
     "and": "a",
-    "suspended": "Tento účet je pozastavený. Pokud jde podle vás o omyl, napište provozovateli."
+    "suspended": "Tento účet je pozastavený. Pokud jde podle vás o omyl, napište provozovateli.",
+    "or": "nebo",
+    "passphrase": {
+      "signIn": "Přihlásit se přístupovou frází",
+      "create": "Založit účet s přístupovou frází",
+      "signInTitle": "Přihlášení přístupovou frází",
+      "entryLabel": "Vašich 12 slov",
+      "entryHelp": "{count} z {total} slov, oddělených mezerou",
+      "submit": "Přihlásit se",
+      "back": "Zpět",
+      "cancel": "Zrušit",
+      "wordCount": "Zadejte všech {count} slov.",
+      "invalid": "Některé slovo je napsané špatně nebo je na jiném místě. Porovnejte je s uloženou kopií.",
+      "unknown": "K této frázi nepatří žádný účet.",
+      "tooMany": "Příliš mnoho pokusů. Zkuste to znovu za pár minut.",
+      "warnTitle": "Než založíte účet s přístupovou frází",
+      "warnHeadline": "Ztracenou frázi nejde obnovit",
+      "warnNoRecovery": "Těch 12 slov je jediná cesta do účtu. Nikdo je za vás nezresetuje ani nedohledá, ani provozovatel.",
+      "warnNoEmail": "K účtu není připojený e-mail ani jiný účet, přes který by šel obnovit.",
+      "warnAnyone": "Kdo slova zná, přihlásí se jako vy. Nikomu je nedávejte.",
+      "warnAccept": "Rozumím, že když slova ztratím, přijdu natrvalo o účet, sledování i kanály.",
+      "warnContinue": "Zobrazit frázi",
+      "showTitle": "Vaše přístupová fráze",
+      "showBody": "Zapište si těchto 12 slov ve správném pořadí, nebo je uložte do správce hesel. Po založení účtu už je znovu ukázat nemůžeme.",
+      "copy": "Kopírovat",
+      "copied": "Zkopírováno",
+      "showAccept": "Slova mám bezpečně uložená.",
+      "showContinue": "Pokračovat",
+      "confirmTitle": "Potvrďte přístupovou frázi",
+      "confirmBody": "Opište 12 slov z uložené kopie. Účet vznikne, až když se budou shodovat.",
+      "confirmSubmit": "Založit účet",
+      "showAgain": "Znovu zobrazit slova",
+      "mismatch": "Slova neodpovídají zobrazené frázi. Zkontrolujte pořadí a pravopis.",
+      "expired": "Registrace vypršela. Začněte znovu, dostanete novou frázi."
+    }
   },
   "app": {
     "nav": "Účet",
@@ -496,7 +529,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
@@ -508,7 +541,7 @@
       },
       {
         "title": "Kdo další k údajům má přístup",
-        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub nebo Google. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
+        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub nebo Google, pokud je použijete. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
       },
       {
         "title": "Jak dlouho",
@@ -1218,7 +1251,7 @@
       },
       "free": {
         "q": "Kolik to stojí?",
-        "a": "Je to zdarma. Stačí se přihlásit přes GitHub nebo Google, aby se vaše sledování a kanály uložily. E-mail po vás nechceme."
+        "a": "Je to zdarma. Stačí se přihlásit přes GitHub, Google nebo frází z 12 slov, aby se vaše sledování a kanály uložily. E-mail po vás nechceme."
       }
     },
     "moreHelp": "Pořád nevíte? Podívejte se na stránku {status} nebo založte issue na {github}."

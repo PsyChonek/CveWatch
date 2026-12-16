@@ -326,10 +326,43 @@
     "failed": "Sign-in did not work. Try again.",
     "github": "Continue with GitHub",
     "google": "Continue with Google",
-    "none": "Sign-in is not configured on this server yet.",
     "legalPrefix": "By signing in you agree to the",
     "and": "and the",
-    "suspended": "This account is suspended. Contact the operator if you think this is a mistake."
+    "suspended": "This account is suspended. Contact the operator if you think this is a mistake.",
+    "or": "or",
+    "passphrase": {
+      "signIn": "Sign in with a passphrase",
+      "create": "Create an account with a passphrase",
+      "signInTitle": "Sign in with your passphrase",
+      "entryLabel": "Your 12 words",
+      "entryHelp": "{count} of {total} words, separated by spaces",
+      "submit": "Sign in",
+      "back": "Back",
+      "cancel": "Cancel",
+      "wordCount": "Enter all {count} words.",
+      "invalid": "One of the words is misspelled or in the wrong place. Check them against your saved copy.",
+      "unknown": "No account uses this passphrase.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again.",
+      "warnTitle": "Before you create a passphrase account",
+      "warnHeadline": "A lost passphrase cannot be recovered",
+      "warnNoRecovery": "The 12 words are the only way into the account. Nobody can reset them or look them up for you, not even the operator.",
+      "warnNoEmail": "No email or other account is linked, so there is nothing to recover the account through.",
+      "warnAnyone": "Anyone who has the words can sign in as you. Keep them private.",
+      "warnAccept": "I understand that if I lose the words, my account, watches and channels are gone for good.",
+      "warnContinue": "Show my passphrase",
+      "showTitle": "Your passphrase",
+      "showBody": "Write these 12 words down in order, or save them in a password manager. Once the account is created we cannot show them again.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "showAccept": "I have saved the 12 words somewhere safe.",
+      "showContinue": "Continue",
+      "confirmTitle": "Confirm your passphrase",
+      "confirmBody": "Type the 12 words from your saved copy. The account is created only when they match.",
+      "confirmSubmit": "Create account",
+      "showAgain": "Show the words again",
+      "mismatch": "The words do not match the passphrase shown. Check the order and spelling.",
+      "expired": "This sign-up expired. Start again to get a new passphrase."
+    }
   },
   "app": {
     "nav": "Account",
@@ -496,7 +529,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
@@ -508,7 +541,7 @@
       },
       {
         "title": "Who else sees it",
-        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
+        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in if you use them. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
       },
       {
         "title": "How long",
@@ -1218,7 +1251,7 @@
       },
       "free": {
         "q": "What does it cost?",
-        "a": "It is free. You only need to sign in with GitHub or Google, so your watches and channels are kept. We do not ask for your email."
+        "a": "It is free. You only need to sign in with GitHub, Google or a 12-word passphrase, so your watches and channels are kept. We do not ask for your email."
       }
     },
     "moreHelp": "Still stuck? Check the {status} page or open an issue on {github}."

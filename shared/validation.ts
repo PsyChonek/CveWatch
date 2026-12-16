@@ -118,3 +118,9 @@ export const productSuggestSchema = z.object({
 export const statsQuerySchema = cveSearchSchema.omit({ page: true, sort: true, from: true, to: true, within: true }).extend({
   within: z.enum(['7d', '30d', '90d', '1y']).default('30d'),
 })
+
+// Sign-in and confirmation of a passphrase account. Words are checked against the
+// BIP39 list on the server; this only bounds the size.
+export const passphraseSchema = z.object({
+  phrase: z.string().max(400),
+})

@@ -68,6 +68,7 @@ export default defineNuxtConfig({
     '/app/**': { headers: { 'X-Robots-Tag': 'noindex' } },
     '/cs/app/**': { headers: { 'X-Robots-Tag': 'noindex' } },
     '/auth/**': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
+    '/api/auth/passphrase/**': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
     '/api/telegram/webhook': { security: { rateLimiter: false } },
     // Own per-IP buckets for routes that are expensive (public, uncached scans) or that
     // send messages out, so they cannot be driven at the global rate.

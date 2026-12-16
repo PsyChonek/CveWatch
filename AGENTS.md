@@ -6,7 +6,7 @@ This file is the single instruction file for people and coding agents. `CLAUDE.m
 
 ## Stack
 
-Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default, cs), `nuxt-auth-utils` (GitHub and Google OAuth, sealed cookie sessions), `nuxt-security` (CSP, headers, rate limits). Postgres 17 through Drizzle ORM and the `postgres` driver. zod 4 for every input. Vitest for tests. Node 24, pnpm 11.
+Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default, cs), `nuxt-auth-utils` (GitHub and Google OAuth, 12-word passphrase accounts, sealed cookie sessions), `nuxt-security` (CSP, headers, rate limits). Postgres 17 through Drizzle ORM and the `postgres` driver. zod 4 for every input. Vitest for tests. Node 24, pnpm 11.
 
 ## Where things are
 
@@ -42,6 +42,7 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 - Public read endpoints (no session, same answer for everyone) use `defineCachedEventHandler(..., publicCache(name, seconds))` from `server/utils/cache.ts`. The cache store is a bounded in-memory LRU (`nitro.storage.cache`), so keying on query strings is fine. Never cache a route that reads the session.
 - Outbound requests to user-supplied URLs go through `server/utils/safe-http.ts` (https only, no private addresses, no redirects).
 - Rate limits are per IP (nuxt-security, 300 requests per 5 minutes shared by all routes). A new route that is expensive and uncached, or that sends something out (webhooks, Telegram, email), gets its own tighter bucket in `routeRules` in `nuxt.config.ts`.
+- Passphrase accounts (`server/utils/passphrase.ts`, `/api/auth/passphrase/*`): the server generates a 12-word BIP39 phrase and stores only its SHA-256 hash as `users.provider_id` with provider `passphrase`. The account is created only after the user types the shown phrase back (`register` checks it against the hash held in the sealed session). There is no recovery, so never add a path that shows or resets a phrase.
 - Mutating `/api` requests must carry an Origin (or Referer) matching the Host header (`server/middleware/origin.ts`). Never trust `X-Forwarded-Host` there; nginx overwrites it and `X-Forwarded-For`.
 - All user-facing text comes from `i18n/locales/en.json` and `cs.json`; add keys to both.
 - Schema changes: edit `server/database/schema.ts`, run `pnpm db:generate`, review the SQL, commit it. Migrations apply on boot. Destructive changes go expand then contract across two releases.
