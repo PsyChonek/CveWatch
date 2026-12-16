@@ -74,7 +74,6 @@
 
 html {
   scrollbar-gutter: stable;
-  font-feature-settings: "tnum" 1;
 }
 
 * {
@@ -101,9 +100,27 @@ html {
   --hazard-ink: #181c23;
 }
 
+/* Chart colors. Severity is an ordered amber-to-red ramp (validated as ordinal: one hue
+   family, lightness rising in order, both ends clear of the light and dark chart
+   surfaces). Not scored is the de-emphasis gray. One-series charts use --chart-ink. */
+:root {
+  --chart-critical: #a31c20;
+  --chart-high: #c23913;
+  --chart-medium: #d96014;
+  --chart-low: #e78b30;
+  --chart-unscored: #aab2bf;
+  --chart-ink: #3c4350;
+}
+
+.dark {
+  --chart-unscored: #4f5766;
+  --chart-ink: #aab2bf;
+}
+
 /* Shared data table. Wrap in <DataTable>, which adds the frame and scrolling. */
 .data-table {
   width: 100%;
+  font-variant-numeric: tabular-nums;
   border-collapse: collapse;
   font-size: 0.875rem;
   text-align: left;

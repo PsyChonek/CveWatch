@@ -43,5 +43,26 @@ export function useFormat() {
     return rtf.format(Math.round(hours / 24), 'day')
   }
 
-  return { date, dateTime, percent, score, count, relative }
+  // Axis ticks: in full under 10,000, compact above (12K).
+  function compact(value: number | null | undefined): string {
+    if (value === null || value === undefined) return '-'
+    return new Intl.NumberFormat(locale.value, value >= 10000 ? { notation: 'compact', maximumFractionDigits: 1 } : {}).format(value)
+  }
+
+  // "Dec 15" for chart axes.
+  function shortDate(value: string | Date | null | undefined): string {
+    if (!value) return ''
+    const d = typeof value === 'string' ? new Date(value) : value
+    return new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(d)
+  }
+
+  // "12 min" / "3 h" / "2 d", for ages measured against a limit.
+  function duration(minutes: number): string {
+    const unit = (u: 'minute' | 'hour' | 'day', v: number) => new Intl.NumberFormat(locale.value, { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: 0 }).format(v)
+    if (minutes < 90) return unit('minute', Math.max(0, Math.round(minutes)))
+    if (minutes < 60 * 48) return unit('hour', Math.round(minutes / 60))
+    return unit('day', Math.round(minutes / 1440))
+  }
+
+  return { date, dateTime, percent, score, count, relative, compact, shortDate, duration }
 }
