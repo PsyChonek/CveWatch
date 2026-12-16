@@ -1,4 +1,5 @@
 import { desc, isNotNull, or, gte } from 'drizzle-orm'
+import { publicCache } from '../utils/cache'
 import { useDb, schema } from '../utils/db'
 
 const staticPages = ['/', '/cve', '/kev', '/stats', '/status', '/guide', '/privacy', '/terms']
@@ -17,4 +18,4 @@ export default defineCachedEventHandler(async (event) => {
   ]
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls.join('')}</urlset>`
-}, { maxAge: 3600 })
+}, publicCache('sitemap', 3600))

@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { publicCache } from '../../utils/cache'
 import { useDb, schema } from '../../utils/db'
 
 // A few counts from each source's own data, for the source cards on the status page.
@@ -41,4 +42,4 @@ export default defineCachedEventHandler(async () => {
     epss: { scored: cve!.epssScored, high: cve!.epssHigh },
     names: { names: names!.names, cves: names!.cves },
   }
-}, { maxAge: 600, name: 'status-facts' })
+}, publicCache('status-facts', 600))

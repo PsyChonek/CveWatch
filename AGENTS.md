@@ -9,6 +9,7 @@ Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with 
 - Never surface numeric ids in URLs. Watches, channels and alerts use UUIDs; CVEs use their CVE/GHSA id.
 - Every API route that touches user data goes through `requireUserId` and `ownedWatch`/`ownedChannel` (404 for anything not owned). `tests/db/authz.test.ts` proves it; extend it for every new owned resource.
 - Admin routes (`server/api/admin/**`) start with `requireAdmin`, which checks `NUXT_ADMIN_USERS` (`provider:providerId`, e.g. `github:123456`) on every request and answers 404 to everyone else. The session `admin` flag only shows the nav link. Extend the admin block in `tests/db/authz.test.ts` for every new admin route.
+- Public read endpoints (no session, same answer for everyone) use `defineCachedEventHandler(..., publicCache(name, seconds))` from `server/utils/cache.ts`. The cache store is a bounded in-memory LRU (`nitro.storage.cache`), so keying on query strings is fine. Never cache a route that reads the session.
 - Outbound requests to user-supplied URLs go through `server/utils/safe-http.ts` (https only, no private addresses, no redirects).
 - All user-facing text comes from `i18n/locales/en.json` and `cs.json`; add keys to both.
 - Schema changes: edit `server/database/schema.ts`, run `pnpm db:generate`, review the SQL, commit it. Migrations apply on boot. Destructive changes go expand then contract across two releases.

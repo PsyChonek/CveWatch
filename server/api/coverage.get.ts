@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { completeFrom } from '../../shared/coverage'
+import { publicCache } from '../utils/cache'
 import { useDb, schema } from '../utils/db'
 import { backfillDays } from '../utils/jobs'
 import { coverageMarker } from '../utils/store'
@@ -47,4 +48,4 @@ export default defineCachedEventHandler(async () => {
     releases: { count: rel!.count, from: day(rel!.from), to: day(rel!.to) },
     names: { count: names!.count, updated: day(runs.find(x => x.name === 'names')?.at) },
   }
-}, { maxAge: 600, name: 'coverage' })
+}, publicCache('coverage', 600))

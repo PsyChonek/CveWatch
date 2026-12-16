@@ -2,14 +2,15 @@ import { and, gte, sql } from 'drizzle-orm'
 import { resolveCveFilters } from '../../shared/cve-filters'
 import { fillCountBuckets, fillSeverityBuckets, periodBuckets } from '../../shared/stats'
 import { statsQuerySchema } from '../../shared/validation'
+import { publicCache } from '../utils/cache'
 import { cveConditions } from '../utils/cve-query'
 import { useDb, schema } from '../utils/db'
 
 const topLimit = 10
 
 // Aggregates for the public statistics page: counts only, no record data. Takes the
-// same filters as the feed. The unfiltered view is cached for 10 minutes; filtered
-// views run live so arbitrary search terms cannot fill the cache.
+// same filters as the feed. Every view is cached for 10 minutes; the LRU cache store
+// keeps arbitrary search terms from growing it.
 export default defineCachedEventHandler(async (event) => {
   const input = await getValidatedQuery(event, statsQuerySchema.parse)
   const db = useDb()
@@ -83,8 +84,4 @@ export default defineCachedEventHandler(async (event) => {
     topProducts: topProducts.map(p => ({ vendor: p.vendor, product: p.product, count: Number(p.count) })),
     topCwes: topCwes.map(w => ({ cwe: w.cwe, count: Number(w.count) })),
   }
-}, {
-  maxAge: 600,
-  name: 'stats',
-  shouldBypassCache: event => Object.keys(getQuery(event)).length > 0,
-})
+}, publicCache('stats', 600))

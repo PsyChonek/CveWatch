@@ -1,12 +1,14 @@
 import { gte, sql } from 'drizzle-orm'
 import { fillHours } from '../../../shared/stats'
+import { publicCache } from '../../utils/cache'
 import { useDb, schema } from '../../utils/db'
 import { sourceStaleAfterMinutes } from '../../utils/store'
 import type { SourceName } from '../../utils/store'
 
 const historyHours = 24
 
-export default defineEventHandler(async () => {
+// Source health for the status page, which polls it every minute, and the home page.
+export default defineCachedEventHandler(async () => {
   const db = useDb()
   const now = new Date()
   const since = new Date(Math.floor(now.getTime() / 3600000) * 3600000 - (historyHours - 1) * 3600000)
@@ -57,4 +59,4 @@ export default defineEventHandler(async () => {
     }
   })
   return { sources, counts }
-})
+}, publicCache('status', 60))

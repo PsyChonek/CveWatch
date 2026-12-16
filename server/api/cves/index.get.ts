@@ -3,10 +3,13 @@ import type { SQL } from 'drizzle-orm'
 import { resolveCveFilters } from '../../../shared/cve-filters'
 import { feedPageSize as pageSize } from '../../../shared/paging'
 import { cveSearchSchema } from '../../../shared/validation'
+import { publicCache } from '../../utils/cache'
 import { cveConditions, cveRank, namesByCve } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 
-export default defineEventHandler(async (event) => {
+// The public feed. Cached per query string for a minute: the CVE List lands every
+// 5 minutes, and the home page alone asks for two feeds on every visit.
+export default defineCachedEventHandler(async (event) => {
   const input = await getValidatedQuery(event, cveSearchSchema.parse)
   const c = schema.cves
   const f = resolveCveFilters(input, new Date())
@@ -54,4 +57,4 @@ export default defineEventHandler(async (event) => {
       affected: r.affected.slice(0, 3).map(a => ({ vendor: a.vendor, product: a.product })),
     })),
   }
-})
+}, publicCache('cves', 60))

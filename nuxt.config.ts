@@ -72,6 +72,12 @@ export default defineNuxtConfig({
 
   nitro: {
     experimental: { tasks: true },
+    storage: {
+      // Response cache of the public endpoints (server/utils/cache.ts). An LRU bounded by
+      // entry count and serialized size, so unique search terms and crawled CVE pages
+      // evict old entries instead of growing the 512 MB heap. The sitemap (~4 MB) fits.
+      cache: { driver: 'lru-cache', max: 2000, maxSize: 24 * 1024 * 1024 },
+    },
     scheduledTasks: {
       '*/5 * * * *': ['ingest:cvelist', 'dispatch:retry'],
       '*/10 * * * *': ['ingest:ghsa', 'ingest:releases'],

@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { likeEscape } from '../../shared/cve-search'
 import { productSuggestSchema } from '../../shared/validation'
+import { publicCache } from '../utils/cache'
 import { useDb, schema } from '../utils/db'
 
 // Vendor and product names as CVE records spell them, for the feed's filter fields.
-// The trigram index narrows the records first, so this stays cheap per keystroke.
-export default defineEventHandler(async (event) => {
+// The trigram index narrows the records first, so this stays cheap per keystroke, and
+// the cache answers the common prefixes ("micro", "apache") without a query.
+export default defineCachedEventHandler(async (event) => {
   const input = await getValidatedQuery(event, productSuggestSchema.parse)
   const c = schema.cves
   const like = (v: string) => `%${likeEscape(v.toLowerCase())}%`
@@ -23,6 +25,5 @@ export default defineEventHandler(async (event) => {
     group by lower(trim(${field}))
     order by lower(trim(${field})) like ${`${likeEscape(input.q.toLowerCase())}%`} desc, count desc
     limit 12`)
-  setHeader(event, 'cache-control', 'public, max-age=300')
   return rows.map(r => ({ value: r.value, vendor: r.vendor, count: Number(r.count) }))
-})
+}, publicCache('products', 300))
