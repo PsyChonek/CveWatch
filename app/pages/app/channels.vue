@@ -231,6 +231,10 @@ async function remove(id: string) {
           {{ t('channel.secretBody') }}
         </p>
         <code class="mt-2 block font-mono text-xs break-all">{{ createdSecret }}</code>
+        <a
+          href="https://github.com/PsyChonek/CveWatch/blob/main/docs/webhooks.md"
+          class="mt-2 inline-block underline underline-offset-2 hover:text-(--ui-text-highlighted)"
+        >{{ t('channel.verifyLink') }}</a>
       </div>
     </section>
 

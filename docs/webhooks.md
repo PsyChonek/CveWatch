@@ -1,0 +1,93 @@
+# Webhooks
+
+A webhook channel gets a JSON `POST` for every alert, from `CveWatch/1.0 (+https://cve.vazac.dev)`. The URL must be public `https` on port 443. CveWatch does not follow redirects, and a reply outside 2xx counts as a failure.
+
+## Payload
+
+```json
+{
+  "event": "alert",
+  "message": null,
+  "sentAt": "2026-12-16T12:00:00.000Z",
+  "items": [
+    {
+      "kind": "cve",
+      "id": "CVE-2026-12345",
+      "title": "Remote code execution in Example Server",
+      "url": "https://cve.vazac.dev/cve/CVE-2026-12345",
+      "summary": "Full description from the CVE record.",
+      "severity": "CRITICAL",
+      "score": 9.8,
+      "epss": 0.42,
+      "kevAddedAt": null,
+      "kevDueDate": null,
+      "ransomware": null,
+      "products": ["Example vendor Example Server"],
+      "cveIds": [],
+      "watchName": "Production stack",
+      "matchedBy": "product example server",
+      "publishedAt": "2026-12-16T10:30:00.000Z"
+    }
+  ]
+}
+```
+
+- `event` is `alert` for a single item and `digest` when one request carries a summary in `message`: several alerts at once, the daily digest or the weekly check-in (which has no items).
+- `kind` is `cve` (new CVE or advisory), `kev` (added to the CISA KEV catalog) or `release` (a release of a watched repository, with its CVEs in `cveIds`).
+- `severity`, `score`, `epss` and the KEV fields are `null` when unknown.
+- Retries resend the same items, so deduplicate on `kind`, `id` and `watchName` if a repeat matters to you.
+
+## Verifying the signature
+
+Every request carries two headers, made with the signing secret shown once when you created the channel:
+
+| Header | Value |
+| --- | --- |
+| `X-CveWatch-Timestamp` | Send time in Unix seconds, e.g. `1765886400` |
+| `X-CveWatch-Signature` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<raw body>` |
+
+To accept a request:
+
+1. Read the raw request body as bytes, before any JSON parsing. Re-serialized JSON does not match.
+2. Compute HMAC-SHA256 with the signing secret over the timestamp header, a `.` and the raw body.
+3. Compare it with the signature header in constant time.
+4. Reject the request if the timestamp is more than 5 minutes from your clock. Without this check, anyone who captures one request can replay it later.
+
+Node.js (Express):
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import express from 'express'
+
+const secret = process.env.CVEWATCH_SIGNING_SECRET
+
+function isFromCveWatch(req) {
+  const timestamp = req.get('x-cvewatch-timestamp') ?? ''
+  const signature = req.get('x-cvewatch-signature') ?? ''
+  if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false
+  const expected = 'sha256=' + createHmac('sha256', secret).update(`${timestamp}.`).update(req.body).digest('hex')
+  return signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+}
+
+const app = express()
+app.post('/cvewatch', express.raw({ type: 'application/json' }), (req, res) => {
+  if (!isFromCveWatch(req)) return res.sendStatus(401)
+  const payload = JSON.parse(req.body)
+  // ... handle payload.items
+  res.sendStatus(204)
+})
+```
+
+Python:
+
+```python
+import hashlib, hmac, time
+
+def is_from_cvewatch(secret: str, timestamp: str, signature: str, raw_body: bytes) -> bool:
+    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > 300:
+        return False
+    digest = hmac.new(secret.encode(), timestamp.encode() + b"." + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, "sha256=" + digest)
+```
+
+The signing secret cannot be shown again. If you lose it, delete the channel and create a new one.

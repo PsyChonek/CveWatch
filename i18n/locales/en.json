@@ -432,11 +432,12 @@
       "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Starts with https://hooks.slack.com/",
       "discord": "Discord: Channel settings > Integrations > Webhooks > New webhook > Copy URL.",
       "teams": "Teams: channel > Workflows > \"Post to a channel when a webhook request is received\".",
-      "webhook": "Any public https endpoint. We sign each request with HMAC-SHA256 in the X-CveWatch-Signature header."
+      "webhook": "Any public https endpoint. We sign each request with HMAC-SHA256 in the X-CveWatch-Signature header, together with the send time in X-CveWatch-Timestamp."
     },
     "add": "Add channel",
     "secretTitle": "Signing secret",
     "secretBody": "Copy it now, because it is shown only once. Use it to verify the X-CveWatch-Signature header.",
+    "verifyLink": "How to verify the signature",
     "telegramTitle": "Telegram",
     "telegramBody": "Connect a private chat or a group. Open the link, press Start, and the chat appears in your channels.",
     "telegramGroup": "Add to a group",

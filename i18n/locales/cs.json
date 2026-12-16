@@ -432,11 +432,12 @@
       "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Začíná na https://hooks.slack.com/",
       "discord": "Discord: Nastavení kanálu > Integrace > Webhooky > Nový webhook > Kopírovat URL.",
       "teams": "Teams: kanál > Workflows > „Post to a channel when a webhook request is received“.",
-      "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CveWatch-Signature."
+      "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CveWatch-Signature, spolu s časem odeslání v hlavičce X-CveWatch-Timestamp."
     },
     "add": "Přidat kanál",
     "secretTitle": "Podpisový klíč",
     "secretBody": "Zkopírujte si ho hned, zobrazí se jen jednou. Slouží k ověření hlavičky X-CveWatch-Signature.",
+    "verifyLink": "Jak ověřit podpis",
     "telegramTitle": "Telegram",
     "telegramBody": "Připojte soukromý chat nebo skupinu. Otevřete odkaz, stiskněte Start a chat se objeví mezi vašimi kanály.",
     "telegramGroup": "Přidat do skupiny",

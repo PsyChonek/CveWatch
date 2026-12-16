@@ -162,6 +162,18 @@ export function formatWebhook(items: AlertItem[], intro?: string) {
   return { event: intro ? 'digest' : 'alert', message: intro ?? null, items, sentAt: new Date().toISOString() }
 }
 
+// Signature headers for generic webhooks (format in docs/webhooks.md). The timestamp is
+// signed with the body, so a receiver that rejects old timestamps also rejects replays
+// of a captured request: changing the timestamp breaks the signature.
+export function webhookHeaders(signingSecret: string | undefined, body: string, now = new Date()): Record<string, string> {
+  if (!signingSecret) return {}
+  const timestamp = String(Math.floor(now.getTime() / 1000))
+  return {
+    'x-cvewatch-timestamp': timestamp,
+    'x-cvewatch-signature': `sha256=${hmacSha256(signingSecret, `${timestamp}.${body}`)}`,
+  }
+}
+
 function classify(status: number, body: string, permanentStatuses: number[]): SendResult {
   if (status >= 200 && status < 300) return { ok: true, permanent: false }
   return {
@@ -204,9 +216,7 @@ export async function sendToChannel(
       }
       case 'webhook': {
         const body = JSON.stringify(formatWebhook(items, options.intro))
-        const headers: Record<string, string> = {}
-        if (secret.signingSecret) headers['x-cvewatch-signature'] = `sha256=${hmacSha256(secret.signingSecret, body)}`
-        const res = await safePostJson(secret.url!, body, headers)
+        const res = await safePostJson(secret.url!, body, webhookHeaders(secret.signingSecret, body))
         return classify(res.status, res.body, [404, 410])
       }
       case 'telegram': {

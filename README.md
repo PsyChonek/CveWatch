@@ -31,7 +31,7 @@ You describe your stack as rules, add filters, and pick where alerts go. CveWatc
 - **No waiting for NVD.** Matching runs on the CVE record as soon as it is published, before NVD has enriched it.
 - **Fixes before the CVE.** For watched GitHub repositories CveWatch also posts new releases, since a fix often ships before its CVE is published.
 - **Instant or daily.** Each watch alerts right away or once a day at the hour you choose. A burst of matches becomes one message per channel.
-- **Signed webhooks.** Generic webhooks can carry an `x-cvewatch-signature` HMAC-SHA256 header. Channel URLs and chat ids are encrypted at rest.
+- **Signed webhooks.** Generic webhooks carry an HMAC-SHA256 signature over a timestamp and the body, so receivers can reject forged and replayed requests ([format and verification](docs/webhooks.md)). Channel URLs and chat ids are encrypted at rest.
 - **Source freshness in the open.** Every CVE has its own page, and [/status](https://cve.vazac.dev/status) shows when each source last updated. Each channel can get a weekly check-in, so silence means "nothing matched", not "something broke".
 
 <div align="center">

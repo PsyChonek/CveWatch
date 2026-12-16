@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { formatDiscord, formatSlack, formatTelegram, validateChannelUrl } from '../../server/utils/channels'
+import { formatDiscord, formatSlack, formatTelegram, validateChannelUrl, webhookHeaders } from '../../server/utils/channels'
 import type { AlertItem } from '../../server/utils/channels'
 import { decryptJson, encryptJson, hmacSha256 } from '../../server/utils/crypto'
 import { assertPublicHttpsUrl, isBlockedAddress } from '../../server/utils/safe-http'
@@ -58,6 +58,39 @@ describe('encryptJson', () => {
   })
   it('signs webhook bodies with HMAC-SHA256', () => {
     expect(hmacSha256('secret', 'body')).toBe('dc46983557fea127b43af721467eb9b3fde2338fe3e14f51952aa8478c13d355')
+  })
+})
+
+describe('webhookHeaders', () => {
+  // Verifies the way docs/webhooks.md tells receivers to, independent of the sender code.
+  const receiverAccepts = (secret: string, body: string, headers: Record<string, string>, nowSeconds: number) => {
+    const timestamp = Number(headers['x-cvewatch-timestamp'])
+    if (!Number.isInteger(timestamp) || Math.abs(nowSeconds - timestamp) > 300) return false
+    const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`
+    const given = headers['x-cvewatch-signature'] ?? ''
+    return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected))
+  }
+  const secret = 'whsec-test'
+  const body = '{"event":"alert"}'
+  const sentAt = new Date('2026-12-16T12:00:00Z')
+  const now = sentAt.getTime() / 1000
+
+  it('signs the timestamp together with the body', () => {
+    const headers = webhookHeaders(secret, body, sentAt)
+    expect(headers['x-cvewatch-timestamp']).toBe(String(now))
+    expect(receiverAccepts(secret, body, headers, now + 10)).toBe(true)
+  })
+  it('lets a receiver refuse replays, edits and foreign secrets', () => {
+    const headers = webhookHeaders(secret, body, sentAt)
+    // A captured delivery replayed later is too old...
+    expect(receiverAccepts(secret, body, headers, now + 301)).toBe(false)
+    // ...and moving its timestamp forward breaks the signature.
+    expect(receiverAccepts(secret, body, { ...headers, 'x-cvewatch-timestamp': String(now + 300) }, now + 301)).toBe(false)
+    expect(receiverAccepts(secret, '{"event":"digest"}', headers, now)).toBe(false)
+    expect(receiverAccepts('other-secret', body, headers, now)).toBe(false)
+  })
+  it('sends no signature headers without a secret', () => {
+    expect(webhookHeaders(undefined, body, sentAt)).toEqual({})
   })
 })
 
