@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { adminTasks, isAdminTask, normalizeRoute, parseAdminList } from '../../shared/admin'
 
@@ -41,5 +43,14 @@ describe('isAdminTask', () => {
     for (const task of adminTasks) expect(isAdminTask(task)).toBe(true)
     expect(isAdminTask('ingest:everything')).toBe(false)
     expect(isAdminTask('')).toBe(false)
+  })
+
+  // A task missing here is invisible on the admin Tasks page and cannot be run from it.
+  it('lists every task in server/tasks', () => {
+    const dir = fileURLToPath(new URL('../../server/tasks', import.meta.url))
+    const tasks = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter(file => file.endsWith('.ts'))
+      .map(file => file.replace(/\.ts$/, '').split(/[\\/]/).join(':'))
+    expect([...adminTasks].sort()).toEqual(tasks.sort())
   })
 })

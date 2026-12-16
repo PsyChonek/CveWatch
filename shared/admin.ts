@@ -7,6 +7,7 @@ export const adminTasks = [
   'ingest:releases',
   'ingest:kev',
   'ingest:epss',
+  'ingest:names',
   'dispatch:retry',
   'dispatch:digest',
   'dispatch:heartbeat',
