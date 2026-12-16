@@ -117,7 +117,8 @@ main() {
     cat <<EOF
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name $FQDN;
     server_tokens off;
 
