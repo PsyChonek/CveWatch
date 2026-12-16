@@ -80,10 +80,13 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text
 }
 
-// A link target that is short and cannot break out of the markup it is written into
-// (a quote ends a Telegram attribute, `>` or `|` ends a Slack link). Otherwise no link.
+// A link target that is short and cannot break out of the markup it is written into: a
+// quote ends a Telegram attribute, `>` or `|` ends a Slack link, and a `)` ends a markdown
+// link, so those are refused or percent-encoded. Otherwise no link.
 function linkUrl(url: string): string | null {
-  return url.length <= 300 && /^https?:\/\/[^\s<>|"\\]+$/.test(url) ? url : null
+  if (!/^https?:\/\/[^\s<>|"\\]+$/.test(url)) return null
+  const encoded = url.replace(/[()[\]]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  return encoded.length <= 300 ? encoded : null
 }
 
 function headline(item: AlertItem): string {
@@ -183,9 +186,10 @@ export function formatDiscord(items: AlertItem[], intro?: string) {
       title: truncate(headline(item), 250),
       // Discord rejects the whole message when an embed url is not a valid link.
       url: linkUrl(item.url) ?? undefined,
-      description: body ?? truncate(item.title || item.summary, 1500),
+      // Cut first, then escape: escaping at most doubles the length.
+      description: body ?? escapeMarkdown(truncate(item.title || item.summary, 1000)),
       color: severityColor[item.severity ?? ''] ?? 0x5A5F66,
-      fields: body === null ? facts(item).map(([name, value]) => ({ name, value: truncate(value, 500), inline: false })) : undefined,
+      fields: body === null ? facts(item).map(([name, value]) => ({ name, value: escapeMarkdown(truncate(value, 500)), inline: false })) : undefined,
       timestamp: item.publishedAt ?? undefined,
     }
     const length = embed.title.length + embed.description.length + (embed.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0)
@@ -209,14 +213,15 @@ export function formatTeams(items: AlertItem[], intro?: string) {
   for (const item of items.slice(0, 15)) {
     const text = templateBody(item, markdownEscaping, bodyLimit.teams)
     const link = linkUrl(item.url)
+    const title = escapeMarkdown(headline(item))
     const blocks: unknown[] = [
-      { type: 'TextBlock', text: link ? `[${headline(item)}](${link})` : headline(item), weight: 'Bolder', wrap: true, separator: true },
+      { type: 'TextBlock', text: link ? `[${title}](${link})` : title, weight: 'Bolder', wrap: true, separator: true },
       ...(text !== null
         // Teams treats a single newline as a space, a blank line as a break.
         ? [{ type: 'TextBlock', text: text.replace(/\r?\n/g, '\n\n'), wrap: true }]
         : [
-            { type: 'TextBlock', text: truncate(item.title || item.summary, 400), wrap: true },
-            { type: 'FactSet', facts: facts(item).map(([title, value]) => ({ title, value })) },
+            { type: 'TextBlock', text: escapeMarkdown(truncate(item.title || item.summary, 400)), wrap: true },
+            { type: 'FactSet', facts: facts(item).map(([name, value]) => ({ title: name, value: escapeMarkdown(value) })) },
           ]),
     ]
     const length = JSON.stringify(blocks).length
