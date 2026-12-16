@@ -60,12 +60,15 @@ jobs:
             echo "NUXT_PUBLIC_DEV_LOGIN=true"
             echo "NUXT_JOBS_ENABLED=false"
           } > .env
-          nohup pnpm dev --port 3000 > dev.log 2>&1 &
+          # Bind IPv4 explicitly: "localhost" can resolve to ::1 on the runner, and the probe and tests use 127.0.0.1.
+          nohup pnpm dev --host 127.0.0.1 --port 3000 > dev.log 2>&1 &
           for _ in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:3000/health > /dev/null 2>&1; then echo up; exit 0; fi
             sleep 2
           done
-          echo "app did not start"; tail -100 dev.log; exit 1
+          echo "app did not start"
+          curl -sS -i --max-time 10 http://127.0.0.1:3000/health || true
+          tail -100 dev.log; exit 1
 
       - name: Two-account authorization test
         env:

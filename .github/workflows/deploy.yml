@@ -149,7 +149,10 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
-        run: printf '%s\n' "$GHCR_TOKEN" | ssh prod "deploy $GITHUB_REF_NAME $GHCR_USER"
+        run: |
+          # Expands on the runner on purpose: the forced command only parses these words.
+          # shellcheck disable=SC2029
+          printf '%s\n' "$GHCR_TOKEN" | ssh prod "deploy $GITHUB_REF_NAME $GHCR_USER"
 
       - name: Verify health
         run: |
