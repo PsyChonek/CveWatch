@@ -1,0 +1,352 @@
+{
+  "a11y": {
+    "skip": "Přeskočit na obsah"
+  },
+  "nav": {
+    "main": "Hlavní navigace",
+    "feed": "Přehled CVE",
+    "kev": "Zneužívané",
+    "status": "Stav",
+    "dashboard": "Nástěnka",
+    "signIn": "Přihlásit"
+  },
+  "footer": {
+    "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
+    "privacy": "Ochrana soukromí",
+    "terms": "Podmínky"
+  },
+  "consent": {
+    "title": "Analytika",
+    "body": "Rádi bychom počítali návštěvy stránek analytikou bez cookies. Bez vašeho souhlasu se nic nenačte.",
+    "reject": "Odmítnout",
+    "accept": "Souhlasím",
+    "change": "Nastavení analytiky"
+  },
+  "severity": {
+    "unscored": "Bez skóre",
+    "critical": "Kritická",
+    "high": "Vysoká",
+    "medium": "Střední",
+    "low": "Nízká",
+    "none": "Žádná"
+  },
+  "kev": {
+    "short": "Zneužívaná",
+    "addedOn": "Do katalogu CISA KEV přidána {date}"
+  },
+  "cve": {
+    "published": "Zveřejněno",
+    "updated": "Aktualizováno",
+    "assigner": "Přidělil",
+    "notFound": "Tuto zranitelnost nemáme",
+    "breadcrumb": "Drobečková navigace",
+    "rejected": "Zamítnuto",
+    "description": "Popis",
+    "kevTitle": "Aktivně zneužívaná",
+    "kevBody": "CISA ji {added} přidala do katalogu Known Exploited Vulnerabilities. Termín opravy pro federální úřady USA: {due}.",
+    "kevRansomware": "Je známo, že se používá v ransomwarových kampaních.",
+    "affected": "Zasažené produkty",
+    "packages": "Zasažené balíčky",
+    "fixedIn": "opraveno ve verzi",
+    "references": "Odkazy",
+    "percentile": "vyšší než u {value} CVE",
+    "allVersions": "všechny verze",
+    "watchTitle": "Upozornění na tento produkt",
+    "watchBody": "Sledujte tento produkt a nové CVE vám přijdou do Slacku, Discordu, Telegramu nebo Teams.",
+    "watchButton": "Sledovat produkt"
+  },
+  "home": {
+    "metaTitle": "CveWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",
+    "metaDescription": "Upozornění na CVE pro produkty, balíčky a GitHub repozitáře, které provozujete. Nové CVE pár minut po zveřejnění, CISA KEV, GitHub advisories a release feedy. Zdarma.",
+    "title": "Upozornění na CVE pro software, který provozujete",
+    "lead": "Řekněte CveWatch, co máte ve stacku. Každých pět minut čte oficiální CVE List, k tomu CISA KEV, GitHub advisories a release feedy, a co odpovídá, pošle do Slacku, Discordu, Telegramu, Teams nebo na webhook. Zdarma.",
+    "cta": "Začít sledovat",
+    "browse": "Projít přehled CVE",
+    "tryTitle": "Vyzkoušejte na svém stacku",
+    "tryHint": "Bez účtu. Ukáže CVE se skóre CVSS 7.0 a vyšším za posledních 30 dní.",
+    "stackLabel": "Váš stack",
+    "stackHelp": "Oddělte čárkou, například: Keycloak, IIS, nginx, PostgreSQL",
+    "tryButton": "Ukázat shody",
+    "tryResult": "Shody za posledních 30 dní: {count}",
+    "tryCta": "Přihlaste se a upozornění budou chodit hned",
+    "whyTitle": "Proč jsme ho postavili",
+    "why1": "Výrobci produkty pojmenovávají jinak než vy. Prosincová chyba v IIS (CVE-2026-142748) je vedená pod .NET Framework, ne pod IIS. CveWatch vám takové aliasy nabídne, když produkt přidáte.",
+    "why2": "NVD často doplní k CVE data o produktech až po několika dnech a nástroje, které filtrují podle nich, do té doby mlčí. CveWatch páruje přímo CVE záznam a sleduje i release feedy, takže oprava Keycloaku dorazí spolu s releasem.",
+    "why3": "Když upozornění nechodí, buď se nic nestalo, nebo je zdroj rozbitý. Stav všech zdrojů je na veřejné stránce a každý kanál může dostávat týdenní kontrolní zprávu.",
+    "kevTitle": "Nedávno zneužité (CISA KEV)",
+    "latestTitle": "Nejnovější kritické CVE"
+  },
+  "common": {
+    "error": "Něco se nepovedlo. Zkuste to za chvíli znovu.",
+    "seeAll": "Zobrazit vše",
+    "loading": "Načítám..."
+  },
+  "feed": {
+    "metaTitle": "Přehled CVE: nové zranitelnosti hned po zveřejnění",
+    "metaDescription": "Nové a aktualizované CVE z oficiálního CVE Listu se skóre CVSS, stavem v CISA KEV a skóre EPSS. Aktualizace každých pět minut.",
+    "title": "Přehled CVE",
+    "lead": "Nové zranitelnosti z CVE Listu a GitHub advisories, od nejnovějších.",
+    "search": "Hledat",
+    "searchPlaceholder": "Produkt, klíčové slovo nebo ID CVE",
+    "severity": "Závažnost",
+    "anySeverity": "Jakákoli závažnost",
+    "apply": "Hledat",
+    "empty": "Těmto filtrům nic neodpovídá.",
+    "pagination": "Stránky",
+    "newer": "Novější",
+    "older": "Starší"
+  },
+  "kevPage": {
+    "metaTitle": "Aktivně zneužívané zranitelnosti (CISA KEV)",
+    "metaDescription": "Zranitelnosti, u kterých CISA potvrdila zneužívání, od nejnovějších.",
+    "title": "Aktivně zneužívané",
+    "lead": "CVE z katalogu CISA Known Exploited Vulnerabilities seřazené podle data přidání. Pokud se vás něco z toho týká, opravte to jako první."
+  },
+  "status": {
+    "metaTitle": "Stav CveWatch: zdroje dat",
+    "metaDescription": "Kdy se který zdroj dat CveWatch naposledy úspěšně aktualizoval.",
+    "title": "Stav zdrojů",
+    "lead": "Kdy se který zdroj naposledy aktualizoval. Zdroj, který nestihne svou obvyklou aktualizaci, se označí jako zastaralý.",
+    "allGood": "Všechny zdroje jsou aktuální.",
+    "problem": "Aspoň jeden zdroj se opožďuje. Upozornění z něj mohou přijít později.",
+    "tableCaption": "Zdroje dat a jejich poslední úspěšná aktualizace",
+    "source": "Zdroj",
+    "lastSuccess": "Poslední úspěšná aktualizace",
+    "state": "Stav",
+    "sources": {
+      "cvelist": "CVE List (každých 5 minut)",
+      "kev": "CISA KEV (každou hodinu)",
+      "ghsa": "GitHub advisories (každých 10 minut)",
+      "releases": "GitHub release feedy (každých 10 minut)",
+      "epss": "FIRST EPSS (denně)"
+    },
+    "never": "Nikdy",
+    "stale": "Zastaralý",
+    "failing": "Chyba",
+    "ok": "V pořádku",
+    "counts": "Uložené záznamy: {total}. Aktualizované za posledních 24 hodin: {day}. V CISA KEV: {kev}."
+  },
+  "login": {
+    "metaTitle": "Přihlášení",
+    "title": "Přihlášení",
+    "lead": "Přihlášení slouží jen k uložení vašich sledování a kanálů. Žádný e-mail, žádný newsletter.",
+    "failed": "Přihlášení se nepovedlo. Zkuste to znovu.",
+    "github": "Pokračovat přes GitHub",
+    "google": "Pokračovat přes Google",
+    "none": "Přihlášení na tomto serveru zatím není nastavené.",
+    "legalPrefix": "Přihlášením souhlasíte s dokumenty",
+    "and": "a"
+  },
+  "app": {
+    "nav": "Účet",
+    "watches": "Sledování",
+    "channels": "Kanály",
+    "account": "Účet",
+    "signOut": "Odhlásit",
+    "watchesTitle": "Vaše sledování",
+    "newWatch": "Nové sledování",
+    "noChannelsTitle": "Nejdřív přidejte kanál",
+    "noChannelsBody": "Upozornění musí někam chodit: webhook ve Slacku, Discordu nebo Teams, chat v Telegramu nebo váš vlastní endpoint.",
+    "addChannel": "Přidat kanál",
+    "noWatches": "Zatím nic nesledujete. Sledování je seznam produktů, balíčků nebo repozitářů s filtry.",
+    "channelCount": "Kanály: {count}",
+    "alertCount": "Upozornění za 30 dní: {count}"
+  },
+  "watch": {
+    "matchedBy": "Shoda podle",
+    "modeInstant": "Hned",
+    "modeDaily": "Denní souhrn",
+    "paused": "Pozastaveno",
+    "needRule": "Přidejte aspoň jedno pravidlo.",
+    "saved": "Sledování uloženo",
+    "saveFailed": "Sledování se nepodařilo uložit",
+    "deleted": "Sledování smazáno",
+    "notFound": "Sledování nenalezeno",
+    "name": "Název",
+    "nameHelp": "Například: Produkční webový stack",
+    "enabled": "Aktivní",
+    "rulesTitle": "Co sledovat",
+    "rulesHelp": "CVE se zachytí, když odpovídá kterémukoli pravidlu. Klíčová slova se hledají v názvu, popisu a zasažených produktech.",
+    "quickAdd": "Přidat produkt nebo klíčové slovo",
+    "quickHelp": "Přidejte klávesou Enter. Nabídneme i názvy, které pro něj používají výrobci.",
+    "add": "Přidat",
+    "suggestTitle": "Výrobci to vedou i pod jinými názvy",
+    "suggestBody": "Přidejte je také, jinak vám CVE vedené pod nimi nepřijdou.",
+    "addRow": "Přidat pravidlo",
+    "filtersTitle": "Filtry",
+    "deliveryTitle": "Doručení",
+    "mode": "Kdy posílat",
+    "digestHour": "Čas souhrnu",
+    "channels": "Kam posílat",
+    "noChannels": "Zatím nemáte žádný kanál.",
+    "save": "Uložit sledování",
+    "delete": "Smazat sledování",
+    "confirmDelete": "Ano, smazat",
+    "previewTitle": "Co by sledování zachytilo",
+    "previewCount": "Shody za posledních 30 dní: {count}",
+    "previewEmpty": "Přidejte pravidlo a uvidíte shody za posledních 30 dní.",
+    "historyTitle": "Historie upozornění",
+    "historyEmpty": "Zatím žádná upozornění. Nové shody se objeví tady."
+  },
+  "rule": {
+    "type": "Typ pravidla",
+    "keyword": "Klíčové slovo",
+    "product": "Produkt",
+    "package": "Balíček",
+    "repo": "GitHub repozitář",
+    "keywordPlaceholder": "keycloak",
+    "vendor": "Výrobce",
+    "vendorPlaceholder": "Výrobce (nepovinné)",
+    "productPlaceholder": "Produkt, například .net framework",
+    "ecosystem": "Ekosystém",
+    "packageName": "Název balíčku",
+    "remove": "Odebrat pravidlo"
+  },
+  "filter": {
+    "minCvss": "Minimální CVSS",
+    "anyScore": "Jakékoli skóre",
+    "minEpss": "Minimální EPSS",
+    "anyEpss": "Jakékoli",
+    "minEpssHelp": "Pravděpodobnost zneužití během 30 dní. Nové CVE ještě EPSS nemají a projdou vždy.",
+    "exclude": "Vyloučit výrazy",
+    "excludeHelp": "Oddělte čárkou. Shoda se zahodí, když obsahuje některý z nich.",
+    "includeUnscored": "Zahrnout CVE, které ještě nemají skóre",
+    "includeUnscoredHelp": "Čerstvé CVE často přijdou dřív, než je někdo ohodnotí.",
+    "kevOnly": "Jen CVE, o kterých se ví, že se zneužívají",
+    "notifyKev": "Upozornit, když CISA označí shodu jako zneužívanou",
+    "notifyKevHelp": "I u starších CVE, které už znáte.",
+    "notifyReleases": "Upozornit na nové releasy sledovaných repozitářů",
+    "notifyReleasesHelp": "Bezpečnostní opravy často vyjdou dřív než samotné CVE."
+  },
+  "channel": {
+    "title": "Kanály",
+    "lead": "Kam upozornění chodí. URL webhooků ukládáme šifrovaně.",
+    "types": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "teams": "Microsoft Teams",
+      "telegram": "Telegram",
+      "webhook": "Webhook"
+    },
+    "disabled": "vypnuto",
+    "added": "Kanál přidán",
+    "addFailed": "Kanál se nepodařilo přidat",
+    "testOk": "Testovací zpráva odeslána",
+    "testFailed": "Testovací zpráva neprošla",
+    "removed": "Kanál odebrán",
+    "disabledBecause": "Vypnuto po opakovaných chybách: {error}",
+    "lastSuccess": "Naposledy doručeno {when}",
+    "heartbeat": "Týdenní kontrola",
+    "heartbeatHelp": "Krátká zpráva každé pondělí, abyste věděli, že upozornění pořád fungují.",
+    "enable": "Znovu zapnout",
+    "test": "Poslat test",
+    "remove": "Odebrat",
+    "addTitle": "Přidat webhook",
+    "type": "Typ",
+    "name": "Název",
+    "url": "URL webhooku",
+    "urlHelp": {
+      "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Začíná na https://hooks.slack.com/",
+      "discord": "Discord: Nastavení kanálu > Integrace > Webhooky > Nový webhook > Kopírovat URL.",
+      "teams": "Teams: kanál > Workflows > \"Post to a channel when a webhook request is received\".",
+      "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CveWatch-Signature."
+    },
+    "add": "Přidat kanál",
+    "secretTitle": "Podpisový klíč",
+    "secretBody": "Zkopírujte si ho hned, zobrazí se jen jednou. Slouží k ověření hlavičky X-CveWatch-Signature.",
+    "telegramTitle": "Telegram",
+    "telegramBody": "Připojte soukromý chat nebo skupinu. Otevřete odkaz, stiskněte Start a chat se objeví mezi vašimi kanály.",
+    "telegramGroup": "Přidat do skupiny",
+    "telegramConnect": "Vytvořit odkaz",
+    "telegramOpen": "Otevřete tento odkaz do 15 minut:"
+  },
+  "alertKind": {
+    "cve": "Nové CVE",
+    "kev": "Zneužívaná",
+    "release": "Release"
+  },
+  "account": {
+    "title": "Účet",
+    "exportTitle": "Export dat",
+    "exportBody": "Stáhněte si profil, sledování, kanály (bez tajných údajů) a historii upozornění jako JSON.",
+    "export": "Stáhnout export",
+    "deleteTitle": "Smazat účet",
+    "deleteBody": "Okamžitě smaže profil, sledování, kanály a historii upozornění. Nejde to vrátit.",
+    "confirmWord": "smazat",
+    "confirmLabel": "Pro potvrzení napište \"{word}\"",
+    "delete": "Smazat účet"
+  },
+  "privacy": {
+    "metaTitle": "Zásady ochrany osobních údajů",
+    "metaDescription": "Jaké osobní údaje CveWatch zpracovává, proč a jak dlouho.",
+    "title": "Zásady ochrany osobních údajů",
+    "updated": "Naposledy upraveno 16. prosince 2026",
+    "sections": [
+      {
+        "title": "Kdo jsme",
+        "body": "CveWatch provozuje Daniel Vazac, Česká republika, který je správcem osobních údajů. Dotazy a žádosti: založte issue na github.com/PsyChonek/CveWatch nebo použijte kontakt uvedený tamtéž."
+      },
+      {
+        "title": "Co zpracováváme",
+        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění."
+      },
+      {
+        "title": "Proč",
+        "body": "Abychom vám mohli poskytovat službu, o kterou jste požádali (plnění smlouvy), a udržet ji bezpečnou (oprávněný zájem). Data neprodáváme, nezobrazujeme reklamy a netvoříme profily."
+      },
+      {
+        "title": "Cookies",
+        "body": "Jedna cookie udržuje vaše přihlášení a jedna si pamatuje jazyk. Obě jsou nutné pro fungování webu. Pokud někdy zapneme analytiku bez cookies, spustí se až po vašem souhlasu v liště."
+      },
+      {
+        "title": "Kdo další k údajům má přístup",
+        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub nebo Google. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
+      },
+      {
+        "title": "Jak dlouho",
+        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců mažeme automaticky. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
+      },
+      {
+        "title": "Vaše práva",
+        "body": "Všechna svá data si stáhnete a účet smažete na stránce Účet. Máte také právo na přístup, opravu, omezení zpracování a vznesení námitky. Stížnost můžete podat u Úřadu pro ochranu osobních údajů (uoou.gov.cz)."
+      }
+    ]
+  },
+  "terms": {
+    "metaTitle": "Podmínky užívání",
+    "metaDescription": "Pravidla pro používání CveWatch.",
+    "title": "Podmínky užívání",
+    "updated": "Naposledy upraveno 16. prosince 2026",
+    "sections": [
+      {
+        "title": "Služba",
+        "body": "CveWatch je bezplatná služba, která páruje veřejná data o zranitelnostech s vašimi sledováními a posílá upozornění do kanálů, které připojíte. Poskytujeme ji tak, jak je, bez záruky."
+      },
+      {
+        "title": "Nespoléhejte se jen na ni",
+        "body": "Upozornění se může zpozdit nebo nepřijít: zdroje se mění, názvy nesedí, doručení selže. Používejte CveWatch vedle bezpečnostních bulletinů svých dodavatelů a svého procesu záplatování, ne místo nich."
+      },
+      {
+        "title": "Férové používání",
+        "body": "Nepoužívejte službu k útokům, nepřetěžujte ji a nesměrujte webhooky na systémy, které nespravujete. Účty, které to dělají, můžeme omezit nebo zablokovat."
+      },
+      {
+        "title": "Zdroje dat",
+        "body": "Data o zranitelnostech pocházejí z CVE Programu (CVE List), od CISA (Known Exploited Vulnerabilities), z GitHub Advisory Database (CC BY 4.0) a od FIRST (EPSS). Na tato data se vztahují jejich podmínky."
+      },
+      {
+        "title": "Odpovědnost",
+        "body": "V rozsahu, který zákon dovoluje, neodpovídáme za škody způsobené upozorněním, které nepřišlo, přišlo pozdě nebo bylo chybné. Použije se české právo."
+      },
+      {
+        "title": "Změny",
+        "body": "Podmínky můžeme změnit. Datum nahoře ukazuje platnou verzi. Dalším používáním služby změny přijímáte."
+      }
+    ]
+  },
+  "errorPage": {
+    "notFound": "Tato stránka neexistuje",
+    "generic": "Něco se pokazilo",
+    "home": "Zpět na úvod"
+  }
+}
