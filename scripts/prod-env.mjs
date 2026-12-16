@@ -76,7 +76,7 @@ function init() {
     // Value after --, output discarded: a failed create must not echo it back.
     const result = spawnSync(
       'bws',
-      ['secret', 'create', '-o', 'none', '--note', 'CveWatch production', '--', `${PREFIX}${key}`, generate(), projectId],
+      ['secret', 'create', '-o', 'none', '--note', 'CVEWatch production', '--', `${PREFIX}${key}`, generate(), projectId],
       { stdio: 'ignore' },
     )
     if (result.status !== 0) fail(`could not create ${PREFIX}${key}`)

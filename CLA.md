@@ -1,9 +1,9 @@
-# CveWatch Contributor License Agreement
+# CVEWatch Contributor License Agreement
 
 Version 1.0, 2026-12-16
 
-Thank you for contributing to CveWatch. This agreement says what rights you give
-Daniel Vazač, the author and maintainer of CveWatch, when you send a contribution.
+Thank you for contributing to CVEWatch. This agreement says what rights you give
+Daniel Vazač, the author and maintainer of CVEWatch, when you send a contribution.
 It follows the Apache Individual Contributor License Agreement. You keep the
 copyright in your work; you give a broad license to use it.
 
@@ -19,12 +19,12 @@ sign once for all your future contributions.
 behalf that person submits it.
 
 "Contribution" means any work of authorship, including code, documentation,
-translations, images and data, that You intentionally submit to the CveWatch
+translations, images and data, that You intentionally submit to the CVEWatch
 repository at https://github.com/PsyChonek/CveWatch, by pull request, issue,
 comment or any other channel the project uses. A submission You mark in writing
 as "Not a Contribution" is excluded.
 
-"Project" means CveWatch and every work Daniel Vazač or his successors publish,
+"Project" means CVEWatch and every work Daniel Vazač or his successors publish,
 host or license based on it.
 
 ## 2. Copyright license

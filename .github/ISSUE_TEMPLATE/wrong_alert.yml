@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Matching is the core of CveWatch, so these reports help a lot. Before you file, the [guide](https://cve.vazac.dev/guide) explains vendor aliases and how keyword, product and package rules differ.
+        Matching is the core of CVEWatch, so these reports help a lot. Before you file, the [guide](https://cve.vazac.dev/guide) explains vendor aliases and how keyword, product and package rules differ.
 
   - type: dropdown
     id: kind

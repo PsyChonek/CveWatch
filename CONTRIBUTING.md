@@ -1,4 +1,4 @@
-# Contributing to CveWatch
+# Contributing to CVEWatch
 
 Bug reports, missed-alert reports, translations and pull requests are all
 welcome. This page covers what you need before your first pull request.
@@ -77,9 +77,9 @@ history.
 
 ## License
 
-CveWatch is licensed under the [GNU AGPL v3](LICENSE) with an attribution term
+CVEWatch is licensed under the [GNU AGPL v3](LICENSE) with an attribution term
 in [NOTICE](NOTICE): any copy or modified version that runs as a website has to
-show "Based on CveWatch by Daniel Vazač" with a link back to this repository.
+show "Based on CVEWatch by Daniel Vazač" with a link back to this repository.
 
 ## Code of conduct
 

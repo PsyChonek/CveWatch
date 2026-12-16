@@ -7,7 +7,7 @@ import { logger } from '../../utils/logger'
 export default defineEventHandler(async (event) => {
   const userId = await requireAdmin(event)
   if (!Sentry.getClient()?.getDsn()) return { sent: false, eventId: null }
-  const eventId = Sentry.captureException(new Error('CveWatch test error, sent from the admin API'))
+  const eventId = Sentry.captureException(new Error('CVEWatch test error, sent from the admin API'))
   const sent = await Sentry.flush(5000)
   logger.info('admin sent a sentry test event', { userId, eventId })
   return { sent, eventId }

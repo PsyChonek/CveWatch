@@ -61,14 +61,14 @@ export default defineEventHandler(async (event) => {
   })
 
   if (outcome.status === 'expired') {
-    await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CveWatch.')
+    await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CVEWatch.')
   }
   else if (outcome.status === 'limit') {
-    await reply(config.telegramBotToken, chat.id, `Your CveWatch account already has ${maxChannelsPerUser} channels. Remove one and create a new link.`)
+    await reply(config.telegramBotToken, chat.id, `Your CVEWatch account already has ${maxChannelsPerUser} channels. Remove one and create a new link.`)
   }
   else {
     logger.info('telegram channel linked', { userId: outcome.userId, chatType: chat.type })
-    await reply(config.telegramBotToken, chat.id, 'Connected. CveWatch alerts for this chat will arrive here.')
+    await reply(config.telegramBotToken, chat.id, 'Connected. CVEWatch alerts for this chat will arrive here.')
   }
   return { ok: true }
 })

@@ -1,4 +1,4 @@
-# CveWatch - agent guide
+# CVEWatch - agent guide
 
 Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with Docker Compose on the Oracle VM at https://cve.vazac.dev.
 
@@ -58,7 +58,7 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 
 ## License and contributions
 
-- Code is AGPL-3.0-only with additional terms in `NOTICE` (section 7). The footer credit in `app/layouts/default.vue` ("CveWatch by Daniel Vazač", linking to the repository) and the "Source code" link are what the attribution term protects. Never remove or reword them, and keep `NOTICE` and `LICENSE` unchanged unless the maintainer asks.
+- Code is AGPL-3.0-only with additional terms in `NOTICE` (section 7). The footer credit in `app/layouts/default.vue` ("CVEWatch by Daniel Vazač", linking to the repository) and the "Source code" link are what the attribution term protects. Never remove or reword them, and keep `NOTICE` and `LICENSE` unchanged unless the maintainer asks.
 - Outside contributions need a signed `CLA.md`. `.github/workflows/cla.yml` asks for it and stores signatures on the `cla-signatures` branch. That workflow runs on `pull_request_target` with a write token: it must never check out or run pull request code.
 - Do not copy code under a license incompatible with AGPL-3.0 (for example proprietary snippets, or CC BY-NC). A new data source gets its license credited in the README data table, in `NOTICE` and, if the license asks for it, in the footer.
 

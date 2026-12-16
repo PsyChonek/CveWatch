@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time (and safe to re-run) setup of the Oracle VM for CveWatch.
+# One-time (and safe to re-run) setup of the Oracle VM for CVEWatch.
 # Runs on the VM as the deploy user (vazy, in the docker group, sudo with a password).
 #
 #   scp deploy/server-setup.sh deploy/ci-deploy.sh vazy@<vm>:
@@ -66,7 +66,7 @@ main() {
   fi
   if curl -s -o /dev/null --max-time 3 "http://127.0.0.1:$port/" \
     && ! grep -q '^cvewatch-app' <<< "$(docker ps --format '{{.Names}}')"; then
-    echo "port $port already answers and it is not CveWatch; set CVEWATCH_PORT in .env" >&2
+    echo "port $port already answers and it is not CVEWatch; set CVEWATCH_PORT in .env" >&2
     exit 1
   fi
 

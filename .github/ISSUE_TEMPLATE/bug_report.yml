@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in CveWatch is broken or behaves wrong.
+description: Something in CVEWatch is broken or behaves wrong.
 labels: [bug]
 body:
   - type: markdown

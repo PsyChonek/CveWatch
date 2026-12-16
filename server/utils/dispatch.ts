@@ -302,7 +302,7 @@ export async function processHeartbeats() {
     const [alerts] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.deliveries)
       .where(and(eq(schema.deliveries.channelId, channel.id), gte(schema.deliveries.createdAt, weekAgo)))
     const health = stale.length ? `Stale sources: ${stale.join(', ')}.` : 'All sources healthy.'
-    await sendToChannelRow(channel, [], `CveWatch weekly check-in: ${ingested?.n ?? 0} vulnerability records processed and ${alerts?.n ?? 0} alerts sent to this channel in the last 7 days. ${health}`)
+    await sendToChannelRow(channel, [], `CVEWatch weekly check-in: ${ingested?.n ?? 0} vulnerability records processed and ${alerts?.n ?? 0} alerts sent to this channel in the last 7 days. ${health}`)
   }
 }
 

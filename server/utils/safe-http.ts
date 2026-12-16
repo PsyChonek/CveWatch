@@ -91,7 +91,7 @@ export function safePostJson(rawUrl: string, payload: unknown, headers: Record<s
       headers: {
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(body).toString(),
-        'user-agent': 'CveWatch/1.0 (+https://cve.vazac.dev)',
+        'user-agent': 'CVEWatch/1.0 (+https://cve.vazac.dev)',
         ...headers,
       },
     }, (res) => {

@@ -53,7 +53,7 @@ const analyticsSrc = config.public.analytics.src
             height="24"
             class="rounded-md dark:ring-1 dark:ring-(--ui-border-accented)"
           >
-          CveWatch
+          CVEWatch
         </NuxtLink>
         <nav
           :aria-label="t('nav.main')"
@@ -122,7 +122,7 @@ const analyticsSrc = config.public.analytics.src
                 <a
                   :href="sourceRepo"
                   class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
-                >CveWatch</a>
+                >CVEWatch</a>
               </template>
               <template #name>
                 Daniel Vazač

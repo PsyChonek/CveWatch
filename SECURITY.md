@@ -1,6 +1,6 @@
 # Security policy
 
-CveWatch stores webhook URLs and chat ids that can post into its users' Slack,
+CVEWatch stores webhook URLs and chat ids that can post into its users' Slack,
 Discord, Teams and Telegram channels, so a hole in it reaches further than one
 site. Reports are welcome and get answered by the maintainer in person.
 
@@ -9,7 +9,7 @@ site. Reports are welcome and get answered by the maintainer in person.
 Report it privately, never in a public issue, pull request or discussion:
 
 - **GitHub:** [Report a vulnerability](https://github.com/PsyChonek/CveWatch/security/advisories/new) (private security advisory). Preferred.
-- **Email:** daniel.vazac@email.cz, subject starting with `[CveWatch security]`.
+- **Email:** daniel.vazac@email.cz, subject starting with `[CVEWatch security]`.
 
 Include what an attacker can do, the steps or a proof of concept, and the
 version (`/health` shows it) or the URL on cve.vazac.dev.

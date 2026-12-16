@@ -1,4 +1,4 @@
-CveWatch
+CVEWatch
 Copyright (C) 2026 Daniel Vazač
 https://github.com/PsyChonek/CveWatch
 
@@ -15,7 +15,7 @@ PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
 Additional terms under section 7 of the GNU Affero General Public License
 -------------------------------------------------------------------------
 
-These terms apply to CveWatch and to every work based on it, in source or
+These terms apply to CVEWatch and to every work based on it, in source or
 object form, and whether it is distributed or offered to users over a network.
 
 1. Attribution (section 7(b))
@@ -24,10 +24,10 @@ object form, and whether it is distributed or offered to users over a network.
    must show, on every page, in the page footer or in an equally visible
    place, the credit
 
-       Based on CveWatch by Daniel Vazač
+       Based on CVEWatch by Daniel Vazač
 
-   where "CveWatch" links to https://github.com/PsyChonek/CveWatch. The
-   unmodified original shows this credit as "CveWatch by Daniel Vazač". The
+   where "CVEWatch" links to https://github.com/PsyChonek/CveWatch. The
+   unmodified original shows this credit as "CVEWatch by Daniel Vazač". The
    credit is part of the Appropriate Legal Notices of the work. You may add
    your own credits next to it, but you may not remove, hide, shorten or
    reword it.
@@ -37,21 +37,21 @@ object form, and whether it is distributed or offered to users over a network.
 
 2. Marking modified versions (section 7(c))
 
-   A modified version must not present itself as the original CveWatch or as
+   A modified version must not present itself as the original CVEWatch or as
    the service at https://cve.vazac.dev, and must carry its own name or
    another reasonable mark that it differs from the original.
 
 3. Name and logo (section 7(e))
 
    This license grants no rights under trademark law to use the name
-   "CveWatch" or its logo as the name or branding of a modified version or a
+   "CVEWatch" or its logo as the name or branding of a modified version or a
    hosted service, except in the credit required by term 1.
 
 
 Third-party data
 ----------------
 
-Data shown by CveWatch keeps its upstream license. GitHub Advisory Database
+Data shown by CVEWatch keeps its upstream license. GitHub Advisory Database
 content is licensed CC BY 4.0. The Named Vulnerabilities Dataset
 (PenTestIT.com) is licensed CC BY-SA 4.0 and is credited in the site footer.
 CVE records come from the CVE Program, KEV entries from CISA and EPSS scores

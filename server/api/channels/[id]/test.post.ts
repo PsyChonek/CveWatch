@@ -5,7 +5,7 @@ import { sendToChannelRow } from '../../../utils/dispatch'
 const sample: AlertItem = {
   kind: 'cve',
   id: 'CVE-0000-0000',
-  title: 'Test alert from CveWatch',
+  title: 'Test alert from CVEWatch',
   url: `${(process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')}/app/channels`,
   summary: 'This is a test message. If you can read it, the channel works.',
   severity: 'HIGH',

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="72" height="72" alt="CveWatch logo">
+<img src="public/favicon.svg" width="72" height="72" alt="CVEWatch logo">
 
-# CveWatch
+# CVEWatch
 
 **CVE alerts for the software you run.**
 
@@ -18,19 +18,19 @@ New CVEs, CISA KEV entries and GitHub advisories, matched to your stack and post
 
 <br>
 
-<img src="docs/screenshots/home.png" width="900" alt="CveWatch home page with a stack preview, source freshness, recently exploited and latest critical CVEs">
+<img src="docs/screenshots/home.png" width="900" alt="CVEWatch home page with a stack preview, source freshness, recently exploited and latest critical CVEs">
 
 </div>
 
 ## What it does
 
-You describe your stack as rules, add filters, and pick where alerts go. CveWatch checks new and updated CVE records every five minutes and sends a message when one matches. When CISA adds a CVE you match to the Known Exploited Vulnerabilities catalog, you get a second alert, even if the CVE is old.
+You describe your stack as rules, add filters, and pick where alerts go. CVEWatch checks new and updated CVE records every five minutes and sends a message when one matches. When CISA adds a CVE you match to the Known Exploited Vulnerabilities catalog, you get a second alert, even if the CVE is old.
 
 - **Rules that match how CVE records name things.** Keywords, vendor and product, package and ecosystem (npm, NuGet, Maven, pip, Go, RubyGems, Composer, Rust and more) and GitHub repositories. Add "IIS" and the editor suggests ".NET Framework", because that is where the December 2026 IIS bug (CVE-2026-142748) was filed.
 - **Filters against noise.** Minimum CVSS, minimum EPSS, known-exploited only, exclusion terms, a switch for CVEs nobody has scored yet, and attack-path filters read from the CVSS vector (network only, no account needed, no user action needed). A CVE without a vector always passes.
-- **Version-aware rules.** List the versions you run on a product or package rule and CveWatch skips a CVE only when its version data clearly rules out every one of them. Missing or unclear data still alerts.
+- **Version-aware rules.** List the versions you run on a product or package rule and CVEWatch skips a CVE only when its version data clearly rules out every one of them. Missing or unclear data still alerts.
 - **No waiting for NVD.** Matching runs on the CVE record as soon as it is published, before NVD has enriched it.
-- **Fixes before the CVE.** For watched GitHub repositories CveWatch also posts new releases, since a fix often ships before its CVE is published.
+- **Fixes before the CVE.** For watched GitHub repositories CVEWatch also posts new releases, since a fix often ships before its CVE is published.
 - **Instant or daily.** Each watch alerts right away or once a day at the hour you choose. A burst of matches becomes one message per channel.
 - **Signed webhooks.** Generic webhooks carry an HMAC-SHA256 signature over a timestamp and the body, so receivers can reject forged and replayed requests ([format and verification](docs/webhooks.md)). Channel URLs and chat ids are encrypted at rest.
 - **Source freshness in the open.** Every CVE has its own page, and [/status](https://cve.vazac.dev/status) shows when each source last updated. Each channel can get a weekly check-in, so silence means "nothing matched", not "something broke".
@@ -119,11 +119,11 @@ Found a vulnerability? Report it privately, as described in [SECURITY.md](SECURI
 
 ## License
 
-CveWatch is free software under the [GNU Affero General Public License v3.0](LICENSE), with additional terms in [NOTICE](NOTICE). In short:
+CVEWatch is free software under the [GNU Affero General Public License v3.0](LICENSE), with additional terms in [NOTICE](NOTICE). In short:
 
 - You can use, study, change and self-host it, also commercially.
 - If you run a modified version for others over a network, you must offer them its source code under the same license.
-- Every public instance shows the credit "Based on CveWatch by Daniel Vazač", linking to this repository, and does not present itself as the original service.
+- Every public instance shows the credit "Based on CVEWatch by Daniel Vazač", linking to this repository, and does not present itself as the original service.
 
 Advisory data keeps its upstream license: GitHub Advisory Database content is CC BY 4.0, the Named Vulnerabilities Dataset is CC BY-SA 4.0.
 

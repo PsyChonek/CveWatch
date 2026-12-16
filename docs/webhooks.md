@@ -1,6 +1,6 @@
 # Webhooks
 
-A webhook channel gets a JSON `POST` for every alert, from `CveWatch/1.0 (+https://cve.vazac.dev)`. The URL must be public `https` on port 443. CveWatch does not follow redirects, and a reply outside 2xx counts as a failure.
+A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https://cve.vazac.dev)`. The URL must be public `https` on port 443. CVEWatch does not follow redirects, and a reply outside 2xx counts as a failure.
 
 ## Payload
 
@@ -43,8 +43,8 @@ Every request carries two headers, made with the signing secret shown once when 
 
 | Header | Value |
 | --- | --- |
-| `X-CveWatch-Timestamp` | Send time in Unix seconds, e.g. `1765886400` |
-| `X-CveWatch-Signature` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<raw body>` |
+| `X-CVEWatch-Timestamp` | Send time in Unix seconds, e.g. `1765886400` |
+| `X-CVEWatch-Signature` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<raw body>` |
 
 To accept a request:
 
@@ -61,7 +61,7 @@ import express from 'express'
 
 const secret = process.env.CVEWATCH_SIGNING_SECRET
 
-function isFromCveWatch(req) {
+function isFromCVEWatch(req) {
   const timestamp = req.get('x-cvewatch-timestamp') ?? ''
   const signature = req.get('x-cvewatch-signature') ?? ''
   if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false
@@ -71,7 +71,7 @@ function isFromCveWatch(req) {
 
 const app = express()
 app.post('/cvewatch', express.raw({ type: 'application/json' }), (req, res) => {
-  if (!isFromCveWatch(req)) return res.sendStatus(401)
+  if (!isFromCVEWatch(req)) return res.sendStatus(401)
   const payload = JSON.parse(req.body)
   // ... handle payload.items
   res.sendStatus(204)

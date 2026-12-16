@@ -127,10 +127,10 @@
     }
   },
   "home": {
-    "metaTitle": "CveWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",
+    "metaTitle": "CVEWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",
     "metaDescription": "Upozornění na CVE pro produkty, balíčky a GitHub repozitáře, které provozujete. Nové CVE pár minut po zveřejnění, CISA KEV, GitHub advisories a release feedy. Zdarma.",
     "title": "Upozornění na CVE pro software, který provozujete",
-    "lead": "CveWatch páruje nové CVE, záznamy CISA KEV a GitHub advisories s vaším stackem a posílá je do Slacku, Discordu, Telegramu, Teams nebo na webhook. Zdarma.",
+    "lead": "CVEWatch páruje nové CVE, záznamy CISA KEV a GitHub advisories s vaším stackem a posílá je do Slacku, Discordu, Telegramu, Teams nebo na webhook. Zdarma.",
     "cta": "Začít sledovat",
     "browse": "Projít přehled CVE",
     "tryTitle": "Vyzkoušejte na svém stacku",
@@ -139,7 +139,7 @@
     "tryButton": "Ukázat shody",
     "tryResult": "Shody za posledních 30 dní: {count}",
     "tryCta": "Chci tato upozornění",
-    "whyTitle": "Proč CveWatch",
+    "whyTitle": "Proč CVEWatch",
     "kevTitle": "Nedávno zneužité",
     "latestTitle": "Nejnovější kritické",
     "tryNone": "Za posledních 30 dní nic se skóre CVSS 7,0 a víc.",
@@ -148,7 +148,7 @@
     "statKev": "V CISA KEV",
     "statSync": "Poslední stažení CVE",
     "point1Title": "Aliasy výrobců",
-    "point1": "Prosincová chyba v IIS (CVE-2026-142748) je vedená pod .NET Framework. CveWatch takové aliasy nabídne, když produkt přidáte.",
+    "point1": "Prosincová chyba v IIS (CVE-2026-142748) je vedená pod .NET Framework. CVEWatch takové aliasy nabídne, když produkt přidáte.",
     "point2Title": "Bez čekání na NVD",
     "point2": "Páruje CVE záznam hned po zveřejnění. Release feedy navíc hlásí opravy, které často vyjdou dřív než CVE.",
     "point3Title": "Veřejný stav zdrojů",
@@ -224,8 +224,8 @@
     "lead": "Zneužívání potvrdila CISA, nejnovější nahoře. Opravte je jako první."
   },
   "status": {
-    "metaTitle": "Stav CveWatch: zdroje dat",
-    "metaDescription": "Kdy se který zdroj dat CveWatch naposledy úspěšně aktualizoval.",
+    "metaTitle": "Stav CVEWatch: zdroje dat",
+    "metaDescription": "Kdy se který zdroj dat CVEWatch naposledy úspěšně aktualizoval.",
     "title": "Stav zdrojů",
     "lead": "Kdy se který zdroj dat naposledy aktualizoval a co přinesl. Obnovuje se každou minutu.",
     "ok": "V pořádku",
@@ -456,11 +456,11 @@
       "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Začíná na https://hooks.slack.com/",
       "discord": "Discord: Nastavení kanálu > Integrace > Webhooky > Nový webhook > Kopírovat URL.",
       "teams": "Teams: kanál > Workflows > „Post to a channel when a webhook request is received“.",
-      "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CveWatch-Signature, spolu s časem odeslání v hlavičce X-CveWatch-Timestamp."
+      "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CVEWatch-Signature, spolu s časem odeslání v hlavičce X-CVEWatch-Timestamp."
     },
     "add": "Přidat kanál",
     "secretTitle": "Podpisový klíč",
-    "secretBody": "Zkopírujte si ho hned, zobrazí se jen jednou. Slouží k ověření hlavičky X-CveWatch-Signature.",
+    "secretBody": "Zkopírujte si ho hned, zobrazí se jen jednou. Slouží k ověření hlavičky X-CVEWatch-Signature.",
     "verifyLink": "Jak ověřit podpis",
     "telegramTitle": "Telegram",
     "telegramBody": "Připojte soukromý chat nebo skupinu. Otevřete odkaz, stiskněte Start a chat se objeví mezi vašimi kanály.",
@@ -486,13 +486,13 @@
   },
   "privacy": {
     "metaTitle": "Zásady ochrany osobních údajů",
-    "metaDescription": "Jaké osobní údaje CveWatch zpracovává, proč a jak dlouho.",
+    "metaDescription": "Jaké osobní údaje CVEWatch zpracovává, proč a jak dlouho.",
     "title": "Zásady ochrany osobních údajů",
     "updated": "Naposledy upraveno 16. prosince 2026",
     "sections": [
       {
         "title": "Kdo jsme",
-        "body": "CveWatch provozuje Daniel Vazac, Česká republika, který je správcem osobních údajů. Dotazy a žádosti: založte issue na github.com/PsyChonek/CveWatch nebo použijte kontakt uvedený tamtéž."
+        "body": "CVEWatch provozuje Daniel Vazac, Česká republika, který je správcem osobních údajů. Dotazy a žádosti: založte issue na github.com/PsyChonek/CveWatch nebo použijte kontakt uvedený tamtéž."
       },
       {
         "title": "Co zpracováváme",
@@ -522,17 +522,17 @@
   },
   "terms": {
     "metaTitle": "Podmínky užívání",
-    "metaDescription": "Pravidla pro používání CveWatch.",
+    "metaDescription": "Pravidla pro používání CVEWatch.",
     "title": "Podmínky užívání",
     "updated": "Naposledy upraveno 16. prosince 2026",
     "sections": [
       {
         "title": "Služba",
-        "body": "CveWatch je bezplatná služba, která páruje veřejná data o zranitelnostech s vašimi sledováními a posílá upozornění do kanálů, které připojíte. Poskytujeme ji tak, jak je, bez záruky."
+        "body": "CVEWatch je bezplatná služba, která páruje veřejná data o zranitelnostech s vašimi sledováními a posílá upozornění do kanálů, které připojíte. Poskytujeme ji tak, jak je, bez záruky."
       },
       {
         "title": "Nespoléhejte se jen na ni",
-        "body": "Upozornění se může zpozdit nebo nepřijít: zdroje se mění, názvy nesedí, doručení selže. Používejte CveWatch vedle bezpečnostních bulletinů svých dodavatelů a svého procesu záplatování, ne místo nich."
+        "body": "Upozornění se může zpozdit nebo nepřijít: zdroje se mění, názvy nesedí, doručení selže. Používejte CVEWatch vedle bezpečnostních bulletinů svých dodavatelů a svého procesu záplatování, ne místo nich."
       },
       {
         "title": "Férové používání",
@@ -881,7 +881,7 @@
   },
   "coverage": {
     "title": "Rozsah dat",
-    "lead": "CveWatch zatím žádná data nemaže. Tabulka ukazuje, jaké období jednotlivé zdroje pokrývají.",
+    "lead": "CVEWatch zatím žádná data nemaže. Tabulka ukazuje, jaké období jednotlivé zdroje pokrývají.",
     "dataSet": "Data",
     "records": "Záznamů",
     "from": "Od",
@@ -1011,9 +1011,9 @@
     }
   },
   "guide": {
-    "metaTitle": "Jak používat CveWatch: pojmy, upozornění a ukázková sledování",
+    "metaTitle": "Jak používat CVEWatch: pojmy, upozornění a ukázková sledování",
     "metaDescription": "Co znamená CVE, CVSS, EPSS a CISA KEV, jak nastavit sledování a kanály, co dělat, když přijde upozornění, a ukázková sledování k převzetí.",
-    "title": "Jak CveWatch funguje",
+    "title": "Jak CVEWatch funguje",
     "lead": "Co znamenají jednotlivé pojmy, jak nastavit upozornění a co dělat, když nějaké přijde.",
     "toc": "Na této stránce",
     "sections": {
@@ -1045,7 +1045,7 @@
     "terms": {
       "cve": {
         "term": "CVE",
-        "body": "Common Vulnerabilities and Exposures. Veřejné označení jedné bezpečnostní chyby, například CVE-2021-44228. Záznam popisuje, co je zasažené, a odkazuje na bezpečnostní oznámení a opravy. CveWatch čte oficiální CVE List každých 5 minut.",
+        "body": "Common Vulnerabilities and Exposures. Veřejné označení jedné bezpečnostní chyby, například CVE-2021-44228. Záznam popisuje, co je zasažené, a odkazuje na bezpečnostní oznámení a opravy. CVEWatch čte oficiální CVE List každých 5 minut.",
         "example": "CVE-2021-44228 je chyba v Log4j, známější jako Log4Shell."
       },
       "ghsa": {
@@ -1084,7 +1084,7 @@
       },
       "vendor": {
         "term": "Výrobce a produkt",
-        "body": "Kdo software dělá a jak se jmenuje v záznamu CVE. Výrobci nejsou důslední: jedna chyba může být zapsaná pod jiným produktem, než čekáte. Proto vám CveWatch při přidání produktu do sledování nabídne i další názvy."
+        "body": "Kdo software dělá a jak se jmenuje v záznamu CVE. Výrobci nejsou důslední: jedna chyba může být zapsaná pod jiným produktem, než čekáte. Proto vám CVEWatch při přidání produktu do sledování nabídne i další názvy."
       },
       "package": {
         "term": "Balíček a ekosystém",
@@ -1150,7 +1150,7 @@
     },
     "checklistTitle": "U každého upozornění",
     "checklist": {
-      "versions": "Porovnejte zasažené verze na stránce CVE s verzí, kterou provozujete. CveWatch porovnává názvy, ne verze, takže upozornění se může týkat verze, kterou už máte za sebou.",
+      "versions": "Porovnejte zasažené verze na stránce CVE s verzí, kterou provozujete. CVEWatch porovnává názvy, ne verze, takže upozornění se může týkat verze, kterou už máte za sebou.",
       "fix": "Otevřete odkazy označené jako oprava, bulletin výrobce nebo poznámky k vydání. Najdete v nich opravenou verzi. U balíčků ukazuje stránka CVE rovnou „opraveno ve verzi“.",
       "mitigate": "Oprava zatím není? Hledejte odkaz označený jako zmírnění. Běžná dočasná řešení: zablokovat přístup z internetu, vypnout zasaženou funkci, přidat pravidlo do WAF.",
       "notAffected": "Netýká se vás a nikdy nebude? Přidejte do sledování vyloučený výraz, ať podobná upozornění přestanou chodit.",
@@ -1172,7 +1172,7 @@
       "windows": {
         "title": "Windows servery s IIS",
         "who": "Weby a API běžící na IIS.",
-        "why": "Prosincová chyba v IIS (CVE-2026-142748) byla zapsaná pod .NET Framework, takže pravidlo jen pro IIS by ji nezachytilo. Když přidáváte produkt, převezměte i další názvy, které CveWatch nabídne."
+        "why": "Prosincová chyba v IIS (CVE-2026-142748) byla zapsaná pod .NET Framework, takže pravidlo jen pro IIS by ji nezachytilo. Když přidáváte produkt, převezměte i další názvy, které CVEWatch nabídne."
       },
       "node": {
         "title": "Aplikace v Node.js",
@@ -1202,18 +1202,18 @@
     "faq": {
       "missed": {
         "q": "Proč mi nepřišlo upozornění?",
-        "a": "Nejčastější důvody:\nVýrobce chybu zapsal pod jiným názvem. Přidejte názvy, které CveWatch nabízí, nebo pravidlo s klíčovým slovem.\nVyřadil ji filtr. Nové CVE často ještě nemá CVSS, zapněte proto „Zahrnout CVE, které ještě nemají skóre“.\nKanál se vypnul po opakovaných chybách. Uvidíte to na stránce Kanály.\nNěkterý zdroj dat se zpožďuje. Stránka Stav ukazuje, kdy se který zdroj naposledy aktualizoval."
+        "a": "Nejčastější důvody:\nVýrobce chybu zapsal pod jiným názvem. Přidejte názvy, které CVEWatch nabízí, nebo pravidlo s klíčovým slovem.\nVyřadil ji filtr. Nové CVE často ještě nemá CVSS, zapněte proto „Zahrnout CVE, které ještě nemají skóre“.\nKanál se vypnul po opakovaných chybách. Uvidíte to na stránce Kanály.\nNěkterý zdroj dat se zpožďuje. Stránka Stav ukazuje, kdy se který zdroj naposledy aktualizoval."
       },
       "noScore": {
         "q": "Proč CVE nemá skóre?",
-        "a": "Kdo CVE zapisuje, nemusí skóre CVSS uvést. Často se doplní až po několika dnech. Do té doby CveWatch ukazuje „Bez skóre“."
+        "a": "Kdo CVE zapisuje, nemusí skóre CVSS uvést. Často se doplní až po několika dnech. Do té doby CVEWatch ukazuje „Bez skóre“."
       },
       "noEpss": {
         "q": "Proč chybí EPSS?",
         "a": "FIRST počítá EPSS jednou denně, takže nové CVE ho do dalšího dne nemá. Sledování s minimálním EPSS taková CVE propustí, abyste o ně nepřišli."
       },
       "versions": {
-        "q": "Ví CveWatch, jaké verze provozuji?",
+        "q": "Ví CVEWatch, jaké verze provozuji?",
         "a": "Neví. Porovnává názvy, ne verze. Zasažené verze na stránce CVE si porovnejte se svými."
       },
       "free": {

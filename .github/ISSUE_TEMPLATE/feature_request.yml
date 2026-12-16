@@ -1,5 +1,5 @@
 name: Feature request
-description: A new channel, data source, filter or anything else CveWatch should do.
+description: A new channel, data source, filter or anything else CVEWatch should do.
 labels: [enhancement]
 body:
   - type: textarea

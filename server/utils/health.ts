@@ -19,7 +19,7 @@ export async function checkSourceHealth() {
     .where(and(inArray(schema.sources.name, stale), isNull(schema.sources.staleAlertedAt)))
   for (const row of rows) {
     logger.error('source is stale', { source: row.name, lastSuccessAt: row.lastSuccessAt, lastError: row.lastError })
-    await notifyOperator(`CveWatch: source "${row.name}" is stale. Last success: ${row.lastSuccessAt?.toISOString() ?? 'never'}. Last error: ${row.lastError ?? 'none'}`)
+    await notifyOperator(`CVEWatch: source "${row.name}" is stale. Last success: ${row.lastSuccessAt?.toISOString() ?? 'never'}. Last error: ${row.lastError ?? 'none'}`)
     await db.update(schema.sources).set({ staleAlertedAt: new Date() }).where(eq(schema.sources.name, row.name))
   }
 }

@@ -1,5 +1,5 @@
 // Fetch helpers for the fixed upstream data sources (not for user URLs, see safe-http.ts).
-const userAgent = 'CveWatch/1.0 (+https://cve.vazac.dev)'
+const userAgent = 'CVEWatch/1.0 (+https://cve.vazac.dev)'
 
 export class HttpError extends Error {
   constructor(public status: number, url: string) {

@@ -127,10 +127,10 @@
     }
   },
   "home": {
-    "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
+    "metaTitle": "CVEWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
     "metaDescription": "Free CVE alerts for the products, packages and GitHub repos you run. New CVEs within minutes of publication, CISA KEV, GitHub advisories and release feeds.",
     "title": "CVE alerts for the software you run",
-    "lead": "CveWatch matches new CVEs, CISA KEV entries and GitHub advisories to your stack and posts them to Slack, Discord, Telegram, Teams or a webhook. Free.",
+    "lead": "CVEWatch matches new CVEs, CISA KEV entries and GitHub advisories to your stack and posts them to Slack, Discord, Telegram, Teams or a webhook. Free.",
     "cta": "Start watching",
     "browse": "Browse the CVE feed",
     "tryTitle": "Try it on your stack",
@@ -139,7 +139,7 @@
     "tryButton": "Show matches",
     "tryResult": "Matches in the last 30 days: {count}",
     "tryCta": "Get these as alerts",
-    "whyTitle": "Why CveWatch",
+    "whyTitle": "Why CVEWatch",
     "kevTitle": "Recently exploited",
     "latestTitle": "Latest critical",
     "tryNone": "Nothing at CVSS 7.0 or above in the last 30 days.",
@@ -148,7 +148,7 @@
     "statKev": "In CISA KEV",
     "statSync": "Last CVE sync",
     "point1Title": "Vendor aliases",
-    "point1": "The December 2026 IIS bug (CVE-2026-142748) is filed under .NET Framework. CveWatch suggests those aliases when you add a product.",
+    "point1": "The December 2026 IIS bug (CVE-2026-142748) is filed under .NET Framework. CVEWatch suggests those aliases when you add a product.",
     "point2Title": "No waiting for NVD",
     "point2": "Matches the CVE record as soon as it is published. Release feeds also flag fixes, which often ship before the CVE.",
     "point3Title": "Public source status",
@@ -224,8 +224,8 @@
     "lead": "Confirmed exploited by CISA, newest additions at the top. Patch these before anything else."
   },
   "status": {
-    "metaTitle": "CveWatch status: data source health",
-    "metaDescription": "When each CveWatch data source last updated successfully.",
+    "metaTitle": "CVEWatch status: data source health",
+    "metaDescription": "When each CVEWatch data source last updated successfully.",
     "title": "Source status",
     "lead": "When each data source last updated and what it brought in. Refreshes every minute.",
     "ok": "OK",
@@ -456,11 +456,11 @@
       "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Starts with https://hooks.slack.com/",
       "discord": "Discord: Channel settings > Integrations > Webhooks > New webhook > Copy URL.",
       "teams": "Teams: channel > Workflows > \"Post to a channel when a webhook request is received\".",
-      "webhook": "Any public https endpoint. We sign each request with HMAC-SHA256 in the X-CveWatch-Signature header, together with the send time in X-CveWatch-Timestamp."
+      "webhook": "Any public https endpoint. We sign each request with HMAC-SHA256 in the X-CVEWatch-Signature header, together with the send time in X-CVEWatch-Timestamp."
     },
     "add": "Add channel",
     "secretTitle": "Signing secret",
-    "secretBody": "Copy it now, because it is shown only once. Use it to verify the X-CveWatch-Signature header.",
+    "secretBody": "Copy it now, because it is shown only once. Use it to verify the X-CVEWatch-Signature header.",
     "verifyLink": "How to verify the signature",
     "telegramTitle": "Telegram",
     "telegramBody": "Connect a private chat or a group. Open the link, press Start, and the chat appears in your channels.",
@@ -486,13 +486,13 @@
   },
   "privacy": {
     "metaTitle": "Privacy policy",
-    "metaDescription": "What personal data CveWatch processes, why, and for how long.",
+    "metaDescription": "What personal data CVEWatch processes, why, and for how long.",
     "title": "Privacy policy",
     "updated": "Last updated 16 December 2026",
     "sections": [
       {
         "title": "Who we are",
-        "body": "CveWatch is run by Daniel Vazac, Czech Republic, who is the data controller. Questions and requests: open an issue at github.com/PsyChonek/CveWatch or use the contact listed there."
+        "body": "CVEWatch is run by Daniel Vazac, Czech Republic, who is the data controller. Questions and requests: open an issue at github.com/PsyChonek/CveWatch or use the contact listed there."
       },
       {
         "title": "What we process",
@@ -522,17 +522,17 @@
   },
   "terms": {
     "metaTitle": "Terms of use",
-    "metaDescription": "The rules for using CveWatch.",
+    "metaDescription": "The rules for using CVEWatch.",
     "title": "Terms of use",
     "updated": "Last updated 16 December 2026",
     "sections": [
       {
         "title": "The service",
-        "body": "CveWatch is a free service that matches public vulnerability data to the watches you define and sends alerts to channels you connect. It is provided as is, without warranty."
+        "body": "CVEWatch is a free service that matches public vulnerability data to the watches you define and sends alerts to channels you connect. It is provided as is, without warranty."
       },
       {
         "title": "Do not rely on it alone",
-        "body": "Alerts can be late or missing: upstream sources change, names do not match, delivery fails. Use CveWatch alongside your vendors' own security advisories and your patch process, not instead of them."
+        "body": "Alerts can be late or missing: upstream sources change, names do not match, delivery fails. Use CVEWatch alongside your vendors' own security advisories and your patch process, not instead of them."
       },
       {
         "title": "Fair use",
@@ -881,7 +881,7 @@
   },
   "coverage": {
     "title": "Data coverage",
-    "lead": "CveWatch has not deleted any data so far. These are the dates each data set covers.",
+    "lead": "CVEWatch has not deleted any data so far. These are the dates each data set covers.",
     "dataSet": "Data set",
     "records": "Records",
     "from": "From",
@@ -1011,9 +1011,9 @@
     }
   },
   "guide": {
-    "metaTitle": "How to use CveWatch: terms, alerts and example watches",
+    "metaTitle": "How to use CVEWatch: terms, alerts and example watches",
     "metaDescription": "What CVE, CVSS, EPSS and CISA KEV mean, how to set up watches and channels, what to do when an alert arrives, and example watches to copy.",
-    "title": "How CveWatch works",
+    "title": "How CVEWatch works",
     "lead": "What the terms mean, how to set up alerts, and what to do when one arrives.",
     "toc": "On this page",
     "sections": {
@@ -1045,7 +1045,7 @@
     "terms": {
       "cve": {
         "term": "CVE",
-        "body": "Common Vulnerabilities and Exposures. A public ID for one security bug, such as CVE-2021-44228. The record says what is affected and links to advisories and fixes. CveWatch reads the official CVE List every 5 minutes.",
+        "body": "Common Vulnerabilities and Exposures. A public ID for one security bug, such as CVE-2021-44228. The record says what is affected and links to advisories and fixes. CVEWatch reads the official CVE List every 5 minutes.",
         "example": "CVE-2021-44228 is the Log4j bug better known as Log4Shell."
       },
       "ghsa": {
@@ -1084,7 +1084,7 @@
       },
       "vendor": {
         "term": "Vendor and product",
-        "body": "Who makes the software and what it is called in the CVE record. Vendors are not consistent: one bug can be filed under a different product than you expect. That is why CveWatch suggests other names when you add a product to a watch."
+        "body": "Who makes the software and what it is called in the CVE record. Vendors are not consistent: one bug can be filed under a different product than you expect. That is why CVEWatch suggests other names when you add a product to a watch."
       },
       "package": {
         "term": "Package and ecosystem",
@@ -1150,7 +1150,7 @@
     },
     "checklistTitle": "For each alert",
     "checklist": {
-      "versions": "Compare the affected versions on the CVE page with the version you run. CveWatch matches names, not versions, so an alert can be about a version you have already moved past.",
+      "versions": "Compare the affected versions on the CVE page with the version you run. CVEWatch matches names, not versions, so an alert can be about a version you have already moved past.",
       "fix": "Open the references tagged patch, vendor advisory or release notes. They name the fixed version. For packages the CVE page shows \"fixed in\" directly.",
       "mitigate": "No fix yet? Look for a reference tagged mitigation. Common stopgaps: block access from the internet, turn off the affected feature, add a WAF rule.",
       "notAffected": "Not affected, and never will be? Add an exclude term to the watch so similar alerts stop coming.",
@@ -1172,7 +1172,7 @@
       "windows": {
         "title": "Windows servers with IIS",
         "who": "Websites and APIs hosted on IIS.",
-        "why": "The December 2026 IIS bug (CVE-2026-142748) was filed under .NET Framework, so a rule for IIS alone would have missed it. When you add a product, take the other names CveWatch suggests."
+        "why": "The December 2026 IIS bug (CVE-2026-142748) was filed under .NET Framework, so a rule for IIS alone would have missed it. When you add a product, take the other names CVEWatch suggests."
       },
       "node": {
         "title": "Node.js application",
@@ -1202,18 +1202,18 @@
     "faq": {
       "missed": {
         "q": "Why did I not get an alert?",
-        "a": "The most common causes:\nThe vendor filed it under a different name. Add the names CveWatch suggests, or a keyword rule.\nA filter dropped it. A new CVE often has no CVSS yet, so turn on \"Include CVEs that are not scored yet\".\nThe channel was turned off after repeated errors. The Channels page shows it.\nA data source is behind. The Status page shows when each source last updated."
+        "a": "The most common causes:\nThe vendor filed it under a different name. Add the names CVEWatch suggests, or a keyword rule.\nA filter dropped it. A new CVE often has no CVSS yet, so turn on \"Include CVEs that are not scored yet\".\nThe channel was turned off after repeated errors. The Channels page shows it.\nA data source is behind. The Status page shows when each source last updated."
       },
       "noScore": {
         "q": "Why does a CVE have no score?",
-        "a": "Whoever files the CVE does not have to include a CVSS score. It is often added days later. Until then CveWatch shows \"Not scored\"."
+        "a": "Whoever files the CVE does not have to include a CVSS score. It is often added days later. Until then CVEWatch shows \"Not scored\"."
       },
       "noEpss": {
         "q": "Why is EPSS missing?",
         "a": "FIRST calculates EPSS once a day, so a new CVE has none until the next day. A watch with a minimum EPSS lets these through so you do not miss them."
       },
       "versions": {
-        "q": "Does CveWatch know which versions I run?",
+        "q": "Does CVEWatch know which versions I run?",
         "a": "No. It matches by name, not by version. Check the affected versions on the CVE page against your own."
       },
       "free": {
