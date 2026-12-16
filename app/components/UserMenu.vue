@@ -31,13 +31,14 @@ const items = computed<DropdownMenuItem[][]>(() => [
     <UButton
       color="neutral"
       variant="ghost"
-      square
+      class="rounded-full p-0.5"
       :aria-label="t('app.userMenu', { name: user.name })"
     >
       <UAvatar
         :src="user.avatarUrl ?? undefined"
         :alt="user.name"
-        size="sm"
+        size="md"
+        class="ring-1 ring-(--ui-border-accented)"
       />
     </UButton>
   </UDropdownMenu>
