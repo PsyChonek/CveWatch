@@ -104,4 +104,12 @@ Sentry (`@sentry/nuxt`), project `cvewatch` in org `daniel-vazac` on the EU regi
 
 ## Backups
 
-`deploy/backup.sh` writes a nightly `pg_dump -Fc` to `~/apps/cvewatch/backups` and keeps 14 days. A local restore drill of the dump format passed on 2026-12-16 (every table count matched). Production is not covered until the cron runs on the server, the dumps are copied off the host, and a restore from a production dump has been tested. Write the date here when that happens.
+**Production has no backups.** Decided on 2026-12-16: no off-host copies and no production restore drill for now.
+
+What exists: `deploy/backup.sh` writes a nightly `pg_dump -Fc` to `~/apps/cvewatch/backups` on the same VM and keeps 14 days (cron installed by `server-setup.sh`). A local restore drill of the dump format passed on 2026-12-16 (every table count matched).
+
+Accepted risk:
+- Bad migration or accidental delete: restore from the last local dump, up to 24 hours of user changes lost, about 30 minutes to restore.
+- Loss of the VM or its disk: every account, watch, channel and alert history is gone; users set them up again. CVE, KEV, EPSS and release data re-ingests from upstream on the next runs (`NUXT_BACKFILL_DAYS` for the CVE List).
+
+To end this: copy the dumps off the host, restore one production dump into a scratch database, and replace this section with the date and the new RPO/RTO.
