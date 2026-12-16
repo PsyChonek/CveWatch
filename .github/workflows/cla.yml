@@ -10,21 +10,26 @@ on:
   pull_request_target:
     types: [opened, closed, synchronize]
 
-permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  statuses: write
+# Write scopes live on the job, not here: Dependabot runs are capped at read, and
+# a workflow-level write request makes GitHub refuse to start them at all.
+permissions: {}
 
 jobs:
   cla:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      statuses: write
+    # Dependabot is allowlisted, so its PRs skip the job instead of failing to start.
     if: >-
-      github.event_name == 'pull_request_target'
+      github.actor != 'dependabot[bot]'
+      && (github.event_name == 'pull_request_target'
       || (github.event.issue.pull_request
         && (github.event.comment.body == 'recheck'
-          || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+          || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')))
     steps:
       - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
