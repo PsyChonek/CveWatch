@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { severityKeys } from '~~/shared/stats'
-import type { ChartItem, ChartSeries } from '~/components/ColumnChart.vue'
-import type { BarListItem } from '~/components/BarList.vue'
-
-const { t, te } = useI18n()
-const { count, date, shortDate } = useFormat()
+const { t } = useI18n()
+const { count } = useFormat()
 useSeoMeta({ title: () => t('status.metaTitle'), description: () => t('status.metaDescription') })
 
-const [{ data, refresh }, { data: stats }] = await Promise.all([
+const [{ data, refresh }, { data: facts }] = await Promise.all([
   useFetch('/api/status', { key: 'status' }),
-  useFetch('/api/stats', { key: 'stats' }),
+  useFetch('/api/status/facts', { key: 'status-facts' }),
 ])
 
 // Ages are measured against a clock fixed at render time, so server and client agree.
@@ -38,8 +34,8 @@ const overall = computed<State>(() => behind.value.some(s => s.state === 'critic
 
 // A few counts from each source's own data, labelled per source.
 function factsFor(name: string) {
-  const facts = stats.value?.facts as Record<string, Record<string, number>> | undefined
-  return Object.entries(facts?.[name] ?? {}).map(([key, value]) => ({ key, label: t(`status.facts.${name}.${key}`), value: count(value) }))
+  const perSource = facts.value as Record<string, Record<string, number>> | undefined
+  return Object.entries(perSource?.[name] ?? {}).map(([key, value]) => ({ key, label: t(`status.facts.${name}.${key}`), value: count(value) }))
 }
 
 const hourLegend = computed(() => [
@@ -48,58 +44,6 @@ const hourLegend = computed(() => [
   { key: 'failed', label: t('status.legendFailed'), cls: 'bg-red-600 dark:bg-red-500' },
   { key: 'none', label: t('status.legendNone'), cls: 'bg-(--ui-bg-accented)' },
 ])
-
-const severitySeries = computed<ChartSeries[]>(() => severityKeys.map(k => ({
-  key: k,
-  label: k === 'unscored' ? t('severity.unscored') : t(`severity.${k}`),
-  color: `var(--chart-${k})`,
-})))
-
-const dailyItems = computed<ChartItem[]>(() => (stats.value?.daily ?? []).map(d => ({
-  key: d.day,
-  label: date(d.day),
-  tick: shortDate(d.day),
-  values: d.counts,
-})))
-
-const kevItems = computed<ChartItem[]>(() => (stats.value?.kevWeekly ?? []).map(w => ({
-  key: w.week,
-  label: t('chart.weekOf', { date: date(w.week) }),
-  tick: shortDate(w.week),
-  values: { kev: w.count },
-})))
-
-// Ranked lists use one neutral hue: the rank is the message, not the identity.
-const topVendors = computed<BarListItem[]>(() => (stats.value?.topVendors ?? []).map(v => ({
-  key: v.vendor,
-  label: v.vendor,
-  value: v.count,
-  color: 'var(--chart-ink)',
-  to: { path: '/cve', query: { vendor: v.vendor, within: '30d' } },
-})))
-
-const cweName = (id: string) => {
-  const key = `cwe.${id.slice(4)}`
-  return te(key) ? t(key) : id
-}
-
-const topCwes = computed<BarListItem[]>(() => (stats.value?.topCwes ?? []).map(w => ({
-  key: w.cwe,
-  label: cweName(w.cwe),
-  hint: cweName(w.cwe) === w.cwe ? undefined : w.cwe,
-  value: w.count,
-  color: 'var(--chart-ink)',
-  href: `https://cwe.mitre.org/data/definitions/${w.cwe.slice(4)}.html`,
-})))
-
-const published30 = computed(() => (stats.value?.daily ?? []).reduce((sum, d) => sum + severityKeys.reduce((s, k) => s + d.counts[k], 0), 0))
-
-const severityMix = computed(() => severitySeries.value.map(s => ({
-  key: s.key,
-  label: s.label,
-  color: s.color,
-  value: (stats.value?.daily ?? []).reduce((sum, d) => sum + d.counts[s.key as typeof severityKeys[number]], 0),
-})))
 </script>
 
 <template>
@@ -146,7 +90,7 @@ const severityMix = computed(() => severitySeries.value.map(s => ({
         />
         <StatTile
           :label="t('status.kpiMonth')"
-          :value="count(published30)"
+          :value="count(data.counts?.published30)"
         />
         <StatTile
           :label="t('status.kpiKev')"
@@ -190,67 +134,13 @@ const severityMix = computed(() => severitySeries.value.map(s => ({
       </section>
     </template>
 
-    <section
-      v-if="stats"
-      aria-labelledby="activity-title"
-      class="mt-10"
-    >
-      <SectionHeader
-        id="activity-title"
-        :title="t('status.activityTitle')"
-      />
-      <ColumnChart
-        :items="dailyItems"
-        :series="severitySeries"
-        :title="t('status.dailyTitle')"
-        :subtitle="t('status.dailySubtitle')"
-        :first-column="t('chart.day')"
-        :tick-every="7"
-        :height="220"
-      />
-      <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <ColumnChart
-          :items="kevItems"
-          :series="[{ key: 'kev', label: t('status.kevSeries'), color: 'var(--chart-ink)' }]"
-          :title="t('status.kevTitle')"
-          :subtitle="t('status.kevSubtitle')"
-          :first-column="t('chart.week')"
-          :tick-every="3"
-          :height="160"
-        />
-        <BarList
-          :items="severityMix"
-          :title="t('status.mixTitle')"
-          :subtitle="t('status.mixSubtitle')"
-        />
-      </div>
-    </section>
-
-    <section
-      v-if="stats && (topVendors.length || topCwes.length)"
-      aria-labelledby="stats-title"
-      class="mt-10"
-    >
-      <SectionHeader
-        id="stats-title"
-        :title="t('status.statsTitle')"
-      />
-      <div class="grid gap-6 lg:grid-cols-2">
-        <BarList
-          :items="topVendors"
-          :title="t('status.vendorsTitle')"
-          :subtitle="t('status.vendorsSubtitle')"
-          layout="stacked"
-          :share-of-total="false"
-        />
-        <BarList
-          :items="topCwes"
-          :title="t('status.cwesTitle')"
-          :subtitle="t('status.cwesSubtitle')"
-          layout="stacked"
-          :share-of-total="false"
-        />
-      </div>
-    </section>
+    <p class="mt-10 text-sm text-(--ui-text-muted)">
+      <NuxtLinkLocale
+        to="/stats"
+        class="link"
+      >
+        {{ t('status.statsLink') }}
+      </NuxtLinkLocale>
+    </p>
   </div>
 </template>

@@ -8,7 +8,8 @@
     "kev": "Exploited",
     "status": "Status",
     "dashboard": "Dashboard",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "stats": "Statistics"
   },
   "footer": {
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
@@ -203,14 +204,6 @@
     "ageOfLimit": "{age} of {limit}",
     "updatedAgo": "Updated {age} ago",
     "staleAfter": "Stale after {limit}",
-    "activityTitle": "Activity",
-    "dailyTitle": "New CVEs per day",
-    "dailySubtitle": "Last 30 days by CVSS severity, UTC",
-    "kevTitle": "Added to CISA KEV",
-    "kevSubtitle": "Per week, last 12 weeks",
-    "kevSeries": "Added",
-    "mixTitle": "Severity mix",
-    "mixSubtitle": "CVEs published in the last 30 days",
     "runsTitle": "Last 24 hours",
     "runs": "Runs",
     "succeeded": "Succeeded",
@@ -252,11 +245,7 @@
         "high": "EPSS 10% or higher"
       }
     },
-    "statsTitle": "Statistics",
-    "vendorsTitle": "Most affected vendors",
-    "vendorsSubtitle": "CVEs published in the last 30 days, top 8",
-    "cwesTitle": "Most common weaknesses",
-    "cwesSubtitle": "CWE types in CVEs from the last 30 days, top 8"
+    "statsLink": "See CVE statistics"
   },
   "login": {
     "metaTitle": "Sign in",
@@ -535,5 +524,46 @@
     "918": "Server-side request forgery",
     "1321": "Prototype pollution",
     "1333": "Regular expression DoS"
+  },
+  "stats": {
+    "metaTitle": "CVE statistics: severity, vendors and weaknesses",
+    "metaDescription": "How many CVEs were published, how severe they are, which vendors and weakness types come up most. Filter by product, vendor, CWE or score.",
+    "title": "Statistics",
+    "lead": "New CVEs by severity, vendor and weakness type. Filter them the same way as the feed.",
+    "periodLabel": "Period",
+    "period": {
+      "7d": "the last 7 days",
+      "30d": "the last 30 days",
+      "90d": "the last 90 days",
+      "1y": "the last 12 months"
+    },
+    "periodShort": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days",
+      "1y": "12 months"
+    },
+    "scope": "CVEs published in {period} that match the filters.",
+    "openFeed": "Show these {count} CVEs in the feed",
+    "kpiCves": "CVEs published",
+    "kpiCritical": "Critical",
+    "kpiKev": "Exploited (KEV)",
+    "kpiEpss": "EPSS 10% or higher",
+    "kpiAvg": "Average CVSS",
+    "empty": "No CVEs match these filters in this period.",
+    "activityTitle": "Activity",
+    "dailyTitle": "New CVEs per day",
+    "weeklyTitle": "New CVEs per week",
+    "seriesSubtitle": "By CVSS severity, {period}, UTC",
+    "mixTitle": "Severity mix",
+    "mixSubtitle": "CVEs published in {period}",
+    "kevTitle": "Added to CISA KEV",
+    "kevSubtitle": "Matching CVEs CISA marked as exploited in {period}",
+    "kevSeries": "Added",
+    "topTitle": "Most affected",
+    "topSubtitle": "Top 10 by number of CVEs",
+    "vendorsTitle": "Vendors",
+    "productsTitle": "Products",
+    "cwesTitle": "Weakness types (CWE)"
   }
 }

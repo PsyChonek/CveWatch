@@ -1,8 +1,8 @@
 import { gte, sql } from 'drizzle-orm'
-import { fillHours } from '../../shared/stats'
-import { useDb, schema } from '../utils/db'
-import { sourceStaleAfterMinutes } from '../utils/store'
-import type { SourceName } from '../utils/store'
+import { fillHours } from '../../../shared/stats'
+import { useDb, schema } from '../../utils/db'
+import { sourceStaleAfterMinutes } from '../../utils/store'
+import type { SourceName } from '../../utils/store'
 
 const historyHours = 24
 
@@ -18,6 +18,7 @@ export default defineEventHandler(async () => {
       total: sql<number>`count(*)::int`,
       last24h: sql<number>`count(*) filter (where ${schema.cves.ingestedAt} > now() - interval '24 hours')::int`,
       kev: sql<number>`count(*) filter (where ${schema.cves.kevAddedAt} is not null)::int`,
+      published30: sql<number>`count(*) filter (where ${schema.cves.state} = 'PUBLISHED' and ${schema.cves.publishedAt} >= now() - interval '30 days')::int`,
     }).from(schema.cves),
     db.select({
       source: schema.sourceRuns.source,

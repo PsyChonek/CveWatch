@@ -8,7 +8,8 @@
     "kev": "Zneužívané",
     "status": "Stav",
     "dashboard": "Nástěnka",
-    "signIn": "Přihlásit"
+    "signIn": "Přihlásit",
+    "stats": "Statistiky"
   },
   "footer": {
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
@@ -203,14 +204,6 @@
     "ageOfLimit": "{age} z {limit}",
     "updatedAgo": "Aktualizováno před {age}",
     "staleAfter": "Zastará po {limit}",
-    "activityTitle": "Aktivita",
-    "dailyTitle": "Nové CVE po dnech",
-    "dailySubtitle": "Posledních 30 dní podle závažnosti CVSS, UTC",
-    "kevTitle": "Přidáno do CISA KEV",
-    "kevSubtitle": "Po týdnech, posledních 12 týdnů",
-    "kevSeries": "Přidáno",
-    "mixTitle": "Rozložení závažnosti",
-    "mixSubtitle": "CVE zveřejněné za posledních 30 dní",
     "runsTitle": "Posledních 24 hodin",
     "runs": "Běhy",
     "succeeded": "Úspěšné",
@@ -252,11 +245,7 @@
         "high": "EPSS 10 % a víc"
       }
     },
-    "statsTitle": "Statistiky",
-    "vendorsTitle": "Nejčastěji zasažení výrobci",
-    "vendorsSubtitle": "CVE zveřejněné za posledních 30 dní, prvních 8",
-    "cwesTitle": "Nejčastější typy chyb",
-    "cwesSubtitle": "Typy CWE u CVE za posledních 30 dní, prvních 8"
+    "statsLink": "Zobrazit statistiky CVE"
   },
   "login": {
     "metaTitle": "Přihlášení",
@@ -535,5 +524,46 @@
     "918": "Server-side request forgery",
     "1321": "Prototype pollution",
     "1333": "ReDoS (regulární výraz)"
+  },
+  "stats": {
+    "metaTitle": "Statistiky CVE: závažnost, výrobci a typy chyb",
+    "metaDescription": "Kolik CVE vyšlo, jak jsou závažné a kteří výrobci a typy chyb se objevují nejčastěji. Filtrujte podle produktu, výrobce, CWE nebo skóre.",
+    "title": "Statistiky",
+    "lead": "Nové CVE podle závažnosti, výrobce a typu chyby. Filtrují se stejně jako přehled.",
+    "periodLabel": "Období",
+    "period": {
+      "7d": "posledních 7 dní",
+      "30d": "posledních 30 dní",
+      "90d": "posledních 90 dní",
+      "1y": "posledních 12 měsíců"
+    },
+    "periodShort": {
+      "7d": "7 dní",
+      "30d": "30 dní",
+      "90d": "90 dní",
+      "1y": "12 měsíců"
+    },
+    "scope": "CVE zveřejněné za {period}, které odpovídají filtrům.",
+    "openFeed": "Zobrazit těchto {count} CVE v přehledu",
+    "kpiCves": "Zveřejněná CVE",
+    "kpiCritical": "Kritická",
+    "kpiKev": "Zneužívaná (KEV)",
+    "kpiEpss": "EPSS 10 % a víc",
+    "kpiAvg": "Průměrné CVSS",
+    "empty": "V tomto období filtrům neodpovídá žádné CVE.",
+    "activityTitle": "Aktivita",
+    "dailyTitle": "Nové CVE po dnech",
+    "weeklyTitle": "Nové CVE po týdnech",
+    "seriesSubtitle": "Podle závažnosti CVSS, {period}, UTC",
+    "mixTitle": "Rozložení závažnosti",
+    "mixSubtitle": "CVE zveřejněné za {period}",
+    "kevTitle": "Přidáno do CISA KEV",
+    "kevSubtitle": "CVE odpovídající filtrům, které CISA označila za zneužívané za {period}",
+    "kevSeries": "Přidáno",
+    "topTitle": "Nejvíc zasažené",
+    "topSubtitle": "Prvních 10 podle počtu CVE",
+    "vendorsTitle": "Výrobci",
+    "productsTitle": "Produkty",
+    "cwesTitle": "Typy chyb (CWE)"
   }
 }

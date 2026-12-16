@@ -1,7 +1,7 @@
 import { desc, isNotNull, or, gte } from 'drizzle-orm'
 import { useDb, schema } from '../utils/db'
 
-const staticPages = ['/', '/cve', '/kev', '/status', '/privacy', '/terms']
+const staticPages = ['/', '/cve', '/kev', '/stats', '/status', '/privacy', '/terms']
 
 export default defineCachedEventHandler(async (event) => {
   const site = useRuntimeConfig(event).public.siteUrl.replace(/\/$/, '')

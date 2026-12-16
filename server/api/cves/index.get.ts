@@ -1,38 +1,17 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { resolveCveFilters } from '../../../shared/cve-filters'
-import { nicknameIds } from '../../../shared/nicknames'
 import { cveSearchSchema } from '../../../shared/validation'
+import { cveConditions } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 
 const pageSize = 50
 
 export default defineEventHandler(async (event) => {
   const input = await getValidatedQuery(event, cveSearchSchema.parse)
-  const conditions = [eq(schema.cves.state, 'PUBLISHED'), isNotNull(schema.cves.publishedAt)]
-  if (input.q) {
-    const q = input.q.toUpperCase()
-    if (/^(CVE-\d{4}-\d{4,7}|GHSA-[\w-]+)$/.test(q)) conditions.push(eq(schema.cves.id, q))
-    else {
-      const text = sql`${schema.cves.haystack} ilike ${`%${input.q.toLowerCase().replace(/[\\%_]/g, m => `\\${m}`)}%`}`
-      // Nicknames like NemesIIS are not in the records, so add their CVEs by id.
-      const ids = nicknameIds(input.q)
-      conditions.push(ids.length ? or(text, inArray(schema.cves.id, ids))! : text)
-    }
-  }
   const c = schema.cves
   const f = resolveCveFilters(input, new Date())
-  if (f.score) {
-    const inRange = and(gte(c.cvssScore, f.score.min), lte(c.cvssScore, f.score.max))!
-    conditions.push(f.score.includeUnscored ? or(inRange, isNull(c.cvssScore))! : inRange)
-  }
-  if (f.epssMin !== null) conditions.push(gte(c.epss, f.epssMin))
-  if (f.publishedFrom) conditions.push(gte(c.publishedAt, f.publishedFrom))
-  if (f.publishedBefore) conditions.push(lt(c.publishedAt, f.publishedBefore))
-  if (f.vendor) conditions.push(sql`exists (select 1 from jsonb_array_elements(${c.affected}) a where lower(trim(a->>'vendor')) = ${f.vendor})`)
-  if (f.cwe) conditions.push(sql`${f.cwe} = any(${c.cwes})`)
-  if (f.kevOnly) conditions.push(isNotNull(c.kevAddedAt))
-  if (f.ransomwareOnly) conditions.push(eq(c.kevRansomware, true))
+  const conditions = cveConditions(input.q, f)
 
   const byDate = desc(c.publishedAt)
   const orderBy: SQL[] = {

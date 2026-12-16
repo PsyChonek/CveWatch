@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillDays, fillHours, fillWeeks, severityKey, weekStart } from '../../shared/stats'
+import { fillCountBuckets, fillHours, fillSeverityBuckets, periodBuckets, severityKey, weekStart } from '../../shared/stats'
 
 describe('severityKey', () => {
   it('maps NVD severities and folds the rest into unscored', () => {
@@ -11,44 +11,11 @@ describe('severityKey', () => {
   })
 })
 
-describe('fillDays', () => {
-  const today = new Date('2026-12-16T11:00:00Z')
-
-  it('returns one entry per day, oldest first, ending today', () => {
-    const days = fillDays([], 3, today)
-    expect(days.map(d => d.day)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16'])
-    expect(days[0]!.counts).toEqual({ critical: 0, high: 0, medium: 0, low: 0, unscored: 0 })
-  })
-
-  it('sums rows into their day and severity', () => {
-    const days = fillDays([
-      { day: '2026-12-15', severity: 'CRITICAL', count: 2 },
-      { day: '2026-12-15', severity: null, count: 1 },
-      { day: '2026-12-15', severity: 'NONE', count: 4 },
-      { day: '2026-12-16', severity: 'HIGH', count: 3 },
-      { day: '2026-11-01', severity: 'HIGH', count: 9 },
-    ], 2, today)
-    expect(days).toEqual([
-      { day: '2026-12-15', counts: { critical: 2, high: 0, medium: 0, low: 0, unscored: 5 } },
-      { day: '2026-12-16', counts: { critical: 0, high: 3, medium: 0, low: 0, unscored: 0 } },
-    ])
-  })
-})
-
 describe('weeks', () => {
   it('starts weeks on Monday in UTC', () => {
     expect(weekStart(new Date('2026-12-16T23:30:00Z')).toISOString().slice(0, 10)).toBe('2026-12-14')
     expect(weekStart(new Date('2026-12-14T00:00:00Z')).toISOString().slice(0, 10)).toBe('2026-12-14')
     expect(weekStart(new Date('2026-12-13T12:00:00Z')).toISOString().slice(0, 10)).toBe('2026-12-07')
-  })
-
-  it('fills missing weeks with zero, ending with the current week', () => {
-    const weeks = fillWeeks([{ week: '2026-12-07', count: 5 }], 3, new Date('2026-12-16T00:00:00Z'))
-    expect(weeks).toEqual([
-      { week: '2026-11-30', count: 0 },
-      { week: '2026-12-07', count: 5 },
-      { week: '2026-12-14', count: 0 },
-    ])
   })
 })
 
@@ -69,5 +36,44 @@ describe('fillHours', () => {
     ], 3, now)
     expect(hours.map(h => h.state)).toEqual(['ok', 'partial', 'failed'])
     expect(hours[1]).toMatchObject({ runs: 12, ok: 7 })
+  })
+})
+
+describe('periodBuckets', () => {
+  const now = new Date('2026-12-16T12:00:00Z') // a Wednesday
+
+  it('draws short periods per UTC day ending today', () => {
+    const p = periodBuckets('7d', now)
+    expect(p.unit).toBe('day')
+    expect(p.starts).toEqual(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'])
+    expect(p.from.toISOString()).toBe('2026-12-10T00:00:00.000Z')
+  })
+
+  it('draws the year per ISO week ending with the current one', () => {
+    const p = periodBuckets('1y', now)
+    expect(p.unit).toBe('week')
+    expect(p.starts).toHaveLength(52)
+    expect(p.starts.at(-1)).toBe('2026-12-14')
+    expect(p.starts[0]).toBe('2025-12-22')
+  })
+})
+
+describe('fillSeverityBuckets', () => {
+  it('fills gaps with zeros and folds unknown severities into unscored', () => {
+    const out = fillSeverityBuckets([
+      { bucket: '2026-12-15', severity: 'CRITICAL', count: 2 },
+      { bucket: '2026-12-15', severity: null, count: 1 },
+    ], ['2026-12-14', '2026-12-15'])
+    expect(out[0]!.counts.critical).toBe(0)
+    expect(out[1]!.counts).toMatchObject({ critical: 2, unscored: 1 })
+  })
+})
+
+describe('fillCountBuckets', () => {
+  it('keeps bucket order and zeros', () => {
+    expect(fillCountBuckets([{ bucket: '2026-12-15', count: 3 }], ['2026-12-14', '2026-12-15'])).toEqual([
+      { start: '2026-12-14', count: 0 },
+      { start: '2026-12-15', count: 3 },
+    ])
   })
 })

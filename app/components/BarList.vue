@@ -9,6 +9,7 @@ export interface BarListItem {
   value: number
   color: string
   hint?: string
+  hintCode?: boolean // set for identifiers like CWE-79, shown in the code font
   to?: string | { path: string, query?: Record<string, string> }
   href?: string
 }
@@ -104,7 +105,8 @@ function share(item: BarListItem) {
             >{{ item.label }}</span>
             <span
               v-if="item.hint"
-              class="ml-2 font-mono text-xs text-(--ui-text-muted)"
+              class="ml-2 text-xs text-(--ui-text-muted)"
+              :class="{ 'font-mono': item.hintCode }"
             >{{ item.hint }}</span>
           </span>
           <span class="font-medium whitespace-nowrap text-(--ui-text-highlighted)">

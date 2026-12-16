@@ -78,3 +78,9 @@ export const cveSearchSchema = z.object({
   sort: z.enum(['published', 'cvss', 'epss', 'kev']).optional(),
   page: z.coerce.number().int().min(1).max(50).default(1),
 })
+
+// The statistics page takes the feed's filters, but its period is one of a fixed set
+// so every chart has a sensible bucket size.
+export const statsQuerySchema = cveSearchSchema.omit({ page: true, sort: true, from: true, to: true, within: true }).extend({
+  within: z.enum(['7d', '30d', '90d', '1y']).default('30d'),
+})
