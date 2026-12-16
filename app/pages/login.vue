@@ -28,7 +28,7 @@ const suspended = computed(() => route.query.error === 'suspended')
       {{ suspended ? t('login.suspended') : t('login.failed') }}
     </p>
     <div
-      v-if="providers?.github || providers?.google || providers?.dev"
+      v-if="providers?.github || providers?.dev"
       class="mt-6 flex flex-col gap-3"
     >
       <UButton
@@ -40,18 +40,6 @@ const suspended = computed(() => route.query.error === 'suspended')
         icon="i-simple-icons-github"
       >
         {{ t('login.github') }}
-      </UButton>
-      <UButton
-        v-if="providers?.google"
-        href="/auth/google"
-        external
-        size="lg"
-        block
-        color="neutral"
-        variant="outline"
-        icon="i-simple-icons-google"
-      >
-        {{ t('login.google') }}
       </UButton>
       <UButton
         v-if="providers?.dev"
@@ -66,7 +54,7 @@ const suspended = computed(() => route.query.error === 'suspended')
       </UButton>
     </div>
     <p
-      v-if="providers?.github || providers?.google || providers?.dev"
+      v-if="providers?.github || providers?.dev"
       class="my-6 text-center text-xs text-(--ui-text-muted)"
     >
       {{ t('login.or') }}

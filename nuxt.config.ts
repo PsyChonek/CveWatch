@@ -48,7 +48,6 @@ export default defineNuxtConfig({
     },
     oauth: {
       github: { clientId: '', clientSecret: '' },
-      google: { clientId: '', clientSecret: '' },
     },
     public: {
       siteUrl: 'http://localhost:3000',
@@ -128,7 +127,7 @@ export default defineNuxtConfig({
   security: {
     headers: {
       contentSecurityPolicy: {
-        'img-src': ['\'self\'', 'data:', 'https://avatars.githubusercontent.com', 'https://lh3.googleusercontent.com'],
+        'img-src': ['\'self\'', 'data:', 'https://avatars.githubusercontent.com'],
         'script-src': ['\'self\'', '\'nonce-{{nonce}}\'', '\'strict-dynamic\'', 'https:'],
         'connect-src': ['\'self\'', 'https:'],
       },

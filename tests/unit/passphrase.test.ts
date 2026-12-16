@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizePassphrase, passphraseWordCount, passphraseWords } from '../../shared/passphrase'
 import { generatePassphrase, isValidPassphrase, passphraseId } from '../../server/utils/passphrase'
-import { passphraseAdminEntry } from '../../scripts/passphrase-id.mjs'
 
 describe('passphrase', () => {
   it('generates 12 distinct valid phrases', () => {
@@ -35,10 +34,5 @@ describe('passphrase', () => {
     expect(id).toMatch(/^[0-9a-f]{64}$/)
     expect(passphraseId(phrase)).toBe(id)
     expect(passphraseId(generatePassphrase())).not.toBe(id)
-  })
-
-  it('gives operators the same id as the server, for NUXT_ADMIN_USERS', () => {
-    const phrase = generatePassphrase()
-    expect(passphraseAdminEntry(`${phrase.toUpperCase()}\n`)).toEqual({ words: 12, entry: `passphrase:${passphraseId(phrase)}` })
   })
 })

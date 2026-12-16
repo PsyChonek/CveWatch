@@ -29,8 +29,8 @@ describe('normalizeRoute', () => {
 
 describe('parseAdminList', () => {
   it('reads comma-separated provider:id entries and ignores junk', () => {
-    const list = parseAdminList(' github:123 , google:987,, nonsense ,:x')
-    expect([...list]).toEqual(['github:123', 'google:987'])
+    const list = parseAdminList(' github:123 , passphrase:ab12,, nonsense ,:x')
+    expect([...list]).toEqual(['github:123', 'passphrase:ab12'])
   })
 
   it('is empty when unset', () => {

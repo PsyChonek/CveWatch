@@ -8,6 +8,13 @@ const confirmText = ref('')
 const deleting = ref(false)
 const confirmWord = computed(() => t('account.confirmWord'))
 
+const { data: account } = await useFetch('/api/account')
+const methods = ['github', 'passphrase', 'dev']
+const method = computed(() => {
+  const provider = account.value?.provider ?? ''
+  return methods.includes(provider) ? t(`account.methods.${provider}`) : provider
+})
+
 async function deleteAccount() {
   deleting.value = true
   try {
@@ -28,7 +35,26 @@ async function deleteAccount() {
       {{ t('account.title') }}
     </h1>
 
-    <section class="mt-6 max-w-2xl">
+    <section
+      v-if="account"
+      class="mt-6 max-w-2xl"
+    >
+      <h2 class="text-lg font-semibold">
+        {{ t('account.signInTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('account.signInWith', { method }) }}
+      </p>
+      <p class="mt-3 text-sm font-medium">
+        {{ t('account.adminId') }}
+      </p>
+      <code class="mt-1 block break-all rounded-md border border-(--ui-border) px-2 py-1.5 font-mono text-xs">{{ account.adminId }}</code>
+      <p class="mt-1 text-xs text-(--ui-text-muted)">
+        {{ t('account.adminIdHelp') }}
+      </p>
+    </section>
+
+    <section class="mt-10 max-w-2xl">
       <h2 class="text-lg font-semibold">
         {{ t('account.exportTitle') }}
       </h2>

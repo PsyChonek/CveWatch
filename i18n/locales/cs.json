@@ -325,7 +325,6 @@
     "lead": "Přihlášení slouží jen k uložení vašich sledování a kanálů. Žádný e-mail, žádný newsletter.",
     "failed": "Přihlášení se nepovedlo. Zkuste to znovu.",
     "github": "Pokračovat přes GitHub",
-    "google": "Pokračovat přes Google",
     "legalPrefix": "Přihlášením souhlasíte s dokumenty",
     "and": "a",
     "suspended": "Tento účet je pozastavený. Pokud jde podle vás o omyl, napište provozovateli.",
@@ -515,7 +514,16 @@
     "deleteBody": "Okamžitě smaže profil, sledování, kanály a historii upozornění. Nejde to vrátit.",
     "confirmWord": "smazat",
     "confirmLabel": "Pro potvrzení napište „{word}“",
-    "delete": "Smazat účet"
+    "delete": "Smazat účet",
+    "signInTitle": "Přihlášení",
+    "signInWith": "Přihlašujete se přes {method}.",
+    "methods": {
+      "github": "GitHub",
+      "passphrase": "frázi z 12 slov",
+      "dev": "vývojové přihlášení"
+    },
+    "adminId": "ID účtu",
+    "adminIdHelp": "Pokud provozujete vlastní CVEWatch, přidejte ho do NUXT_ADMIN_USERS a otevře se vám administrace."
   },
   "privacy": {
     "metaTitle": "Zásady ochrany osobních údajů",
@@ -529,7 +537,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub nebo Google: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
@@ -541,7 +549,7 @@
       },
       {
         "title": "Kdo další k údajům má přístup",
-        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub nebo Google, pokud je použijete. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
+        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub, pokud ho použijete. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
       },
       {
         "title": "Jak dlouho",
@@ -1251,7 +1259,7 @@
       },
       "free": {
         "q": "Kolik to stojí?",
-        "a": "Je to zdarma. Stačí se přihlásit přes GitHub, Google nebo frází z 12 slov, aby se vaše sledování a kanály uložily. E-mail po vás nechceme."
+        "a": "Je to zdarma. Stačí se přihlásit přes GitHub nebo frází z 12 slov, aby se vaše sledování a kanály uložily. E-mail po vás nechceme."
       }
     },
     "moreHelp": "Pořád nevíte? Podívejte se na stránku {status} nebo založte issue na {github}."

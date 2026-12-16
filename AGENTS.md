@@ -6,7 +6,7 @@ This file is the single instruction file for people and coding agents. `CLAUDE.m
 
 ## Stack
 
-Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default, cs), `nuxt-auth-utils` (GitHub and Google OAuth, 12-word passphrase accounts, sealed cookie sessions), `nuxt-security` (CSP, headers, rate limits). Postgres 17 through Drizzle ORM and the `postgres` driver. zod 4 for every input. Vitest for tests. Node 24, pnpm 11.
+Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default, cs), `nuxt-auth-utils` (12-word passphrase accounts, optional GitHub OAuth, sealed cookie sessions), `nuxt-security` (CSP, headers, rate limits). Postgres 17 through Drizzle ORM and the `postgres` driver. zod 4 for every input. Vitest for tests. Node 24, pnpm 11.
 
 ## Where things are
 
@@ -93,7 +93,7 @@ Secrets in the GitHub environment `production`, which only `v*` tags may deploy 
 
 One-time server setup, from a machine with the VM login key (`~/.ssh/id_hive`) and `bws`:
 
-1. `node scripts/prod-env.mjs init` creates the generated secrets in Bitwarden. Add the rest as `CVEWATCH__<KEY>` (`NUXT_ADMIN_USERS` at least) until `node scripts/prod-env.mjs check` passes. GitHub and Google OAuth pairs are optional; without them users sign in with a passphrase, and `node scripts/passphrase-id.mjs` (phrase on stdin) prints the `passphrase:<hash>` admin entry for your own account.
+1. `node scripts/prod-env.mjs init` creates the generated secrets in Bitwarden. Add the rest as `CVEWATCH__<KEY>` (`NUXT_ADMIN_USERS` at least) until `node scripts/prod-env.mjs check` passes. The GitHub OAuth pair is optional; without it users sign in with a passphrase. Your own admin entry (`passphrase:<hash>` or `github:<id>`) is shown on the Account page.
 2. Copy `deploy/server-setup.sh` and `deploy/ci-deploy.sh` to the VM and run the setup with the sudo password (`INFRA__ORACLE_HOST_PASSWORD`) as the only stdin line and the deploy public key as the argument. It creates the folder, binds the key to `ci-deploy.sh` as a forced command, sets up the nginx vhost and certificate for `cve.vazac.dev`, enables the SELinux proxy permission and installs the backup cron. Safe to re-run; re-run it after changing `ci-deploy.sh`.
 3. `node scripts/prod-env.mjs render | ssh -i ~/.ssh/id_hive vazy@130.61.191.51 'umask 077; cd apps/cvewatch && cat > .env.new && grep -q ^NUXT_APP_SECRET=. .env.new && mv .env.new .env || { rm -f .env.new; echo render failed, .env untouched >&2; exit 1; }'`. It writes a temp file and swaps it in only when the render produced a complete file, so a failed render never empties the live `.env`. Re-run it after changing a secret, then restart with `docker compose up -d` on the server.
 

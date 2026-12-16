@@ -325,7 +325,6 @@
     "lead": "We only use your sign-in to keep your watches and channels. No email, no newsletter.",
     "failed": "Sign-in did not work. Try again.",
     "github": "Continue with GitHub",
-    "google": "Continue with Google",
     "legalPrefix": "By signing in you agree to the",
     "and": "and the",
     "suspended": "This account is suspended. Contact the operator if you think this is a mistake.",
@@ -515,7 +514,16 @@
     "deleteBody": "Deletes your profile, watches, channels and alert history right away. This cannot be undone.",
     "confirmWord": "delete",
     "confirmLabel": "Type \"{word}\" to confirm",
-    "delete": "Delete account"
+    "delete": "Delete account",
+    "signInTitle": "Sign-in",
+    "signInWith": "You sign in with {method}.",
+    "methods": {
+      "github": "GitHub",
+      "passphrase": "a 12-word passphrase",
+      "dev": "the dev login"
+    },
+    "adminId": "Account id",
+    "adminIdHelp": "If you run your own CVEWatch, add this to NUXT_ADMIN_USERS to open the admin page."
   },
   "privacy": {
     "metaTitle": "Privacy policy",
@@ -529,7 +537,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
@@ -541,7 +549,7 @@
       },
       {
         "title": "Who else sees it",
-        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in if you use them. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
+        "body": "The server runs on Oracle Cloud Infrastructure. GitHub handles your sign-in if you use it. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
       },
       {
         "title": "How long",
@@ -1251,7 +1259,7 @@
       },
       "free": {
         "q": "What does it cost?",
-        "a": "It is free. You only need to sign in with GitHub, Google or a 12-word passphrase, so your watches and channels are kept. We do not ask for your email."
+        "a": "It is free. You only need to sign in with GitHub or a 12-word passphrase, so your watches and channels are kept. We do not ask for your email."
       }
     },
     "moreHelp": "Still stuck? Check the {status} page or open an issue on {github}."

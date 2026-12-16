@@ -53,7 +53,7 @@ run('two-account authorization', () => {
   })
 
   it('rejects anonymous access to owned resources', async () => {
-    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/account/export']) {
+    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/account', '/api/account/export']) {
       expect((await api(null, path)).status, path).toBe(401)
     }
   })

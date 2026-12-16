@@ -30,7 +30,6 @@ const REQUIRED = [...Object.keys(GENERATED), 'NUXT_ADMIN_USERS', 'NUXT_PUBLIC_SE
 // Optional sign-in providers: each pair is all set or all empty.
 const LOGIN_PAIRS = [
   ['NUXT_OAUTH_GITHUB_CLIENT_ID', 'NUXT_OAUTH_GITHUB_CLIENT_SECRET'],
-  ['NUXT_OAUTH_GOOGLE_CLIENT_ID', 'NUXT_OAUTH_GOOGLE_CLIENT_SECRET'],
 ]
 
 const projectId = process.env.BWS_PROJECT_ID

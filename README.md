@@ -77,8 +77,15 @@ Everything runs in one Nuxt app: Nitro scheduled tasks ingest the feeds, store n
 Every release is published as a multi-arch image (`linux/amd64`, `linux/arm64`) at `ghcr.io/psychonek/cvewatch`.
 
 1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) to a folder, and [`deploy/.env.example`](deploy/.env.example) next to it as `.env`.
-2. Fill in `POSTGRES_PASSWORD`, `NUXT_PUBLIC_SITE_URL`, `NUXT_APP_URL`, `NUXT_APP_SECRET`, `NUXT_ENCRYPTION_KEY` and optionally an OAuth pair (GitHub or Google); without one, users sign in with a 12-word passphrase. The file explains each value.
+2. Set `NUXT_PUBLIC_SITE_URL` to your address and generate the three secrets:
+   ```bash
+   sed -i -e "s|^POSTGRES_PASSWORD=$|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
+     -e "s|^NUXT_APP_SECRET=$|NUXT_APP_SECRET=$(openssl rand -base64 32)|" \
+     -e "s|^NUXT_ENCRYPTION_KEY=$|NUXT_ENCRYPTION_KEY=$(openssl rand -base64 32)|" .env
+   ```
+   That is all it needs: users sign in with a 12-word passphrase. GitHub sign-in is optional (`NUXT_OAUTH_GITHUB_*` and `NUXT_APP_URL`). The file explains each value.
 3. `docker compose up -d` and put a TLS reverse proxy in front of `127.0.0.1:3092`.
+4. To get the admin page, sign in, copy the account id from the Account page into `NUXT_ADMIN_USERS` and run `docker compose up -d` again.
 
 The first boot runs the migrations and backfills `NUXT_BACKFILL_DAYS` days of CVE records. `/health` reports the running version. Keep the footer credit: the [license](#license) requires it on public instances.
 
