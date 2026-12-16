@@ -27,10 +27,12 @@ pnpm dev
 
 Sign in locally with `http://localhost:3000/auth/dev?name=alice` (dev builds only). The first boot backfills `NUXT_BACKFILL_DAYS` days of CVE records.
 
+The admin page at `/app/admin` (system facts, usage per user, API calls, task runs and errors, database sizes, run a task now) is open to the accounts listed in `NUXT_ADMIN_USERS` as `provider:providerId`. The example `.env` lists `dev:admin`, so `/auth/dev?name=admin` gets in.
+
 | Command | What it runs |
 | --- | --- |
 | `pnpm check` | lint, typecheck, unit tests (the release gate) |
-| `pnpm test:db` | two-account authorization test against a running dev server (`CVEWATCH_TEST_URL`) |
+| `pnpm test:db` | two-account authorization test against a running dev server (`CVEWATCH_TEST_URL`; add `CVEWATCH_TEST_ADMIN=admin` to cover the admin login) |
 | `pnpm build` | production build to `.output/` |
 | `pnpm db:generate` | new SQL migration from `server/database/schema.ts` |
 | `pnpm deploy:patch` | release: gate, tag, push, follow the deploy |

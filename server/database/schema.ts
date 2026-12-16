@@ -163,6 +163,42 @@ export const sourceRuns = pgTable('source_runs', {
   durationMs: integer('duration_ms').notNull(),
 }, t => [index('source_runs_source_started_idx').on(t.source, t.startedAt)])
 
+// One row per scheduled task run, for the admin task log. Pruned after 30 days.
+export const jobRuns = pgTable('job_runs', {
+  id: id(),
+  job: text('job').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  ok: boolean('ok').notNull(),
+  error: text('error'),
+}, t => [
+  index('job_runs_job_started_idx').on(t.job, t.startedAt),
+  index('job_runs_started_idx').on(t.startedAt),
+])
+
+// API traffic, aggregated per UTC hour and normalized route (ids replaced by
+// placeholders), so it never holds a user id or a URL a user typed. Pruned after 90 days.
+export const apiUsage = pgTable('api_usage', {
+  hour: timestamp('hour', { withTimezone: true }).notNull(),
+  method: text('method').notNull(),
+  route: text('route').notNull(),
+  status: integer('status').notNull(),
+  requests: integer('requests').notNull().default(0),
+  totalMs: integer('total_ms').notNull().default(0),
+  maxMs: integer('max_ms').notNull().default(0),
+}, t => [primaryKey({ columns: [t.hour, t.method, t.route, t.status] })])
+
+// Signed-in API requests per user and UTC day. Deleted with the account, pruned after 90 days.
+export const userApiUsage = pgTable('user_api_usage', {
+  day: date('day').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  requests: integer('requests').notNull().default(0),
+  errors: integer('errors').notNull().default(0),
+}, t => [
+  primaryKey({ columns: [t.day, t.userId] }),
+  index('user_api_usage_user_idx').on(t.userId),
+])
+
 export const telegramLinks = pgTable('telegram_links', {
   code: text('code').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

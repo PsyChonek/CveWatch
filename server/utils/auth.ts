@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm'
+import { parseAdminList } from '../../shared/admin'
 import { useDb, schema } from './db'
 import { logger } from './logger'
 
@@ -14,7 +15,7 @@ export async function signIn(event: H3Event, profile: { provider: string, provid
     })
     .returning()
   await setUserSession(event, {
-    user: { id: user!.id, name: user!.name, avatarUrl: user!.avatarUrl, provider: user!.provider },
+    user: { id: user!.id, name: user!.name, avatarUrl: user!.avatarUrl, provider: user!.provider, admin: isAdmin(user!.provider, user!.providerId) },
     loggedInAt: Date.now(),
   })
   logger.info('user signed in', { userId: user!.id, provider: profile.provider })
@@ -32,6 +33,11 @@ export async function requireUserId(event: H3Event): Promise<string> {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   }
   return user.id
+}
+
+// Admins are listed by "provider:providerId" in NUXT_ADMIN_USERS.
+export function isAdmin(provider: string, providerId: string): boolean {
+  return parseAdminList(process.env.NUXT_ADMIN_USERS).has(`${provider}:${providerId}`)
 }
 
 export function notFound(): never {

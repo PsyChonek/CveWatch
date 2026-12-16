@@ -29,6 +29,8 @@ export default defineNuxtConfig({
     telegramWebhookSecret: '',
     // Optional Slack/Discord webhook that gets source-stale and error alerts.
     adminAlertWebhook: '',
+    // Comma-separated "provider:providerId" list of admins, e.g. "github:123456".
+    adminUsers: '',
     sentryDsn: '',
     logLevel: 'info',
     backfillDays: 14,

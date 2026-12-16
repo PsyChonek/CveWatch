@@ -272,7 +272,8 @@
     "addChannel": "Add a channel",
     "noWatches": "No watches yet. A watch is a list of products, packages or repos plus filters.",
     "channelCount": "Channels: {count}",
-    "alertCount": "Alerts in 30 days: {count}"
+    "alertCount": "Alerts in 30 days: {count}",
+    "admin": "Admin"
   },
   "watch": {
     "matchedBy": "Matched by",
@@ -566,5 +567,125 @@
     "vendorsTitle": "Vendors",
     "productsTitle": "Products",
     "cwesTitle": "Weakness types (CWE)"
+  },
+  "admin": {
+    "title": "Admin",
+    "refresh": "Refresh",
+    "runFailed": "Could not run {task}",
+    "runResult": {
+      "ok": "{task} finished",
+      "error": "{task} failed, see the error log",
+      "skipped": "{task} skipped: jobs are turned off"
+    },
+    "system": {
+      "title": "System",
+      "version": "Version",
+      "uptime": "Uptime",
+      "memory": "Memory (RSS)",
+      "heap": "JS heap",
+      "database": "Database size",
+      "jobs": "Scheduled jobs",
+      "jobsOn": "On",
+      "jobsOff": "Off",
+      "node": "Node.js {version}"
+    },
+    "usage": {
+      "title": "Usage",
+      "users": "Users",
+      "newUsers": "New in 7 days",
+      "activeUsers": "Signed in, 30 days",
+      "watches": "Watches on",
+      "channels": "Channels",
+      "failingChannels": "Failing / disabled",
+      "ofTotal": "{part} of {total}",
+      "failingValue": "{failing} / {disabled}",
+      "alerts24h": "Alerts, 24 h",
+      "alerts30d": "Alerts, 30 days",
+      "sent24h": "Delivered, 24 h",
+      "failed24h": "Failed, 24 h",
+      "pending": "Waiting to send"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "task": "Task",
+      "lastRun": "Last run",
+      "lastOk": "Last success",
+      "runs24h": "Runs, 24 h",
+      "failed24h": "Failed, 24 h",
+      "avg": "Avg time",
+      "actions": "Actions",
+      "ok": "OK",
+      "failed": "Failed",
+      "never": "never",
+      "runNow": "Run now",
+      "runNowLabel": "Run {task} now",
+      "errorLog": "Error log",
+      "noErrors": "No failed runs in the last 30 days.",
+      "when": "When",
+      "error": "Error"
+    },
+    "sources": {
+      "title": "Sources",
+      "source": "Source",
+      "lastSuccess": "Last success",
+      "items": "Items last run",
+      "lastError": "Last error"
+    },
+    "api": {
+      "title": "API calls",
+      "range": "Time range",
+      "ranges": {
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "requests": "Requests",
+      "clientErrors": "Client errors (4xx)",
+      "serverErrors": "Server errors (5xx)",
+      "chartTitle": "Requests by status",
+      "chartSubtitle": "All /api requests, UTC",
+      "class2xx": "2xx",
+      "class3xx": "3xx",
+      "class4xx": "4xx",
+      "class5xx": "5xx",
+      "hour": "Hour",
+      "routesTitle": "Busiest routes",
+      "route": "Route",
+      "avg": "Avg",
+      "max": "Max",
+      "empty": "No API calls recorded in this range yet."
+    },
+    "db": {
+      "title": "Database",
+      "table": "Table",
+      "rows": "Rows",
+      "size": "Total size",
+      "indexes": "Indexes",
+      "estimate": "Row counts come from Postgres statistics and can lag a few seconds behind."
+    },
+    "users": {
+      "title": "Users",
+      "search": "Search by name",
+      "sortBy": "Sort by",
+      "sort": {
+        "login": "Last sign-in",
+        "created": "Newest",
+        "api": "API calls",
+        "alerts": "Alerts",
+        "watches": "Watches"
+      },
+      "name": "Name",
+      "provider": "Sign-in",
+      "lastLogin": "Last sign-in",
+      "created": "Joined",
+      "watches": "Watches",
+      "channels": "Channels",
+      "alerts30d": "Alerts, 30 d",
+      "failed30d": "Failed, 30 d",
+      "api7d": "API calls, 7 d",
+      "apiErrors": "({count} errors)",
+      "empty": "No users match.",
+      "total": "{count} users"
+    }
   }
 }

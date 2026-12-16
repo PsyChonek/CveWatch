@@ -99,6 +99,33 @@ run('two-account authorization', () => {
   })
 })
 
+// The admin API answers 404 to everyone not listed in NUXT_ADMIN_USERS. Set
+// CVEWATCH_TEST_ADMIN=admin when the server runs with NUXT_ADMIN_USERS=dev:admin
+// to also check that the listed admin gets in.
+const adminPaths = ['/api/admin/overview', '/api/admin/jobs', '/api/admin/api', '/api/admin/users']
+
+run('admin access', () => {
+  it('rejects anonymous callers', async () => {
+    for (const path of adminPaths) expect((await api(null, path)).status, path).toBe(401)
+    expect((await api(null, '/api/admin/tasks/health:check', { method: 'POST' })).status).toBe(401)
+  })
+
+  it('hides the admin API from regular users', async () => {
+    const dave = await login(`dave-${Date.now()}`)
+    for (const path of adminPaths) expect((await api(dave, path)).status, path).toBe(404)
+    expect((await api(dave, '/api/admin/tasks/health:check', { method: 'POST' })).status).toBe(404)
+    await api(dave, '/api/account', { method: 'DELETE' })
+  })
+
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('lets a listed admin in and only runs known tasks', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    for (const path of adminPaths) expect((await api(admin, path)).status, path).toBe(200)
+    expect((await api(admin, '/api/admin/tasks/not:a-task', { method: 'POST' })).status).toBe(404)
+    const cross = await api(admin, '/api/admin/tasks/health:check', { method: 'POST', headers: { origin: 'https://evil.example' } })
+    expect(cross.status).toBe(403)
+  })
+})
+
 run('per-user limits', () => {
   it('holds the channel limit under concurrent creates', async () => {
     const carol = await login(`carol-${Date.now()}`)

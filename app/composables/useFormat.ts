@@ -73,5 +73,18 @@ export function useFormat() {
     return duration(ms / 60000)
   }
 
-  return { date, dateTime, percent, score, count, relative, compact, shortDate, duration, elapsed }
+  // "512 kB" / "48.3 MB" / "1.2 GB", for database and memory sizes.
+  function bytes(value: number | null | undefined): string {
+    if (value === null || value === undefined) return '-'
+    const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const
+    let v = value
+    let i = 0
+    while (v >= 1000 && i < units.length - 1) {
+      v /= 1000
+      i++
+    }
+    return new Intl.NumberFormat(locale.value, { style: 'unit', unit: units[i], unitDisplay: 'short', maximumFractionDigits: v < 10 && i > 0 ? 1 : 0 }).format(v)
+  }
+
+  return { date, dateTime, percent, score, count, relative, compact, shortDate, duration, elapsed, bytes }
 }

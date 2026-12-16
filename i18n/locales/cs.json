@@ -272,7 +272,8 @@
     "addChannel": "Přidat kanál",
     "noWatches": "Zatím nic nesledujete. Sledování je seznam produktů, balíčků nebo repozitářů s filtry.",
     "channelCount": "Kanály: {count}",
-    "alertCount": "Upozornění za 30 dní: {count}"
+    "alertCount": "Upozornění za 30 dní: {count}",
+    "admin": "Administrace"
   },
   "watch": {
     "matchedBy": "Shoda podle",
@@ -566,5 +567,125 @@
     "vendorsTitle": "Výrobci",
     "productsTitle": "Produkty",
     "cwesTitle": "Typy chyb (CWE)"
+  },
+  "admin": {
+    "title": "Administrace",
+    "refresh": "Obnovit",
+    "runFailed": "Úlohu {task} se nepodařilo spustit",
+    "runResult": {
+      "ok": "Úloha {task} doběhla",
+      "error": "Úloha {task} selhala, podrobnosti jsou v logu chyb",
+      "skipped": "Úloha {task} se nespustila, úlohy jsou vypnuté"
+    },
+    "system": {
+      "title": "Systém",
+      "version": "Verze",
+      "uptime": "Doba běhu",
+      "memory": "Paměť (RSS)",
+      "heap": "JS heap",
+      "database": "Velikost databáze",
+      "jobs": "Plánované úlohy",
+      "jobsOn": "Zapnuté",
+      "jobsOff": "Vypnuté",
+      "node": "Node.js {version}"
+    },
+    "usage": {
+      "title": "Využití",
+      "users": "Uživatelé",
+      "newUsers": "Noví za 7 dní",
+      "activeUsers": "Přihlášení za 30 dní",
+      "watches": "Zapnutá sledování",
+      "channels": "Kanály",
+      "failingChannels": "Chybující / vypnuté",
+      "ofTotal": "{part} z {total}",
+      "failingValue": "{failing} / {disabled}",
+      "alerts24h": "Upozornění za 24 h",
+      "alerts30d": "Upozornění za 30 dní",
+      "sent24h": "Doručeno za 24 h",
+      "failed24h": "Selhalo za 24 h",
+      "pending": "Čeká na odeslání"
+    },
+    "tasks": {
+      "title": "Úlohy",
+      "task": "Úloha",
+      "lastRun": "Poslední běh",
+      "lastOk": "Poslední úspěch",
+      "runs24h": "Běhy za 24 h",
+      "failed24h": "Chyby za 24 h",
+      "avg": "Průměrná doba",
+      "actions": "Akce",
+      "ok": "OK",
+      "failed": "Chyba",
+      "never": "nikdy",
+      "runNow": "Spustit",
+      "runNowLabel": "Spustit {task} hned",
+      "errorLog": "Log chyb",
+      "noErrors": "Za posledních 30 dní žádný běh neselhal.",
+      "when": "Kdy",
+      "error": "Chyba"
+    },
+    "sources": {
+      "title": "Zdroje",
+      "source": "Zdroj",
+      "lastSuccess": "Poslední úspěch",
+      "items": "Položek v posledním běhu",
+      "lastError": "Poslední chyba"
+    },
+    "api": {
+      "title": "Volání API",
+      "range": "Období",
+      "ranges": {
+        "24h": "24 hodin",
+        "7d": "7 dní",
+        "30d": "30 dní"
+      },
+      "requests": "Požadavky",
+      "clientErrors": "Chyby klienta (4xx)",
+      "serverErrors": "Chyby serveru (5xx)",
+      "chartTitle": "Požadavky podle stavu",
+      "chartSubtitle": "Všechny požadavky na /api, UTC",
+      "class2xx": "2xx",
+      "class3xx": "3xx",
+      "class4xx": "4xx",
+      "class5xx": "5xx",
+      "hour": "Hodina",
+      "routesTitle": "Nejvytíženější endpointy",
+      "route": "Endpoint",
+      "avg": "Průměr",
+      "max": "Max",
+      "empty": "V tomto období zatím žádná volání API nejsou."
+    },
+    "db": {
+      "title": "Databáze",
+      "table": "Tabulka",
+      "rows": "Řádky",
+      "size": "Celkem",
+      "indexes": "Indexy",
+      "estimate": "Počty řádků pocházejí ze statistik Postgresu a mohou o pár sekund zaostávat."
+    },
+    "users": {
+      "title": "Uživatelé",
+      "search": "Hledat podle jména",
+      "sortBy": "Řadit podle",
+      "sort": {
+        "login": "Poslední přihlášení",
+        "created": "Nejnovější",
+        "api": "Volání API",
+        "alerts": "Upozornění",
+        "watches": "Sledování"
+      },
+      "name": "Jméno",
+      "provider": "Přihlášení přes",
+      "lastLogin": "Poslední přihlášení",
+      "created": "Registrace",
+      "watches": "Sledování",
+      "channels": "Kanály",
+      "alerts30d": "Upozornění, 30 d",
+      "failed30d": "Selhalo, 30 d",
+      "api7d": "API, 7 d",
+      "apiErrors": "(chyby: {count})",
+      "empty": "Nikdo neodpovídá hledání.",
+      "total": "Uživatelů: {count}"
+    }
   }
 }

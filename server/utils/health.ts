@@ -30,5 +30,10 @@ export async function pruneOldData() {
   const yearAgo = new Date(now.getTime() - 365 * 24 * 3600 * 1000)
   await db.delete(schema.telegramLinks).where(or(lt(schema.telegramLinks.expiresAt, now)))
   await db.delete(schema.alerts).where(lt(schema.alerts.createdAt, yearAgo))
-  await db.delete(schema.sourceRuns).where(lt(schema.sourceRuns.startedAt, new Date(now.getTime() - 30 * 24 * 3600 * 1000)))
+  const monthAgo = new Date(now.getTime() - 30 * 24 * 3600 * 1000)
+  const quarterAgo = new Date(now.getTime() - 90 * 24 * 3600 * 1000)
+  await db.delete(schema.sourceRuns).where(lt(schema.sourceRuns.startedAt, monthAgo))
+  await db.delete(schema.jobRuns).where(lt(schema.jobRuns.startedAt, monthAgo))
+  await db.delete(schema.apiUsage).where(lt(schema.apiUsage.hour, quarterAgo))
+  await db.delete(schema.userApiUsage).where(lt(schema.userApiUsage.day, quarterAgo.toISOString().slice(0, 10)))
 }

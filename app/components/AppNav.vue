@@ -27,6 +27,11 @@ async function signOut() {
         :to="localePath('/app/account')"
         active-class="font-semibold underline underline-offset-4"
       >{{ t('app.account') }}</NuxtLink>
+      <NuxtLink
+        v-if="user?.admin"
+        :to="localePath('/app/admin')"
+        active-class="font-semibold underline underline-offset-4"
+      >{{ t('app.admin') }}</NuxtLink>
     </nav>
     <div class="ml-auto flex items-center gap-3 text-sm">
       <img
