@@ -1,0 +1,365 @@
+import { z } from 'zod'
+import { cveSorts } from './cve-filters'
+import { defaultLimits } from './entitlements'
+import { tokenScopes } from './api-auth'
+import { previewInputSchema, watchInputSchema } from './validation'
+
+// OpenAPI 3.1 description of /api/v1, served at /api/v1/openapi.json. The request bodies
+// are generated from the same zod schemas the handlers validate with, so they cannot
+// drift; paths, parameters and responses are written here. tests/unit/openapi.test.ts
+// fails when a file under server/api/v1 has no entry in `operations`, or the other way round.
+
+type Method = 'get' | 'post' | 'put' | 'delete'
+
+interface Operation {
+  id: string
+  method: Method
+  // OpenAPI path template, e.g. /api/v1/watches/{id}.
+  path: string
+  summary: string
+  description?: string
+  tag: string
+  // Public operations need no token and count against nothing.
+  scope: 'read' | 'write' | 'public'
+  // Which fair-use class the call is counted in (see GET /api/v1/account/usage).
+  limit: 'reads' | 'heavy' | 'writes' | 'burst only' | 'none'
+  parameters?: Param[]
+  body?: string
+  response: { status: '200' | '201' | '204', schema?: unknown, description: string }
+  notFound?: boolean
+}
+
+interface Param {
+  name: string
+  in: 'path' | 'query'
+  description: string
+  required?: boolean
+  schema: Record<string, unknown>
+}
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
+const idParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the watch.', schema: { type: 'string', format: 'uuid' } }
+const pageParam: Param = { name: 'page', in: 'query', description: 'Page number, 50 results per page.', schema: { type: 'integer', minimum: 1, maximum: 200, default: 1 } }
+
+const filterParams: Param[] = [
+  { name: 'q', in: 'query', description: 'Search terms; every term has to occur in the record. A CVE or GHSA id jumps to that record.', schema: { type: 'string', maxLength: 100 } },
+  { name: 'severity', in: 'query', description: 'CVSS severity preset.', schema: { type: 'string', enum: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] } },
+  { name: 'minCvss', in: 'query', description: 'Minimum CVSS score.', schema: { type: 'number', minimum: 0, maximum: 10 } },
+  { name: 'maxCvss', in: 'query', description: 'Maximum CVSS score.', schema: { type: 'number', minimum: 0, maximum: 10 } },
+  { name: 'unscored', in: 'query', description: 'With a score range: also return CVEs without a score.', schema: { type: 'string', enum: ['1'] } },
+  { name: 'minEpss', in: 'query', description: 'Minimum EPSS in percent.', schema: { type: 'number', minimum: 0, maximum: 100 } },
+  { name: 'within', in: 'query', description: 'Published within the last 24 hours, 7, 30 or 90 days, or one year.', schema: { type: 'string', enum: ['24h', '7d', '30d', '90d', '1y'] } },
+  { name: 'from', in: 'query', description: 'Published on or after this UTC date.', schema: { type: 'string', format: 'date' } },
+  { name: 'to', in: 'query', description: 'Published on or before this UTC date.', schema: { type: 'string', format: 'date' } },
+  { name: 'vendor', in: 'query', description: 'Vendor name (partial), repeatable up to 10 times.', schema: { type: 'array', items: { type: 'string' }, maxItems: 10 } },
+  { name: 'product', in: 'query', description: 'Product name (partial), repeatable up to 10 times.', schema: { type: 'array', items: { type: 'string' }, maxItems: 10 } },
+  { name: 'cwe', in: 'query', description: 'Weakness id, for example CWE-79 or 79.', schema: { type: 'string' } },
+  { name: 'ransomware', in: 'query', description: 'Only KEV entries known to be used in ransomware.', schema: { type: 'string', enum: ['1'] } },
+  { name: 'sort', in: 'query', description: 'Order of the results.', schema: { type: 'string', enum: [...cveSorts] } },
+]
+const kevParam: Param = { name: 'kev', in: 'query', description: 'Only CVEs in the CISA KEV catalog.', schema: { type: 'string', enum: ['1'] } }
+
+export const operations: Operation[] = [
+  {
+    id: 'searchCves', method: 'get', path: '/api/v1/cves', summary: 'Search CVEs', tag: 'CVEs', scope: 'read', limit: 'reads',
+    parameters: [...filterParams, kevParam, pageParam],
+    response: { status: '200', schema: ref('CvePage'), description: 'One page of CVEs.' },
+  },
+  {
+    id: 'getCve', method: 'get', path: '/api/v1/cves/{id}', summary: 'Get one CVE', tag: 'CVEs', scope: 'read', limit: 'reads',
+    parameters: [{ name: 'id', in: 'path', required: true, description: 'CVE or GHSA id.', schema: { type: 'string', examples: ['CVE-2024-3094'] } }],
+    response: { status: '200', schema: ref('CveRecord'), description: 'The full record.' }, notFound: true,
+  },
+  {
+    id: 'listKev', method: 'get', path: '/api/v1/kev', summary: 'List Known Exploited Vulnerabilities', tag: 'CVEs', scope: 'read', limit: 'reads',
+    description: 'The CISA KEV catalog, newest addition first unless `sort` says otherwise.',
+    parameters: [...filterParams, pageParam],
+    response: { status: '200', schema: ref('CvePage'), description: 'One page of KEV entries.' },
+  },
+  {
+    id: 'listWatches', method: 'get', path: '/api/v1/watches', summary: 'List your watches', tag: 'Watches', scope: 'read', limit: 'reads',
+    response: { status: '200', schema: { type: 'array', items: ref('Watch') }, description: 'Your watches.' },
+  },
+  {
+    id: 'createWatch', method: 'post', path: '/api/v1/watches', summary: 'Create a watch', tag: 'Watches', scope: 'write', limit: 'writes',
+    body: 'WatchInput', response: { status: '201', schema: ref('Watch'), description: 'The new watch.' },
+  },
+  {
+    id: 'getWatch', method: 'get', path: '/api/v1/watches/{id}', summary: 'Get a watch', tag: 'Watches', scope: 'read', limit: 'reads',
+    parameters: [idParam], response: { status: '200', schema: ref('Watch'), description: 'The watch.' }, notFound: true,
+  },
+  {
+    id: 'replaceWatch', method: 'put', path: '/api/v1/watches/{id}', summary: 'Replace a watch', tag: 'Watches', scope: 'write', limit: 'writes',
+    description: 'Takes the same body as create and replaces the watch, its channels and its routes.',
+    parameters: [idParam], body: 'WatchInput', response: { status: '200', schema: ref('Watch'), description: 'The updated watch.' }, notFound: true,
+  },
+  {
+    id: 'deleteWatch', method: 'delete', path: '/api/v1/watches/{id}', summary: 'Delete a watch', tag: 'Watches', scope: 'write', limit: 'writes',
+    parameters: [idParam], response: { status: '204', description: 'Deleted, with its alert history.' }, notFound: true,
+  },
+  {
+    id: 'listWatchAlerts', method: 'get', path: '/api/v1/watches/{id}/alerts', summary: 'List the alerts of a watch', tag: 'Watches', scope: 'read', limit: 'reads',
+    description: 'The latest 100 alerts, newest first.',
+    parameters: [idParam], response: { status: '200', schema: { type: 'array', items: ref('Alert') }, description: 'Alerts.' }, notFound: true,
+  },
+  {
+    id: 'previewWatch', method: 'post', path: '/api/v1/watches/preview', summary: 'Preview what a watch would have caught', tag: 'Watches', scope: 'read', limit: 'heavy',
+    description: 'Runs rules and filters over the CVEs of the last N days without saving anything. Scans up to 3,000 rows, so it has the smallest daily limit.',
+    body: 'PreviewInput', response: { status: '200', schema: ref('Preview'), description: 'The matches, with the total.' },
+  },
+  {
+    id: 'listChannels', method: 'get', path: '/api/v1/channels', summary: 'List your channels', tag: 'Channels', scope: 'read', limit: 'reads',
+    description: 'Channels are managed in the web app. Their webhook URLs and chat ids are never returned, only a hint.',
+    response: { status: '200', schema: { type: 'array', items: ref('Channel') }, description: 'Your channels.' },
+  },
+  {
+    id: 'getUsage', method: 'get', path: '/api/v1/account/usage', summary: 'Plan, limits and usage today', tag: 'Account', scope: 'read', limit: 'burst only',
+    description: 'Counts only against the per-minute limit, so it works after a daily limit is used up.',
+    response: { status: '200', schema: ref('Usage'), description: 'Your plan, its limits and the calls counted today (UTC).' },
+  },
+  {
+    id: 'getOpenApi', method: 'get', path: '/api/v1/openapi.json', summary: 'This document', tag: 'Account', scope: 'public', limit: 'none',
+    response: { status: '200', description: 'The OpenAPI 3.1 description of this API.' },
+  },
+]
+
+// OpenAPI 3.1 speaks JSON Schema 2020-12 natively. `io: 'input'` describes what a client
+// sends (defaults make fields optional), not what the handler ends up with.
+function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const out: Record<string, unknown> = z.toJSONSchema(schema, { target: 'draft-2020-12', io: 'input', unrepresentable: 'any' })
+  delete out.$schema
+  return out
+}
+
+const nullable = (schema: Record<string, unknown>) => ({ ...schema, type: [schema.type, 'null'] })
+const dateTime = { type: 'string', format: 'date-time' }
+
+function schemas(): Record<string, unknown> {
+  const cveListItem = {
+    type: 'object',
+    properties: {
+      id: { type: 'string', examples: ['CVE-2024-3094'] },
+      title: nullable({ type: 'string' }),
+      description: { type: 'string', description: 'First 240 characters.' },
+      publishedAt: nullable(dateTime),
+      cvssScore: nullable({ type: 'number' }),
+      cvssSeverity: nullable({ type: 'string' }),
+      kevAddedAt: nullable({ type: 'string', format: 'date' }),
+      kevDueDate: nullable({ type: 'string', format: 'date' }),
+      kevRansomware: nullable({ type: 'boolean' }),
+      epss: nullable({ type: 'number', description: 'Probability of exploitation in the next 30 days, 0 to 1.' }),
+      affected: { type: 'array', items: { type: 'object', properties: { vendor: { type: 'string' }, product: { type: 'string' } } } },
+      names: { type: 'array', items: { type: 'string' }, description: 'Names given to the vulnerability, for example Log4Shell.' },
+    },
+  }
+  return {
+    Error: {
+      type: 'object',
+      properties: {
+        statusCode: { type: 'integer' },
+        statusMessage: { type: 'string' },
+        message: { type: 'string' },
+        data: {},
+      },
+      required: ['statusCode', 'statusMessage'],
+    },
+    RateLimited: {
+      type: 'object',
+      description: 'The 429 body: which limit refused the call and when it resets.',
+      properties: {
+        statusCode: { const: 429 },
+        statusMessage: { type: 'string' },
+        message: { type: 'string' },
+        data: {
+          type: 'object',
+          properties: {
+            code: { const: 'rate_limited' },
+            resource: { type: 'string', enum: ['burst', 'reads', 'heavy', 'writes'] },
+            limit: { type: 'integer' },
+            window: { type: 'string', enum: ['minute', 'day'] },
+            resetAt: dateTime,
+            retryAfterSeconds: { type: 'integer' },
+            plan: { type: 'string', enum: ['free', 'supporter'] },
+            message: { type: 'string' },
+          },
+        },
+      },
+    },
+    CvePage: {
+      type: 'object',
+      properties: {
+        total: { type: 'integer' },
+        page: { type: 'integer' },
+        pageSize: { type: 'integer' },
+        hasMore: { type: 'boolean' },
+        items: { type: 'array', items: cveListItem },
+      },
+    },
+    CveRecord: {
+      type: 'object',
+      description: 'A CVE record with scoring, CVSS vector columns, affected products and versions, references, EPSS and KEV data. Fields may be added.',
+      additionalProperties: true,
+      properties: { ...cveListItem.properties, cvssVector: nullable({ type: 'string' }), cwes: { type: 'array', items: { type: 'string' } } },
+    },
+    WatchInput: jsonSchema(watchInputSchema),
+    PreviewInput: jsonSchema(previewInputSchema),
+    Watch: {
+      type: 'object',
+      description: 'The watch as stored: the fields of WatchInput plus ids and timestamps. `routes` has one entry per linked channel.',
+      additionalProperties: true,
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        name: { type: 'string' },
+        enabled: { type: 'boolean' },
+        rules: { type: 'array', items: { type: 'object' } },
+        filters: { type: 'object' },
+        mode: { type: 'string', enum: ['instant', 'daily'] },
+        digestHour: { type: 'integer' },
+        channelIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+        routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' } }, template: nullable({ type: 'string' }) } } },
+        alertsLast30Days: { type: 'integer', description: 'Only in the list.' },
+        createdAt: dateTime,
+        updatedAt: dateTime,
+      },
+    },
+    Preview: {
+      type: 'object',
+      properties: {
+        total: { type: 'integer' },
+        items: { type: 'array', items: { type: 'object', additionalProperties: true, properties: { id: { type: 'string' }, matchedBy: { type: 'string' } } } },
+      },
+    },
+    Channel: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        type: { type: 'string', enum: ['slack', 'discord', 'teams', 'telegram', 'webhook'] },
+        name: { type: 'string' },
+        hint: { type: 'string' },
+        heartbeat: { type: 'boolean' },
+        lastSuccessAt: nullable(dateTime),
+        lastErrorAt: nullable(dateTime),
+        lastError: nullable({ type: 'string' }),
+        disabledAt: nullable(dateTime),
+        createdAt: dateTime,
+      },
+    },
+    Alert: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        kind: { type: 'string', enum: ['cve', 'kev', 'release'] },
+        subjectKey: { type: 'string' },
+        matchedBy: { type: 'string' },
+        createdAt: dateTime,
+        cveTitle: nullable({ type: 'string' }),
+        cvssScore: nullable({ type: 'number' }),
+        cvssSeverity: nullable({ type: 'string' }),
+        releaseUrl: nullable({ type: 'string' }),
+      },
+    },
+    Usage: {
+      type: 'object',
+      properties: {
+        plan: { type: 'string', enum: ['free', 'supporter'] },
+        limits: {
+          type: 'object',
+          properties: {
+            burstPerMinute: { type: 'integer' }, readsPerDay: { type: 'integer' }, heavyPerDay: { type: 'integer' }, writesPerDay: { type: 'integer' }, activeTokens: { type: 'integer' },
+          },
+        },
+        usage: { type: 'object', properties: { reads: { type: 'integer' }, heavy: { type: 'integer' }, writes: { type: 'integer' } } },
+        resetsAt: dateTime,
+        tokens: { type: 'object', properties: { active: { type: 'integer' }, limit: { type: 'integer' } } },
+      },
+    },
+  }
+}
+
+const rateHeaders = {
+  'RateLimit-Limit': { description: 'The limit this response reports: the daily limit of the call\'s class, or the limit that refused the call.', schema: { type: 'integer' } },
+  'RateLimit-Remaining': { description: 'Calls left in that limit.', schema: { type: 'integer' } },
+  'RateLimit-Reset': { description: 'Seconds until that limit resets (00:00 UTC for daily limits).', schema: { type: 'integer' } },
+  'RateLimit-Resource': { description: 'Which limit: reads, heavy, writes or burst.', schema: { type: 'string', enum: ['burst', 'reads', 'heavy', 'writes'] } },
+}
+
+function errorResponse(description: string, schema = 'Error', headers?: Record<string, unknown>) {
+  return { description, ...(headers ? { headers } : {}), content: { 'application/json': { schema: ref(schema) } } }
+}
+
+function pathItem(op: Operation) {
+  const ok = {
+    description: op.response.description,
+    ...(op.scope === 'public' ? {} : { headers: rateHeaders }),
+    ...(op.response.schema ? { content: { 'application/json': { schema: op.response.schema } } } : {}),
+  }
+  if (op.scope === 'public') {
+    return { operationId: op.id, summary: op.summary, tags: [op.tag], security: [], responses: { [op.response.status]: ok } }
+  }
+  const responses: Record<string, unknown> = {
+    [op.response.status]: ok,
+    401: errorResponse('Missing, malformed, revoked or expired token.'),
+    403: errorResponse('The token lacks the required scope, or the account is suspended.'),
+    429: errorResponse('A fair-use limit is used up. Retry-After says when to try again.', 'RateLimited', { 'Retry-After': { schema: { type: 'integer' } }, ...rateHeaders }),
+  }
+  if (op.notFound) responses[404] = errorResponse('Not found, or not yours.')
+  if (op.body || op.parameters?.some(p => p.in === 'query')) responses[400] = errorResponse('The request did not validate.')
+  if (op.body) responses[422] = errorResponse('Valid but refused, for example a channel that is not yours or a plan limit.')
+  const limitText = op.limit === 'burst only' ? 'only the per-minute limit' : `the "${op.limit}" daily class`
+  return {
+    operationId: op.id,
+    summary: op.summary,
+    description: `${op.description ? `${op.description}\n\n` : ''}Needs the \`${op.scope}\` scope. Counted in ${limitText}.`,
+    tags: [op.tag],
+    security: [{ bearer: [op.scope] }],
+    ...(op.parameters?.length ? { parameters: op.parameters } : {}),
+    ...(op.body ? { requestBody: { required: true, content: { 'application/json': { schema: ref(op.body) } } } } : {}),
+    responses,
+  }
+}
+
+// The version of the API contract (not of the app): it changes when /api/v1 does.
+export const apiVersion = '1.0.0'
+
+export function buildOpenApi(serverUrl: string) {
+  const paths: Record<string, Record<string, unknown>> = {}
+  for (const op of operations) {
+    paths[op.path] ??= {}
+    paths[op.path]![op.method] = pathItem(op)
+  }
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'CVEWatch API',
+      version: apiVersion,
+      summary: 'Search CVEs and KEV, and manage your watches with a personal access token.',
+      description: [
+        'Create a token on the API tokens page of the web app and send it as `Authorization: Bearer cvw_...`.',
+        'The cookie session is not accepted here.',
+        '',
+        `Fair use is counted per user, not per token. Free plan: ${defaultLimits.free.burstPerMinute} calls a minute, ${defaultLimits.free.readsPerDay} reads, ${defaultLimits.free.heavyPerDay} previews and ${defaultLimits.free.writesPerDay} writes a day (UTC), ${defaultLimits.free.activeTokens} active tokens.`,
+        'The supporter plan raises each of them. Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Resource`; a refused call is a 429 with `Retry-After`.',
+        'GET /api/v1/account/usage shows your live numbers. Alerts to your channels are never limited.',
+      ].join('\n'),
+      license: { name: 'AGPL-3.0-only', url: 'https://www.gnu.org/licenses/agpl-3.0.html' },
+    },
+    servers: [{ url: serverUrl }],
+    tags: [{ name: 'CVEs' }, { name: 'Watches' }, { name: 'Channels' }, { name: 'Account' }],
+    paths,
+    components: {
+      securitySchemes: {
+        bearer: {
+          type: 'http',
+          scheme: 'bearer',
+          description: `A personal access token (cvw_...). Scopes: ${tokenScopes.join(', ')}; write includes read.`,
+        },
+      },
+      schemas: schemas(),
+    },
+  }
+}
+
+// The /api/v1 route files, as "METHOD /path" strings, for the coverage test.
+export function documentedRoutes(): string[] {
+  return operations.map(op => `${op.method.toUpperCase()} ${op.path}`).sort()
+}
