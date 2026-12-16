@@ -132,6 +132,8 @@ const hourLegend = computed(() => [
           />
         </div>
       </section>
+
+      <DataCoverage class="mt-10" />
     </template>
 
     <p class="mt-10 text-sm text-(--ui-text-muted)">

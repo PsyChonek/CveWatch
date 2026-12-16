@@ -17,6 +17,11 @@ const { data, status } = await useFetch<{ total: number, hasMore: boolean, items
   query,
 })
 
+// Older CVEs are stored only when they changed after ingest began, so the feed says
+// from which day the list is complete. The KEV list is the full catalog.
+const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage' })
+const { date } = useFormat()
+
 const range = computed(() => pageRange(page.value, feedPageSize, data.value?.total ?? 0))
 // Pages are real links, so they work without JS and can be opened in a new tab.
 const pageLink = (p: number) => ({ query: { ...route.query, page: p > 1 ? String(p) : undefined } })
@@ -81,7 +86,16 @@ const sort = computed({
         v-if="data && data.total"
         class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-(--ui-text-muted)"
       >
-        <p>{{ t('feed.showing', { from: count(range.from), to: count(range.to), total: count(data.total) }) }}</p>
+        <p>
+          {{ t('feed.showing', { from: count(range.from), to: count(range.to), total: count(data.total) }) }}
+          <NuxtLinkLocale
+            v-if="!kevView && coverage?.completeFrom"
+            to="/status#coverage-title"
+            class="link ml-2"
+          >
+            {{ t('coverage.completeFrom', { date: date(coverage.completeFrom) }) }}
+          </NuxtLinkLocale>
+        </p>
         <p v-if="range.pages > 1">
           {{ t('feed.pageOf', { page: count(page), pages: count(range.pages) }) }}
         </p>

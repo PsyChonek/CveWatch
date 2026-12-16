@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { startsBeforeCoverage } from '~~/shared/coverage'
 import { severityKeys, statsPeriods } from '~~/shared/stats'
 import type { StatsPeriod } from '~~/shared/stats'
 import type { ChartItem, ChartSeries } from '~/components/ColumnChart.vue'
@@ -18,6 +19,14 @@ const within = computed<StatsPeriod>(() => {
 // The statistics endpoint takes the feed's filters, minus paging, sort and fixed dates.
 const query = computed(() => ({ ...filters.value, within: within.value, sort: undefined, from: undefined, to: undefined }))
 const { data, status } = await useFetch('/api/stats', { key: 'stats', query })
+const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage' })
+
+// A period that starts before the stored data is complete only counts the older
+// CVEs that were updated later, so its first buckets read low.
+const partialPeriod = computed(() => {
+  const start = data.value?.series[0]?.start
+  return start && coverage.value ? startsBeforeCoverage(start.slice(0, 10), coverage.value.completeFrom) : false
+})
 
 // Links into the feed keep the current filters and add one more.
 function feedTo(extra: Record<string, string> = {}) {
@@ -143,6 +152,24 @@ const periodLabel = computed(() => t(`stats.period.${within.value}`))
           {{ t('stats.openFeed', { count: count(data.totals.cves) }) }}
         </NuxtLinkLocale>
       </div>
+
+      <p
+        v-if="partialPeriod && coverage?.completeFrom"
+        class="mb-4 flex items-start gap-2 text-sm text-(--ui-text-muted)"
+      >
+        <UIcon
+          name="i-lucide-info"
+          class="mt-0.5 size-4 shrink-0"
+          aria-hidden="true"
+        />
+        <span>
+          {{ t('coverage.partialPeriod', { date: date(coverage.completeFrom) }) }}
+          <NuxtLinkLocale
+            to="/status#coverage-title"
+            class="link"
+          >{{ t('coverage.seeRanges') }}</NuxtLinkLocale>
+        </span>
+      </p>
 
       <dl class="grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-3 lg:grid-cols-5">
         <StatTile

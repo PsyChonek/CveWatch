@@ -1,7 +1,9 @@
 import { eq, inArray, sql } from 'drizzle-orm'
+import { completeFrom } from '../../shared/coverage'
 import type { MatchableCve } from '../../shared/types'
 import type { NormalizedCve } from './cve-record'
 import { useDb, schema } from './db'
+import { backfillDays } from './jobs'
 import { errorMessage, logger } from './logger'
 import { buildHaystack } from './matcher'
 
@@ -110,6 +112,25 @@ async function recordRun(source: SourceName, startedAt: Date, ok: boolean, items
   }
 }
 
+// Row in `sources` that holds the day from which every published CVE is stored.
+export const coverageMarker = 'coverage:cvelist'
+
+// Set once, after the first successful CVE List run, and never moved: ingested_at
+// changes on every update, so it cannot tell later when ingest began. The oldest
+// ingested_at at that moment is the best estimate of the first run on databases
+// that were filled before this marker existed.
+export async function freezeCoverageStart() {
+  try {
+    const db = useDb()
+    const [row] = await db.select({ first: sql<string | null>`min(${schema.cves.ingestedAt})` }).from(schema.cves)
+    const firstIngest = row?.first ? new Date(Math.min(Date.now(), new Date(row.first).getTime())) : new Date()
+    await db.insert(schema.sources).values({ name: coverageMarker, cursor: completeFrom(firstIngest, backfillDays()) }).onConflictDoNothing()
+  }
+  catch (err) {
+    logger.warn('could not record coverage start', { error: errorMessage(err) })
+  }
+}
+
 // Runs one ingest pass and records its outcome for the status page and the
 // stale-feed check.
 export async function runSource(name: SourceName, fn: (cursor: string | null) => Promise<{ items: number, cursor?: string | null }>) {
@@ -127,6 +148,7 @@ export async function runSource(name: SourceName, fn: (cursor: string | null) =>
       staleAlertedAt: null,
     }).where(eq(schema.sources.name, name))
     await recordRun(name, startedAt, true, out.items)
+    if (name === 'cvelist') await freezeCoverageStart()
     logger.info('source run finished', { source: name, items: out.items, ms: Date.now() - startedAt.getTime() })
     return out
   }

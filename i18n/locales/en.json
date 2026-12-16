@@ -687,5 +687,28 @@
       "empty": "No users match.",
       "total": "{count} users"
     }
+  },
+  "coverage": {
+    "title": "Data coverage",
+    "lead": "CveWatch has not deleted any data so far. These are the dates each data set covers.",
+    "dataSet": "Data set",
+    "records": "Records",
+    "from": "From",
+    "to": "To",
+    "note": "Note",
+    "cves": "CVE records",
+    "cvesNote": "Every CVE published since {date}. Older CVEs are here only if they changed after that day.",
+    "kev": "CISA KEV",
+    "kevNote": "The full catalog, by date added.",
+    "ghsa": "GitHub advisories",
+    "ghsaNote": "CVEs with a GitHub advisory, by publish date.",
+    "epss": "EPSS scores",
+    "epssNote": "CVEs with a current score. The date is the last daily update.",
+    "releases": "Release notes",
+    "releasesNote": "Releases from the watched project feeds that fix a CVE.",
+    "completeFrom": "Complete since {date}",
+    "partialPeriod": "Complete data starts on {date}. Days before that only count older CVEs that changed later, so they read low.",
+    "seeRanges": "Data coverage",
+    "recordCount": "{count} records"
   }
 }

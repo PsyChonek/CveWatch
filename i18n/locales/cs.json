@@ -687,5 +687,28 @@
       "empty": "Nikdo neodpovídá hledání.",
       "total": "Uživatelů: {count}"
     }
+  },
+  "coverage": {
+    "title": "Rozsah dat",
+    "lead": "CveWatch zatím žádná data nemaže. Tabulka ukazuje, jaké období jednotlivé zdroje pokrývají.",
+    "dataSet": "Data",
+    "records": "Záznamů",
+    "from": "Od",
+    "to": "Do",
+    "note": "Poznámka",
+    "cves": "Záznamy CVE",
+    "cvesNote": "Všechna CVE zveřejněná od {date}. Starší CVE tu jsou, jen pokud se po tomto dni změnila.",
+    "kev": "CISA KEV",
+    "kevNote": "Celý katalog, podle data přidání.",
+    "ghsa": "GitHub advisories",
+    "ghsaNote": "CVE s advisory na GitHubu, podle data zveřejnění.",
+    "epss": "Skóre EPSS",
+    "epssNote": "CVE s aktuálním skóre. Datum je poslední denní aktualizace.",
+    "releases": "Poznámky k vydání",
+    "releasesNote": "Vydání ze sledovaných projektů, která opravují CVE.",
+    "completeFrom": "Úplné od {date}",
+    "partialPeriod": "Úplná data začínají {date}. Dřívější dny zahrnují jen starší CVE, která se později změnila, a proto vycházejí nízko.",
+    "seeRanges": "Rozsah dat",
+    "recordCount": "{count} záznamů"
   }
 }
