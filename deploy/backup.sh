@@ -3,6 +3,7 @@
 #   15 2 * * * sh ~/apps/cvewatch/backup.sh >> ~/apps/cvewatch/backups/backup.log 2>&1  (installed by server-setup.sh)
 # Keeps 14 daily dumps in ~/apps/cvewatch/backups. Copying them off the host is a separate step (see AGENTS.md).
 set -eu
+umask 077 # dumps hold every user's data: owner-only
 cd "$(dirname "$0")"
 mkdir -p backups
 stamp=$(date -u +%Y%m%dT%H%M%SZ)

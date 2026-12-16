@@ -45,8 +45,10 @@ Secrets in the GitHub environment `production`, which only `v*` tags may deploy 
 One-time server setup, from a machine with the VM login key (`~/.ssh/id_hive`) and `bws`:
 
 1. `node scripts/prod-env.mjs init` creates the generated secrets in Bitwarden. Add the rest as `CVEWATCH__<KEY>` (a login provider pair and `NUXT_ADMIN_USERS` at least) until `node scripts/prod-env.mjs check` passes.
-2. Copy `deploy/server-setup.sh` to the VM and run it with the sudo password (`INFRA__ORACLE_HOST_PASSWORD`) as the only stdin line and the deploy public key as the argument. It creates the folder, authorizes the key with `restrict`, sets up the nginx vhost and certificate for `cve.vazac.dev`, enables the SELinux proxy permission and installs the backup cron. Safe to re-run.
+2. Copy `deploy/server-setup.sh` and `deploy/ci-deploy.sh` to the VM and run the setup with the sudo password (`INFRA__ORACLE_HOST_PASSWORD`) as the only stdin line and the deploy public key as the argument. It creates the folder, binds the key to `ci-deploy.sh` as a forced command, sets up the nginx vhost and certificate for `cve.vazac.dev`, enables the SELinux proxy permission and installs the backup cron. Safe to re-run; re-run it after changing `ci-deploy.sh`.
 3. `node scripts/prod-env.mjs render | ssh -i ~/.ssh/id_hive vazy@130.61.191.51 'umask 077; cat > apps/cvewatch/.env'`. Re-run it after changing a secret, then restart with `docker compose up -d` on the server.
+
+The deploy key can only run `deploy/ci-deploy.sh`: `deploy <tag> <user>` (fetches `compose.yaml` and `backup.sh` for that tag from this public repo, pulls, restarts) and `status`. CI never uploads files or runs its own commands on the server.
 
 Rollback: on the server, `cd ~/apps/cvewatch && IMAGE_TAG=v<previous> docker compose up -d`. Images for every tag stay in GHCR. Do not roll back across a destructive migration.
 

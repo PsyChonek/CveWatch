@@ -2,12 +2,13 @@
 # One-time (and safe to re-run) setup of the Oracle VM for CveWatch.
 # Runs on the VM as the deploy user (vazy, in the docker group, sudo with a password).
 #
-#   scp deploy/server-setup.sh vazy@<vm>:cvewatch-setup.sh
-#   <sudo password> | ssh vazy@<vm> 'bash cvewatch-setup.sh "<deploy public key>"; rm -f cvewatch-setup.sh'
+#   scp deploy/server-setup.sh deploy/ci-deploy.sh vazy@<vm>:
+#   <sudo password> | ssh vazy@<vm> 'bash server-setup.sh "<deploy public key>"; rm -f server-setup.sh ci-deploy.sh'
 #
 # The sudo password is the first line on stdin and nothing else is read from it.
-# What it does: app folder, deploy key in authorized_keys, nginx vhost with a
-# certbot certificate, SELinux proxy permission, nightly backup cron.
+# What it does: app folder, the CI deploy key bound to the ci-deploy.sh forced
+# command, nginx vhost with a certbot certificate, SELinux proxy permission,
+# nightly backup cron.
 # It never writes .env; render that with scripts/prod-env.mjs.
 set -euo pipefail
 
@@ -16,6 +17,7 @@ DEPLOY_PUBKEY="${1:?usage: server-setup.sh '<deploy public key>'}"
 
 FQDN=cve.vazac.dev
 APP_DIR="$HOME/apps/cvewatch"
+FORCED_COMMAND="$HOME/.local/bin/cvewatch-ci-deploy"
 VHOST=/etc/nginx/sites-available/$FQDN
 
 S() { printf '%s\n' "$PW" | sudo -S -p '' "$@"; }
@@ -44,11 +46,14 @@ EOF
 }
 
 main() {
-  for tool in docker rsync crontab curl; do
+  for tool in docker crontab curl; do
     command -v "$tool" > /dev/null || { echo "missing on this host: $tool" >&2; exit 1; }
   done
   docker compose version > /dev/null || { echo "docker compose plugin missing" >&2; exit 1; }
   S true || { echo "sudo password rejected" >&2; exit 1; }
+  local here
+  here=$(dirname "$0")
+  [ -f "$here/ci-deploy.sh" ] || { echo "ci-deploy.sh must sit next to this script" >&2; exit 1; }
 
   echo "== app folder $APP_DIR"
   mkdir -p "$APP_DIR/backups"
@@ -66,17 +71,25 @@ main() {
   fi
 
   echo "== deploy key"
+  # Outside the app folder, so nothing the deploy writes can replace it.
+  install -D -m 755 "$here/ci-deploy.sh" "$FORCED_COMMAND"
   install -d -m 700 "$HOME/.ssh"
   touch "$HOME/.ssh/authorized_keys"
   chmod 600 "$HOME/.ssh/authorized_keys"
-  local key_body
+  local key_body key_line
   key_body=$(printf '%s' "$DEPLOY_PUBKEY" | awk '{print $2}')
-  if grep -qF "$key_body" "$HOME/.ssh/authorized_keys"; then
+  # restrict: no pty, no forwarding. command=: the key runs ci-deploy.sh whatever the client asks for.
+  key_line="restrict,command=\"$FORCED_COMMAND\" $DEPLOY_PUBKEY"
+  if grep -qxF "$key_line" "$HOME/.ssh/authorized_keys"; then
     echo "already authorized"
+  elif grep -qF "$key_body" "$HOME/.ssh/authorized_keys"; then
+    # Rewriting authorized_keys by script risks locking out the admin login; leave it to a human.
+    echo "this key is in authorized_keys with other options; replace that line with:" >&2
+    echo "$key_line" >&2
+    exit 1
   else
-    # restrict: no pty, no forwarding. Commands and rsync still work.
-    printf 'restrict %s\n' "$DEPLOY_PUBKEY" >> "$HOME/.ssh/authorized_keys"
-    echo "added"
+    printf '%s\n' "$key_line" >> "$HOME/.ssh/authorized_keys"
+    echo "added, bound to $FORCED_COMMAND"
   fi
 
   echo "== SELinux"
@@ -116,7 +129,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        # Overwrite, never append: the rate limiter trusts the leftmost value, and nginx is the only proxy.
+        proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 60s;
     }

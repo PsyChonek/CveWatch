@@ -129,10 +129,7 @@ jobs:
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      APP_DIR: apps/cvewatch # relative to the deploy user's home, set up by deploy/server-setup.sh
     steps:
-      - uses: actions/checkout@v7.0.1
-
       - name: Set up SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -145,40 +142,24 @@ jobs:
           printf 'Host prod\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
             "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
 
-      # The host-managed .env and the backups folder are never touched.
-      - name: Publish the compose files
-        run: |
-          # shellcheck disable=SC2029
-          ssh prod "test -f $APP_DIR/.env" || {
-            echo "::error::~/$APP_DIR/.env is missing on the server. Render it with scripts/prod-env.mjs (see AGENTS.md)."
-            exit 1
-          }
-          rsync -a --exclude '.env' --exclude 'backups/' --exclude 'server-setup.sh' deploy/ "prod:$APP_DIR/"
-
+      # The key is bound to deploy/ci-deploy.sh on the server, which only accepts
+      # "deploy <tag> <user>" and "status". It fetches the compose files for the tag
+      # from this repo itself; the registry token travels on stdin only.
       - name: Pull and start the release
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
-        run: |
-          # Variables expand on the runner on purpose (SC2029); the token travels on stdin only; the login is dropped again right after the pull.
-          # shellcheck disable=SC2029
-          printf '%s\n' "$GHCR_TOKEN" | ssh prod "set -e
-            cd $APP_DIR
-            docker login ghcr.io -u $GHCR_USER --password-stdin > /dev/null
-            IMAGE_TAG=$GITHUB_REF_NAME docker compose pull app
-            docker logout ghcr.io > /dev/null
-            IMAGE_TAG=$GITHUB_REF_NAME docker compose up -d
-            docker image prune -f > /dev/null"
+        run: printf '%s\n' "$GHCR_TOKEN" | ssh prod "deploy $GITHUB_REF_NAME $GHCR_USER"
 
       - name: Verify health
         run: |
           for _ in $(seq 1 40); do
-            if curl -fsS "$PROD_URL/health" | grep -q "\"version\":\"$GITHUB_REF_NAME\""; then
+            body=$(curl -fsS --max-time 10 "$PROD_URL/health" || true)
+            if [[ "$body" == *"\"version\":\"$GITHUB_REF_NAME\""* ]]; then
               echo "live: $GITHUB_REF_NAME"; exit 0
             fi
             sleep 5
           done
           echo "$PROD_URL/health never reported $GITHUB_REF_NAME"
-          # shellcheck disable=SC2029
-          ssh prod "cd $APP_DIR && docker compose ps && docker compose logs --tail 100 app"
+          ssh prod status
           exit 1
