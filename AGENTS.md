@@ -19,6 +19,8 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 | `server/tasks/` | Nitro scheduled tasks: `ingest/*`, `dispatch/*`, `health/check`, `maintenance/prune` |
 | `server/utils/sources/` | One module per upstream feed (CVE List, GHSA, KEV, EPSS, releases, names) |
 | `server/utils/matcher.ts` | Watch rules against a CVE: whole-term keywords, CPE vendor and product, packages |
+| `shared/conditions.ts` | Condition engine: ANDed `{ field, op, value }` over a fixed field set, missing data passes. Watch filters are converted to conditions; channel routes reuse it |
+| `shared/versions.ts`, `shared/version-schemes.ts` | Version ranges and per-ecosystem comparators for version-aware rules. Anything unknown, unparseable or unsupported must answer "unknown", which alerts |
 | `server/utils/dispatch.ts`, `channels.ts` | Turning matches into deliveries and sending them per channel type |
 | `server/utils/crypto.ts` | AES-256-GCM for channel secrets at rest (`NUXT_ENCRYPTION_KEY`) |
 | `server/database/` | `schema.ts` and generated SQL migrations |
