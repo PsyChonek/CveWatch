@@ -1,0 +1,63 @@
+import { z } from 'zod'
+import { channelTypes, ecosystems } from './types'
+
+const term = z.string().trim().min(2).max(100)
+
+export const ruleSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('keyword'), value: term }),
+  z.object({ type: z.literal('product'), vendor: term.optional().or(z.literal('').transform(() => undefined)), product: term }),
+  z.object({ type: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214) }),
+  z.object({ type: z.literal('repo'), value: z.string().trim().toLowerCase().regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name, for example keycloak/keycloak') }),
+])
+
+export const filtersSchema = z.object({
+  minCvss: z.number().min(0).max(10).nullable(),
+  includeUnscored: z.boolean(),
+  kevOnly: z.boolean(),
+  minEpss: z.number().min(0).max(1).nullable(),
+  exclude: z.array(term).max(50),
+  notifyKev: z.boolean(),
+  notifyReleases: z.boolean(),
+})
+
+export const watchInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  enabled: z.boolean().default(true),
+  rules: z.array(ruleSchema).min(1).max(100),
+  filters: filtersSchema,
+  mode: z.enum(['instant', 'daily']),
+  digestHour: z.number().int().min(0).max(23),
+  channelIds: z.array(z.uuid()).max(20),
+})
+export type WatchInput = z.infer<typeof watchInputSchema>
+
+export const previewInputSchema = z.object({
+  rules: z.array(ruleSchema).min(1).max(100),
+  filters: filtersSchema,
+  days: z.number().int().min(1).max(90).default(30),
+})
+
+export const channelInputSchema = z.object({
+  type: z.enum(channelTypes).exclude(['telegram']),
+  name: z.string().trim().min(1).max(80),
+  url: z.string().trim().url().max(2000),
+  heartbeat: z.boolean().default(false),
+})
+
+export const channelPatchSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  heartbeat: z.boolean().optional(),
+  enable: z.literal(true).optional(),
+})
+
+export const telegramLinkSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  group: z.boolean().default(false),
+})
+
+export const cveSearchSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).optional(),
+  kev: z.enum(['1']).optional(),
+  page: z.coerce.number().int().min(1).max(50).default(1),
+})

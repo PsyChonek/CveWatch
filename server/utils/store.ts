@@ -1,0 +1,127 @@
+import { eq, inArray, sql } from 'drizzle-orm'
+import type { MatchableCve } from '../../shared/types'
+import type { NormalizedCve } from './cve-record'
+import { useDb, schema } from './db'
+import { errorMessage, logger } from './logger'
+import { buildHaystack } from './matcher'
+
+export type CveRow = typeof schema.cves.$inferSelect
+
+export function toMatchable(row: CveRow): MatchableCve {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    haystack: row.haystack,
+    affected: row.affected,
+    cpes: row.cpes,
+    packages: [...row.packages, ...row.ghsaPackages],
+    references: row.references,
+    cvssScore: row.cvssScore,
+    epss: row.epss,
+    kevAddedAt: row.kevAddedAt,
+  }
+}
+
+export interface UpsertResult {
+  changed: string[]
+  inserted: string[]
+}
+
+// Insert or update CVE rows. Returns ids that are new or whose record changed,
+// so the dispatcher only evaluates what actually moved.
+export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult> {
+  const db = useDb()
+  const result: UpsertResult = { changed: [], inserted: [] }
+  for (let i = 0; i < records.length; i += 200) {
+    const batch = records.slice(i, i + 200)
+    const existing = await db
+      .select({
+        id: schema.cves.id,
+        updatedAt: schema.cves.updatedAt,
+        ghsaPackages: schema.cves.ghsaPackages,
+        ghsaIds: schema.cves.ghsaIds,
+      })
+      .from(schema.cves)
+      .where(inArray(schema.cves.id, batch.map(r => r.id)))
+    const byId = new Map(existing.map(e => [e.id, e]))
+
+    const rows = batch.map((r) => {
+      const prev = byId.get(r.id)
+      const haystack = prev
+        ? buildHaystack({ title: r.title, description: r.description, affected: r.affected, cpes: r.cpes, packages: [...r.packages, ...prev.ghsaPackages], ghsaIds: prev.ghsaIds })
+        : r.haystack
+      if (!prev) result.inserted.push(r.id)
+      if (!prev || prev.updatedAt?.getTime() !== r.updatedAt?.getTime()) result.changed.push(r.id)
+      return { ...r, haystack, ingestedAt: new Date() }
+    })
+
+    await db.insert(schema.cves).values(rows).onConflictDoUpdate({
+      target: schema.cves.id,
+      set: {
+        state: sql`excluded.state`,
+        title: sql`excluded.title`,
+        description: sql`excluded.description`,
+        assigner: sql`excluded.assigner`,
+        publishedAt: sql`excluded.published_at`,
+        updatedAt: sql`excluded.updated_at`,
+        cvssScore: sql`excluded.cvss_score`,
+        cvssSeverity: sql`excluded.cvss_severity`,
+        cvssVector: sql`excluded.cvss_vector`,
+        cwes: sql`excluded.cwes`,
+        affected: sql`excluded.affected`,
+        cpes: sql`excluded.cpes`,
+        packages: sql`excluded.packages`,
+        references: sql`excluded.references`,
+        haystack: sql`excluded.haystack`,
+        ingestedAt: sql`excluded.ingested_at`,
+      },
+    })
+  }
+  return result
+}
+
+export type SourceName = 'cvelist' | 'kev' | 'ghsa' | 'releases' | 'epss'
+
+// Expected maximum age of a successful run before the source counts as stale.
+export const sourceStaleAfterMinutes: Record<SourceName, number> = {
+  cvelist: 30,
+  kev: 180,
+  ghsa: 60,
+  releases: 60,
+  epss: 60 * 30,
+}
+
+export async function getSource(name: SourceName) {
+  const db = useDb()
+  const [row] = await db.select().from(schema.sources).where(eq(schema.sources.name, name))
+  if (row) return row
+  const [created] = await db.insert(schema.sources).values({ name }).onConflictDoNothing().returning()
+  return created ?? (await db.select().from(schema.sources).where(eq(schema.sources.name, name)))[0]!
+}
+
+// Runs one ingest pass and records its outcome for the status page and the
+// stale-feed check.
+export async function runSource(name: SourceName, fn: (cursor: string | null) => Promise<{ items: number, cursor?: string | null }>) {
+  const db = useDb()
+  const source = await getSource(name)
+  const startedAt = new Date()
+  await db.update(schema.sources).set({ lastRunAt: startedAt }).where(eq(schema.sources.name, name))
+  try {
+    const out = await fn(source.cursor)
+    await db.update(schema.sources).set({
+      lastSuccessAt: new Date(),
+      itemsLastRun: out.items,
+      cursor: out.cursor === undefined ? source.cursor : out.cursor,
+      lastError: null,
+      staleAlertedAt: null,
+    }).where(eq(schema.sources.name, name))
+    logger.info('source run finished', { source: name, items: out.items, ms: Date.now() - startedAt.getTime() })
+    return out
+  }
+  catch (err) {
+    await db.update(schema.sources).set({ lastError: errorMessage(err).slice(0, 500), lastErrorAt: new Date() }).where(eq(schema.sources.name, name))
+    logger.error('source run failed', { source: name, error: errorMessage(err) })
+    throw err
+  }
+}

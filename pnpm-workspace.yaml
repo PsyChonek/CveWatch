@@ -1,0 +1,10 @@
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+# unimport 7.1/7.2 (2026-12-15) break Nuxt 4.7.1 global components:
+# '[unimport] failed to find "LazyIcon" imported from "#components"'. Drop once Nuxt pins a fixed release.
+overrides:
+  unimport: 7.0.3
+minimumReleaseAgeExclude:
+  - '@vue/language-core@3.4.2'
+  - vue-tsc@3.4.2

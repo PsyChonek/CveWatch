@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "purpose": "Queue of assets that still ship as placeholders or are wanted but missing. An image-generation model reads this file, produces proper artwork for each open request, and a coding agent integrates the result.",
+  "status_values": {
+    "placeholder": "Project ships a stand-in (code drawing, procedural icon or reused sprite). Needs real art.",
+    "requested": "Nothing ships yet. Needs real art before the feature can use it.",
+    "generated": "Master delivered under the group's master_dir, not yet wired into the project.",
+    "integrated": "Real art is in the project and its provenance is recorded. Entry can be deleted."
+  },
+  "workflow_for_generator": [
+    "Work only on requests whose status is placeholder or requested.",
+    "Read the group's output, style and prompt_template, then the request's subject and notes. Build the final prompt as prompt_template with {subject} replaced.",
+    "Attach the files listed in style.references and the group's references as style references. They are style guides, never edit targets.",
+    "Save each result unchanged at <group.output.master_dir>/<id>-v1.<group.output.format>. Never overwrite an existing version; bump to -v2 instead.",
+    "Save the exact prompt used at <group.output.prompt_dir>/<id>-v1.txt.",
+    "Set the request status to generated and fill generated.master, generated.prompt, generated.tool and generated.date (YYYY-MM-DD). Record model version and seed only if the tool exposes them; otherwise write null.",
+    "Do not edit project code, runtime atlases or provenance manifests. Integration is a separate coding step."
+  ],
+  "workflow_for_integration": [
+    "Pick up requests with status generated, pack or import them with the project's art build, swap the placeholder code path, record provenance, then set status integrated or delete the entry.",
+    "Run the project's fast check afterwards."
+  ],
+  "style": {
+    "id": "cvewatch_bulletin_v1",
+    "art_direction": "Paper-and-ink security bulletin: off-white paper, near-black ink, one signal red. Flat, printed, typographic feel. See app/assets/css/main.css for tokens.",
+    "palette": "paper #f5f3ee, ink #1b1a17, muted ink #5f5a50, signal red #d9483b (critical severity only)",
+    "references": [
+      "public/favicon.svg"
+    ],
+    "forbidden": "No text, letters, logos of other brands, watermarks, gradients, glows, neon, shields with padlocks, hooded hackers, matrix code or glossy 3D. Original imagery only."
+  },
+  "groups": {
+    "brand": {
+      "description": "App mark used as favicon, nav logo and touch icon.",
+      "placeholder_code": "public/favicon.svg",
+      "output": {
+        "format": "svg",
+        "spec": "Square vector mark on a 32x32 grid, also readable at 16px. Solid fills only, no strokes thinner than 2 units at 32px. Deliver a PNG 512x512 export alongside for apple-touch-icon.",
+        "master_dir": "art-source/generated/brand",
+        "prompt_dir": "art-source/prompts/brand"
+      },
+      "references": [
+        "public/favicon.svg"
+      ],
+      "prompt_template": "Asset type: flat vector app mark. Paper and ink palette, one small signal red accent. No text or letters. Must read at 16 pixels. Subject: {subject}"
+    },
+    "social": {
+      "description": "Open Graph / Twitter card images for shared links.",
+      "placeholder_code": null,
+      "output": {
+        "format": "png",
+        "spec": "1200x630 PNG, flat paper background, left 60% kept clear as a safe area for text the site renders; no baked text.",
+        "master_dir": "art-source/generated/social",
+        "prompt_dir": "art-source/prompts/social"
+      },
+      "references": [
+        "public/favicon.svg"
+      ],
+      "prompt_template": "Asset type: 1200x630 social card background illustration in a printed security bulletin style. Off-white paper texture, near-black ink linework, a single signal red accent. Right 40% holds the illustration, left 60% stays empty paper. No text. Subject: {subject}"
+    }
+  },
+  "requests": [
+    {
+      "id": "app-mark",
+      "group": "brand",
+      "status": "placeholder",
+      "subject": "A rounded near-black square holding three horizontal paper-white lines of different lengths like lines of a printed bulletin, with one small signal red dot at the end of the middle line, as if one entry in a list is flagged.",
+      "notes": "Current stand-in is the code-drawn public/favicon.svg with the same idea. Shown at 16-28px in the browser tab and the site nav, also needs a 512px PNG for apple-touch-icon."
+    },
+    {
+      "id": "og-default",
+      "group": "social",
+      "status": "requested",
+      "subject": "A stack of three printed bulletin sheets seen from slightly above, the top sheet has rows of ruled lines and one row circled in signal red ink, a small red flag tab sticking out of the stack.",
+      "notes": "Default og:image for the landing page and CVE pages; nothing ships yet, so pages currently have no og:image. Text such as the site name and CVE id is overlaid by the app, never baked in."
+    }
+  ]
+}

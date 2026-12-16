@@ -1,0 +1,62 @@
+import { timingSafeEqual } from 'node:crypto'
+import { and, eq, gt, isNull } from 'drizzle-orm'
+import { channelHint } from '../../utils/channels'
+import { encryptJson } from '../../utils/crypto'
+import { useDb, schema } from '../../utils/db'
+import { logger } from '../../utils/logger'
+
+interface Update {
+  message?: {
+    text?: string
+    chat?: { id: number, type: string, title?: string }
+  }
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a)
+  const bb = Buffer.from(b)
+  return ab.length === bb.length && timingSafeEqual(ab, bb)
+}
+
+async function reply(token: string, chatId: number, text: string) {
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text }),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => {})
+}
+
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig(event)
+  const header = getHeader(event, 'x-telegram-bot-api-secret-token') ?? ''
+  if (!config.telegramWebhookSecret || !safeEqual(header, config.telegramWebhookSecret)) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  }
+  const update = await readBody<Update>(event)
+  const text = update.message?.text ?? ''
+  const chat = update.message?.chat
+  const match = text.match(/^\/start(?:@\w+)?\s+([\w-]{10,64})$/)
+  if (!chat || !match) return { ok: true }
+
+  const db = useDb()
+  const [link] = await db.update(schema.telegramLinks)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.telegramLinks.code, match[1]!), isNull(schema.telegramLinks.usedAt), gt(schema.telegramLinks.expiresAt, new Date())))
+    .returning()
+  if (!link) {
+    await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CveWatch.')
+    return { ok: true }
+  }
+  const secret = { chatId: String(chat.id) }
+  await db.insert(schema.channels).values({
+    userId: link.userId,
+    type: 'telegram',
+    name: link.name,
+    secret: encryptJson(secret),
+    hint: channelHint('telegram', secret),
+  })
+  logger.info('telegram channel linked', { userId: link.userId, chatType: chat.type })
+  await reply(config.telegramBotToken, chat.id, 'Connected. CveWatch alerts for this chat will arrive here.')
+  return { ok: true }
+})

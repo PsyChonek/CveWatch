@@ -1,0 +1,45 @@
+# Production stack on the Oracle VM, published to /opt/cvewatch by the deploy workflow.
+# Host-managed .env next to this file holds the secrets (see .env.example); it is never overwritten.
+# nginx on the host proxies https://cve.vazac.dev to 127.0.0.1:${CVEWATCH_PORT}.
+name: cvewatch
+
+services:
+  app:
+    image: ghcr.io/psychonek/cvewatch:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NUXT_DATABASE_URL: postgres://cvewatch:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/cvewatch
+      NODE_OPTIONS: --max-old-space-size=512
+    ports:
+      - "127.0.0.1:${CVEWATCH_PORT:-3092}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cvewatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: cvewatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvewatch -d cvewatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  pgdata:

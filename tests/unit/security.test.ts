@@ -1,0 +1,73 @@
+import { randomBytes } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { formatDiscord, formatSlack, formatTelegram, validateChannelUrl } from '../../server/utils/channels'
+import type { AlertItem } from '../../server/utils/channels'
+import { decryptJson, encryptJson, hmacSha256 } from '../../server/utils/crypto'
+import { assertPublicHttpsUrl, isBlockedAddress } from '../../server/utils/safe-http'
+
+describe('isBlockedAddress', () => {
+  it('blocks loopback, private, link-local and metadata ranges', () => {
+    for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.100.1.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1']) {
+      expect(isBlockedAddress(ip), ip).toBe(true)
+    }
+  })
+  it('allows public addresses', () => {
+    for (const ip of ['1.1.1.1', '140.82.112.3', '2606:4700:4700::1111']) {
+      expect(isBlockedAddress(ip), ip).toBe(false)
+    }
+  })
+})
+
+describe('assertPublicHttpsUrl', () => {
+  it('rejects non-https, credentials, raw IPs and odd ports', () => {
+    expect(() => assertPublicHttpsUrl('http://example.com/hook')).toThrow()
+    expect(() => assertPublicHttpsUrl('https://user:pw@example.com/hook')).toThrow()
+    expect(() => assertPublicHttpsUrl('https://127.0.0.1/hook')).toThrow()
+    expect(() => assertPublicHttpsUrl('https://[::1]/hook')).toThrow()
+    expect(() => assertPublicHttpsUrl('https://example.com:8443/hook')).toThrow()
+    expect(assertPublicHttpsUrl('https://example.com/hook').hostname).toBe('example.com')
+  })
+})
+
+describe('validateChannelUrl', () => {
+  it('only accepts the provider host for typed channels', () => {
+    expect(() => validateChannelUrl('slack', 'https://hooks.slack.com/services/T0/B0/x')).not.toThrow()
+    expect(() => validateChannelUrl('slack', 'https://evil.example/services/T0/B0/x')).toThrow()
+    expect(() => validateChannelUrl('discord', 'https://discord.com/api/webhooks/123/abc-DEF')).not.toThrow()
+    expect(() => validateChannelUrl('discord', 'https://discord.com.evil.example/api/webhooks/1/a')).toThrow()
+    expect(() => validateChannelUrl('teams', 'https://prod-01.westeurope.logic.azure.com/workflows/abc')).not.toThrow()
+    expect(() => validateChannelUrl('teams', 'https://logic.azure.com.evil.example/workflows')).toThrow()
+  })
+})
+
+describe('encryptJson', () => {
+  it('round-trips and detects tampering', () => {
+    const key = randomBytes(32)
+    const sealed = encryptJson({ url: 'https://hooks.slack.com/services/x' }, key)
+    expect(sealed).not.toContain('hooks.slack.com')
+    expect(decryptJson(sealed, key)).toEqual({ url: 'https://hooks.slack.com/services/x' })
+    const parts = sealed.split('.')
+    parts[3] = Buffer.from('tampered').toString('base64url')
+    expect(() => decryptJson(parts.join('.'), key)).toThrow()
+    expect(() => decryptJson(sealed, randomBytes(32))).toThrow()
+  })
+  it('signs webhook bodies with HMAC-SHA256', () => {
+    expect(hmacSha256('secret', 'body')).toBe('dc46983557fea127b43af721467eb9b3fde2338fe3e14f51952aa8478c13d355')
+  })
+})
+
+describe('formatters', () => {
+  const item: AlertItem = {
+    kind: 'kev', id: 'CVE-2026-142748', title: '<script>x</script> .NET RCE', url: 'https://cve.vazac.dev/cve/CVE-2026-142748',
+    summary: 's', severity: 'CRITICAL', score: 9.8, epss: 0.9999, kevAddedAt: '2026-12-09', kevDueDate: '2026-12-12', ransomware: true,
+    products: ['Microsoft .NET Framework 4.8'], cveIds: [], watchName: 'Prod', matchedBy: 'product .net framework', publishedAt: '2026-12-08T17:59:34Z',
+  }
+  it('escapes markup per channel and keeps the essentials', () => {
+    expect(formatTelegram([item])).toContain('&lt;script&gt;')
+    expect(formatTelegram([item])).toContain('CISA KEV')
+    expect(JSON.stringify(formatSlack([item]))).toContain('&lt;script&gt;')
+    const discord = formatDiscord([item])
+    expect(discord.allowed_mentions).toEqual({ parse: [] })
+    expect(discord.embeds[0]!.color).toBe(0xB3261E)
+  })
+})

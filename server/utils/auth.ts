@@ -1,0 +1,67 @@
+import { and, eq } from 'drizzle-orm'
+import { useDb, schema } from './db'
+import { logger } from './logger'
+
+type H3Event = Parameters<typeof setUserSession>[0]
+
+export async function signIn(event: H3Event, profile: { provider: string, providerId: string, name: string, avatarUrl: string | null }) {
+  const db = useDb()
+  const [user] = await db.insert(schema.users)
+    .values({ ...profile, lastLoginAt: new Date() })
+    .onConflictDoUpdate({
+      target: [schema.users.provider, schema.users.providerId],
+      set: { name: profile.name, avatarUrl: profile.avatarUrl, lastLoginAt: new Date() },
+    })
+    .returning()
+  await setUserSession(event, {
+    user: { id: user!.id, name: user!.name, avatarUrl: user!.avatarUrl, provider: user!.provider },
+    loggedInAt: Date.now(),
+  })
+  logger.info('user signed in', { userId: user!.id, provider: profile.provider })
+  return user!
+}
+
+// Every owned-resource handler starts here. Returns the id of a user that
+// still exists, so a deleted account's leftover cookie gets a 401.
+export async function requireUserId(event: H3Event): Promise<string> {
+  const session = await requireUserSession(event)
+  const db = useDb()
+  const [user] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, session.user.id))
+  if (!user) {
+    await clearUserSession(event)
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  }
+  return user.id
+}
+
+export function notFound(): never {
+  throw createError({ statusCode: 404, statusMessage: 'Not found' })
+}
+
+export async function ownedWatch(userId: string, id: string) {
+  if (!isUuid(id)) notFound()
+  const db = useDb()
+  const [watch] = await db.select().from(schema.watches).where(and(eq(schema.watches.id, id), eq(schema.watches.userId, userId)))
+  return watch ?? notFound()
+}
+
+export async function ownedChannel(userId: string, id: string) {
+  if (!isUuid(id)) notFound()
+  const db = useDb()
+  const [channel] = await db.select().from(schema.channels).where(and(eq(schema.channels.id, id), eq(schema.channels.userId, userId)))
+  return channel ?? notFound()
+}
+
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
+// nuxt-auth-utils types its OAuth callbacks with the newer RequestEvent while
+// the auto-imported h3 helpers expect H3Event; both are the same object.
+export function redirectTo(event: unknown, path: string) {
+  return sendRedirect(event as Parameters<typeof sendRedirect>[0], path)
+}
+
+export function signInFromOAuth(event: unknown, profile: Parameters<typeof signIn>[1]) {
+  return signIn(event as H3Event, profile)
+}

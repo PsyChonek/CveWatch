@@ -1,0 +1,289 @@
+<script setup lang="ts">
+definePageMeta({ middleware: 'auth' })
+const { t } = useI18n()
+const toast = useToast()
+const config = useRuntimeConfig()
+const { dateTime } = useFormat()
+useSeoMeta({ title: () => t('channel.title'), robots: 'noindex' })
+
+const { data: channels, refresh } = await useFetch('/api/channels')
+
+type WebhookType = 'slack' | 'discord' | 'teams' | 'webhook'
+const form = reactive({ type: 'slack' as WebhookType, name: '', url: '', heartbeat: true })
+const typeOptions = computed(() => (['slack', 'discord', 'teams', 'webhook'] as const).map(v => ({ label: t(`channel.types.${v}`), value: v })))
+const adding = ref(false)
+const createdSecret = ref<string | null>(null)
+const telegramName = ref('Telegram')
+const telegramGroup = ref(false)
+const telegramLink = ref<string | null>(null)
+const telegramEnabled = computed(() => Boolean(config.public.telegramBotUsername))
+const testing = ref<string | null>(null)
+
+function errorText(err: unknown): string | undefined {
+  return (err as { data?: { statusMessage?: string } }).data?.statusMessage
+}
+
+async function add() {
+  adding.value = true
+  createdSecret.value = null
+  try {
+    const res = await $fetch<{ signingSecret: string | null }>('/api/channels', { method: 'POST', body: { ...form, name: form.name || t(`channel.types.${form.type}`) } })
+    createdSecret.value = res.signingSecret
+    form.url = ''
+    form.name = ''
+    toast.add({ title: t('channel.added'), color: 'success' })
+    await refresh()
+  }
+  catch (err) {
+    toast.add({ title: t('channel.addFailed'), description: errorText(err), color: 'error' })
+  }
+  finally {
+    adding.value = false
+  }
+}
+
+async function connectTelegram() {
+  try {
+    const res = await $fetch<{ url: string }>('/api/telegram/link', { method: 'POST', body: { name: telegramName.value || 'Telegram', group: telegramGroup.value } })
+    telegramLink.value = res.url
+  }
+  catch (err) {
+    toast.add({ title: t('channel.addFailed'), description: errorText(err), color: 'error' })
+  }
+}
+
+async function test(id: string) {
+  testing.value = id
+  try {
+    const res = await $fetch<{ ok: boolean, error: string | null }>(`/api/channels/${id}/test`, { method: 'POST' })
+    toast.add(res.ok ? { title: t('channel.testOk'), color: 'success' } : { title: t('channel.testFailed'), description: res.error ?? undefined, color: 'error' })
+    await refresh()
+  }
+  finally {
+    testing.value = null
+  }
+}
+
+async function patch(id: string, body: Record<string, unknown>) {
+  await $fetch(`/api/channels/${id}`, { method: 'PATCH', body })
+  await refresh()
+}
+
+async function remove(id: string) {
+  await $fetch(`/api/channels/${id}`, { method: 'DELETE' })
+  toast.add({ title: t('channel.removed') })
+  await refresh()
+}
+</script>
+
+<template>
+  <div>
+    <AppNav />
+    <h1 class="text-2xl font-semibold tracking-tight">
+      {{ t('channel.title') }}
+    </h1>
+    <p class="mt-1 text-(--ui-text-muted)">
+      {{ t('channel.lead') }}
+    </p>
+
+    <ul
+      v-if="channels?.length"
+      class="mt-6 divide-y divide-(--ui-border) border-y border-(--ui-border)"
+    >
+      <li
+        v-for="c in channels"
+        :key="c.id"
+        class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="font-medium">
+            {{ c.name }}
+            <span class="ml-2 text-sm font-normal text-(--ui-text-muted)">{{ t(`channel.types.${c.type}`) }}</span>
+          </p>
+          <p class="font-mono text-xs text-(--ui-text-muted)">
+            {{ c.hint }}
+          </p>
+          <p
+            v-if="c.disabledAt"
+            class="sev-critical text-sm"
+            style="color: var(--sev)"
+          >
+            {{ t('channel.disabledBecause', { error: c.lastError ?? '' }) }}
+          </p>
+          <p
+            v-else-if="c.lastSuccessAt"
+            class="text-xs text-(--ui-text-dimmed)"
+          >
+            {{ t('channel.lastSuccess', { when: dateTime(c.lastSuccessAt) }) }}
+          </p>
+        </div>
+        <USwitch
+          :model-value="c.heartbeat"
+          :label="t('channel.heartbeat')"
+          @update:model-value="(v) => patch(c.id, { heartbeat: v })"
+        />
+        <div class="flex gap-2">
+          <UButton
+            v-if="c.disabledAt"
+            size="sm"
+            color="neutral"
+            variant="outline"
+            @click="patch(c.id, { enable: true })"
+          >
+            {{ t('channel.enable') }}
+          </UButton>
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            :loading="testing === c.id"
+            @click="test(c.id)"
+          >
+            {{ t('channel.test') }}
+          </UButton>
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="ghost"
+            @click="remove(c.id)"
+          >
+            {{ t('channel.remove') }}
+          </UButton>
+        </div>
+      </li>
+    </ul>
+
+    <section
+      aria-labelledby="add-title"
+      class="mt-10"
+    >
+      <h2
+        id="add-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('channel.addTitle') }}
+      </h2>
+      <form
+        class="mt-4 grid items-start gap-4 sm:grid-cols-[10rem_1fr]"
+        @submit.prevent="add"
+      >
+        <UFormField
+          :label="t('channel.type')"
+          name="type"
+        >
+          <USelect
+            v-model="form.type"
+            :items="typeOptions"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('channel.name')"
+          name="name"
+        >
+          <UInput
+            v-model="form.name"
+            class="w-full"
+            maxlength="80"
+            :placeholder="t(`channel.types.${form.type}`)"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('channel.url')"
+          name="url"
+          class="sm:col-span-2"
+          :help="t(`channel.urlHelp.${form.type}`)"
+          required
+        >
+          <UInput
+            v-model="form.url"
+            type="url"
+            class="w-full"
+            autocomplete="off"
+            required
+          />
+        </UFormField>
+        <div class="sm:col-span-2">
+          <UCheckbox
+            v-model="form.heartbeat"
+            :label="t('channel.heartbeat')"
+            :description="t('channel.heartbeatHelp')"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <UButton
+            type="submit"
+            :loading="adding"
+          >
+            {{ t('channel.add') }}
+          </UButton>
+        </div>
+      </form>
+      <div
+        v-if="createdSecret"
+        role="status"
+        class="mt-4 border border-(--ui-border) bg-(--ui-bg-elevated) p-4 text-sm"
+      >
+        <p class="font-medium">
+          {{ t('channel.secretTitle') }}
+        </p>
+        <p class="text-(--ui-text-muted)">
+          {{ t('channel.secretBody') }}
+        </p>
+        <code class="mt-2 block font-mono text-xs break-all">{{ createdSecret }}</code>
+      </div>
+    </section>
+
+    <section
+      v-if="telegramEnabled"
+      aria-labelledby="telegram-title"
+      class="mt-10"
+    >
+      <h2
+        id="telegram-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('channel.telegramTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('channel.telegramBody') }}
+      </p>
+      <div class="mt-4 grid items-start gap-4 sm:grid-cols-[1fr_auto_auto]">
+        <UFormField
+          :label="t('channel.name')"
+          name="telegramName"
+        >
+          <UInput
+            v-model="telegramName"
+            class="w-full"
+            maxlength="80"
+          />
+        </UFormField>
+        <div class="flex min-h-[2.25rem] items-center sm:mt-6">
+          <UCheckbox
+            v-model="telegramGroup"
+            :label="t('channel.telegramGroup')"
+          />
+        </div>
+        <div class="sm:pt-6">
+          <UButton @click="connectTelegram">
+            {{ t('channel.telegramConnect') }}
+          </UButton>
+        </div>
+      </div>
+      <p
+        v-if="telegramLink"
+        role="status"
+        class="mt-3 text-sm"
+      >
+        {{ t('channel.telegramOpen') }}
+        <a
+          :href="telegramLink"
+          target="_blank"
+          rel="noopener"
+          class="font-mono underline break-all"
+        >{{ telegramLink }}</a>
+      </p>
+    </section>
+  </div>
+</template>

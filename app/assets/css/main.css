@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* Paper and ink: a printed security bulletin, not a dashboard. */
+:root {
+  --ui-bg: #f5f3ee;
+  --ui-bg-muted: #ece9e1;
+  --ui-bg-elevated: #fbfaf7;
+  --ui-border: #d9d4c7;
+  --ui-text: #1b1a17;
+  --ui-text-muted: #5d594f;
+  --ui-text-dimmed: #6e6a60;
+  --ui-primary: #1b1a17;
+}
+
+.dark {
+  --ui-bg: #15140f;
+  --ui-bg-muted: #1f1d17;
+  --ui-bg-elevated: #1b1a14;
+  --ui-border: #39362d;
+  --ui-text: #ece8dc;
+  --ui-text-muted: #b5b0a2;
+  --ui-text-dimmed: #9a9587;
+  --ui-primary: #ece8dc;
+}
+
+.sev-critical { --sev: #a3241b; }
+.sev-high { --sev: #9c4614; }
+.sev-medium { --sev: #8a6a0b; }
+.sev-low { --sev: #4b6b3c; }
+.sev-none { --sev: #6e6a60; }
+.dark .sev-critical { --sev: #f08a7e; }
+.dark .sev-high { --sev: #f0a76e; }
+.dark .sev-medium { --sev: #e3c25c; }
+.dark .sev-low { --sev: #9cc48a; }
+.dark .sev-none { --sev: #a8a395; }

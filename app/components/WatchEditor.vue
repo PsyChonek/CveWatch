@@ -1,0 +1,523 @@
+<script setup lang="ts">
+import { suggestionsFor } from '~~/shared/aliases'
+import { defaultFilters, ecosystems } from '~~/shared/types'
+import type { Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
+import type { CveListItem } from '~/components/CveList.vue'
+
+interface EditableRule {
+  key: number
+  type: WatchRule['type']
+  value: string
+  vendor: string
+  product: string
+  ecosystem: Ecosystem
+  name: string
+}
+
+export interface WatchModel {
+  id?: string
+  name: string
+  enabled: boolean
+  rules: WatchRule[]
+  filters: WatchFilters
+  mode: 'instant' | 'daily'
+  digestHour: number
+  channelIds: string[]
+}
+
+const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
+const { t } = useI18n()
+const localePath = useLocalePath()
+const toast = useToast()
+
+const { data: channels } = await useFetch('/api/channels')
+
+let nextKey = 1
+function toEditable(rule: WatchRule): EditableRule {
+  return {
+    key: nextKey++,
+    type: rule.type,
+    value: rule.type === 'keyword' || rule.type === 'repo' ? rule.value : '',
+    vendor: rule.type === 'product' ? rule.vendor ?? '' : '',
+    product: rule.type === 'product' ? rule.product : '',
+    ecosystem: rule.type === 'package' ? rule.ecosystem : 'npm',
+    name: rule.type === 'package' ? rule.name : '',
+  }
+}
+
+function toRule(r: EditableRule): WatchRule | null {
+  switch (r.type) {
+    case 'keyword': return r.value.trim().length >= 2 ? { type: 'keyword', value: r.value.trim() } : null
+    case 'repo': return /^[\w.-]+\/[\w.-]+$/.test(r.value.trim()) ? { type: 'repo', value: r.value.trim().toLowerCase() } : null
+    case 'product': return r.product.trim().length >= 2 ? { type: 'product', product: r.product.trim(), ...(r.vendor.trim() ? { vendor: r.vendor.trim() } : {}) } : null
+    case 'package': return r.name.trim() ? { type: 'package', ecosystem: r.ecosystem, name: r.name.trim() } : null
+  }
+}
+
+const name = ref(props.initial?.name ?? '')
+const enabled = ref(props.initial?.enabled ?? true)
+const rules = ref<EditableRule[]>((props.initial?.rules ?? []).map(toEditable))
+const filters = reactive<WatchFilters>({ ...defaultFilters, ...props.initial?.filters })
+const excludeText = ref(filters.exclude.join(', '))
+const mode = ref<'instant' | 'daily'>(props.initial?.mode ?? 'instant')
+const digestHour = ref(props.initial?.digestHour ?? 7)
+const channelIds = ref<string[]>(props.initial?.channelIds ?? [])
+const quickTerm = ref('')
+const suggestions = ref<WatchRule[]>([])
+const saving = ref(false)
+const confirmDelete = ref(false)
+
+if (props.initialTerm) {
+  rules.value.push(toEditable({ type: 'keyword', value: props.initialTerm.slice(0, 100) }))
+  if (!name.value) name.value = props.initialTerm.slice(0, 80)
+}
+if (!props.initial && channels.value) channelIds.value = channels.value.filter(c => !c.disabledAt).map(c => c.id)
+
+const typeOptions = computed(() => [
+  { label: t('rule.keyword'), value: 'keyword' },
+  { label: t('rule.product'), value: 'product' },
+  { label: t('rule.package'), value: 'package' },
+  { label: t('rule.repo'), value: 'repo' },
+])
+const ecosystemOptions = ecosystems.map(e => ({ label: e, value: e }))
+const cvssOptions = computed(() => [
+  { label: t('filter.anyScore'), value: -1 },
+  { label: '4.0+', value: 4 },
+  { label: '7.0+', value: 7 },
+  { label: '9.0+', value: 9 },
+])
+const epssOptions = computed(() => [
+  { label: t('filter.anyEpss'), value: -1 },
+  { label: '1%+', value: 0.01 },
+  { label: '10%+', value: 0.1 },
+  { label: '50%+', value: 0.5 },
+])
+const hourOptions = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, '0')}:00 UTC`, value: h }))
+
+const minCvss = computed({
+  get: () => filters.minCvss ?? -1,
+  set: (v: number) => { filters.minCvss = v < 0 ? null : v },
+})
+const minEpss = computed({
+  get: () => filters.minEpss ?? -1,
+  set: (v: number) => { filters.minEpss = v < 0 ? null : v },
+})
+
+const cleanRules = computed(() => rules.value.map(toRule).filter((r): r is WatchRule => r !== null))
+const cleanFilters = computed<WatchFilters>(() => ({
+  ...filters,
+  exclude: excludeText.value.split(',').map(s => s.trim()).filter(s => s.length >= 2).slice(0, 50),
+}))
+
+function addRule(rule: WatchRule) {
+  const key = JSON.stringify(rule)
+  if (cleanRules.value.some(r => JSON.stringify(r) === key)) return
+  rules.value.push(toEditable(rule))
+}
+
+function addQuick() {
+  const term = quickTerm.value.trim()
+  if (term.length < 2) return
+  addRule({ type: 'keyword', value: term })
+  suggestions.value = suggestionsFor(term).filter(s => !(s.type === 'keyword' && s.value.toLowerCase() === term.toLowerCase()))
+  quickTerm.value = ''
+}
+
+function describe(rule: WatchRule): string {
+  switch (rule.type) {
+    case 'keyword': return `${t('rule.keyword')}: ${rule.value}`
+    case 'product': return `${t('rule.product')}: ${rule.vendor ? `${rule.vendor} / ` : ''}${rule.product}`
+    case 'package': return `${t('rule.package')}: ${rule.ecosystem}:${rule.name}`
+    case 'repo': return `${t('rule.repo')}: ${rule.value}`
+  }
+}
+
+// Live preview of what the watch would have caught in the last 30 days.
+const preview = ref<{ total: number, items: CveListItem[] } | null>(null)
+const previewLoading = ref(false)
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+watch([cleanRules, cleanFilters], () => {
+  clearTimeout(previewTimer)
+  if (!cleanRules.value.length) {
+    preview.value = null
+    return
+  }
+  previewTimer = setTimeout(async () => {
+    previewLoading.value = true
+    try {
+      preview.value = await $fetch('/api/watches/preview', { method: 'POST', body: { rules: cleanRules.value, filters: cleanFilters.value, days: 30 } })
+    }
+    catch {
+      preview.value = null
+    }
+    finally {
+      previewLoading.value = false
+    }
+  }, 500)
+}, { deep: true, immediate: import.meta.client })
+
+async function save() {
+  if (!cleanRules.value.length) {
+    toast.add({ title: t('watch.needRule'), color: 'error' })
+    return
+  }
+  saving.value = true
+  const body = {
+    name: name.value.trim() || cleanRules.value.map(describe)[0]!.slice(0, 80),
+    enabled: enabled.value,
+    rules: cleanRules.value,
+    filters: cleanFilters.value,
+    mode: mode.value,
+    digestHour: digestHour.value,
+    channelIds: channelIds.value,
+  }
+  try {
+    const saved = props.initial?.id
+      ? await $fetch<{ id: string }>(`/api/watches/${props.initial.id}`, { method: 'PUT', body })
+      : await $fetch<{ id: string }>('/api/watches', { method: 'POST', body })
+    toast.add({ title: t('watch.saved'), color: 'success' })
+    if (!props.initial?.id) await navigateTo(localePath(`/app/watches/${saved.id}`))
+  }
+  catch (err) {
+    const message = (err as { data?: { statusMessage?: string } }).data?.statusMessage
+    toast.add({ title: t('watch.saveFailed'), description: message, color: 'error' })
+  }
+  finally {
+    saving.value = false
+  }
+}
+
+async function remove() {
+  if (!props.initial?.id) return
+  await $fetch(`/api/watches/${props.initial.id}`, { method: 'DELETE' })
+  toast.add({ title: t('watch.deleted') })
+  await navigateTo(localePath('/app'))
+}
+</script>
+
+<template>
+  <form
+    class="space-y-10"
+    @submit.prevent="save"
+  >
+    <section class="grid items-start gap-4 sm:grid-cols-[1fr_auto]">
+      <UFormField
+        :label="t('watch.name')"
+        name="name"
+        :help="t('watch.nameHelp')"
+      >
+        <UInput
+          v-model="name"
+          class="w-full"
+          maxlength="80"
+        />
+      </UFormField>
+      <div class="flex min-h-[3.75rem] items-center sm:pt-6">
+        <USwitch
+          v-model="enabled"
+          :label="t('watch.enabled')"
+        />
+      </div>
+    </section>
+
+    <section aria-labelledby="rules-title">
+      <h2
+        id="rules-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('watch.rulesTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('watch.rulesHelp') }}
+      </p>
+
+      <div class="mt-4 grid items-start gap-3 sm:grid-cols-[1fr_auto]">
+        <UFormField
+          :label="t('watch.quickAdd')"
+          name="quick"
+          :help="t('watch.quickHelp')"
+        >
+          <UInput
+            v-model="quickTerm"
+            class="w-full"
+            autocomplete="off"
+            @keydown.enter.prevent="addQuick"
+          />
+        </UFormField>
+        <div class="sm:pt-6">
+          <UButton
+            color="neutral"
+            variant="outline"
+            @click="addQuick"
+          >
+            {{ t('watch.add') }}
+          </UButton>
+        </div>
+      </div>
+
+      <div
+        v-if="suggestions.length"
+        class="mt-3 border border-(--ui-border) bg-(--ui-bg-elevated) p-3 text-sm"
+        aria-live="polite"
+      >
+        <p class="font-medium">
+          {{ t('watch.suggestTitle') }}
+        </p>
+        <p class="text-(--ui-text-muted)">
+          {{ t('watch.suggestBody') }}
+        </p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <UButton
+            v-for="s in suggestions"
+            :key="JSON.stringify(s)"
+            size="xs"
+            color="neutral"
+            variant="outline"
+            @click="addRule(s); suggestions = suggestions.filter(x => x !== s)"
+          >
+            + {{ describe(s) }}
+          </UButton>
+        </div>
+      </div>
+
+      <ul class="mt-4 space-y-3">
+        <li
+          v-for="(r, index) in rules"
+          :key="r.key"
+          class="grid items-start gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]"
+        >
+          <USelect
+            v-model="r.type"
+            :items="typeOptions"
+            :aria-label="t('rule.type')"
+          />
+          <template v-if="r.type === 'keyword'">
+            <UInput
+              v-model="r.value"
+              class="sm:col-span-2"
+              :aria-label="t('rule.keyword')"
+              :placeholder="t('rule.keywordPlaceholder')"
+            />
+          </template>
+          <template v-else-if="r.type === 'repo'">
+            <UInput
+              v-model="r.value"
+              class="sm:col-span-2"
+              :aria-label="t('rule.repo')"
+              placeholder="keycloak/keycloak"
+            />
+          </template>
+          <template v-else-if="r.type === 'product'">
+            <UInput
+              v-model="r.vendor"
+              :aria-label="t('rule.vendor')"
+              :placeholder="t('rule.vendorPlaceholder')"
+            />
+            <UInput
+              v-model="r.product"
+              :aria-label="t('rule.product')"
+              :placeholder="t('rule.productPlaceholder')"
+            />
+          </template>
+          <template v-else>
+            <USelect
+              v-model="r.ecosystem"
+              :items="ecosystemOptions"
+              :aria-label="t('rule.ecosystem')"
+            />
+            <UInput
+              v-model="r.name"
+              :aria-label="t('rule.packageName')"
+              placeholder="lodash"
+            />
+          </template>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            :aria-label="t('rule.remove')"
+            @click="rules.splice(index, 1)"
+          />
+        </li>
+      </ul>
+      <UButton
+        class="mt-3"
+        size="sm"
+        color="neutral"
+        variant="outline"
+        @click="rules.push(toEditable({ type: 'keyword', value: '' }))"
+      >
+        {{ t('watch.addRow') }}
+      </UButton>
+    </section>
+
+    <section aria-labelledby="filters-title">
+      <h2
+        id="filters-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('watch.filtersTitle') }}
+      </h2>
+      <div class="mt-4 grid items-start gap-4 sm:grid-cols-3">
+        <UFormField
+          :label="t('filter.minCvss')"
+          name="minCvss"
+        >
+          <USelect
+            v-model="minCvss"
+            :items="cvssOptions"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('filter.minEpss')"
+          name="minEpss"
+          :help="t('filter.minEpssHelp')"
+        >
+          <USelect
+            v-model="minEpss"
+            :items="epssOptions"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('filter.exclude')"
+          name="exclude"
+          :help="t('filter.excludeHelp')"
+        >
+          <UInput
+            v-model="excludeText"
+            class="w-full"
+          />
+        </UFormField>
+      </div>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <UCheckbox
+          v-model="filters.includeUnscored"
+          :label="t('filter.includeUnscored')"
+          :description="t('filter.includeUnscoredHelp')"
+        />
+        <UCheckbox
+          v-model="filters.kevOnly"
+          :label="t('filter.kevOnly')"
+        />
+        <UCheckbox
+          v-model="filters.notifyKev"
+          :label="t('filter.notifyKev')"
+          :description="t('filter.notifyKevHelp')"
+        />
+        <UCheckbox
+          v-model="filters.notifyReleases"
+          :label="t('filter.notifyReleases')"
+          :description="t('filter.notifyReleasesHelp')"
+        />
+      </div>
+    </section>
+
+    <section aria-labelledby="delivery-title">
+      <h2
+        id="delivery-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('watch.deliveryTitle') }}
+      </h2>
+      <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+        <URadioGroup
+          v-model="mode"
+          :legend="t('watch.mode')"
+          :items="[{ label: t('watch.modeInstant'), value: 'instant' }, { label: t('watch.modeDaily'), value: 'daily' }]"
+        />
+        <UFormField
+          v-if="mode === 'daily'"
+          :label="t('watch.digestHour')"
+          name="digestHour"
+        >
+          <USelect
+            v-model="digestHour"
+            :items="hourOptions"
+            class="w-full"
+          />
+        </UFormField>
+      </div>
+      <fieldset class="mt-4">
+        <legend class="text-sm font-medium">
+          {{ t('watch.channels') }}
+        </legend>
+        <p
+          v-if="channels && !channels.length"
+          class="mt-1 text-sm text-(--ui-text-muted)"
+        >
+          {{ t('watch.noChannels') }}
+          <NuxtLink
+            :to="localePath('/app/channels')"
+            class="underline"
+          >{{ t('app.addChannel') }}</NuxtLink>
+        </p>
+        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+          <UCheckbox
+            v-for="c in channels ?? []"
+            :key="c.id"
+            :model-value="channelIds.includes(c.id)"
+            :label="c.name"
+            :description="`${t(`channel.types.${c.type}`)}${c.disabledAt ? ` - ${t('channel.disabled')}` : ''}`"
+            @update:model-value="(v) => channelIds = v ? [...channelIds, c.id] : channelIds.filter(id => id !== c.id)"
+          />
+        </div>
+      </fieldset>
+    </section>
+
+    <div class="flex flex-wrap gap-3">
+      <UButton
+        type="submit"
+        :loading="saving"
+      >
+        {{ t('watch.save') }}
+      </UButton>
+      <template v-if="initial?.id">
+        <UButton
+          v-if="!confirmDelete"
+          color="neutral"
+          variant="outline"
+          @click="confirmDelete = true"
+        >
+          {{ t('watch.delete') }}
+        </UButton>
+        <UButton
+          v-else
+          color="error"
+          @click="remove"
+        >
+          {{ t('watch.confirmDelete') }}
+        </UButton>
+      </template>
+    </div>
+
+    <section
+      aria-labelledby="preview-title"
+      aria-live="polite"
+    >
+      <h2
+        id="preview-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('watch.previewTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        <template v-if="previewLoading">
+          {{ t('common.loading') }}
+        </template>
+        <template v-else-if="preview">
+          {{ t('watch.previewCount', { count: preview.total }) }}
+        </template>
+        <template v-else>
+          {{ t('watch.previewEmpty') }}
+        </template>
+      </p>
+      <CveList
+        v-if="preview?.items.length"
+        class="mt-3"
+        :items="preview.items.slice(0, 25)"
+      />
+    </section>
+  </form>
+</template>

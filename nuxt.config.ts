@@ -1,0 +1,128 @@
+export default defineNuxtConfig({
+
+  modules: [
+    '@nuxt/eslint',
+    '@nuxt/ui',
+    '@nuxtjs/i18n',
+    'nuxt-auth-utils',
+    'nuxt-security',
+  ],
+  devtools: { enabled: true },
+
+  app: {
+    head: {
+      htmlAttrs: { lang: 'en' },
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      meta: [{ name: 'theme-color', content: '#f5f3ee' }],
+    },
+  },
+
+  css: ['~/assets/css/main.css'],
+
+  runtimeConfig: {
+    databaseUrl: '',
+    // 32-byte key, base64. Encrypts channel secrets (webhook URLs, chat ids) at rest.
+    encryptionKey: '',
+    // Optional. Raises the GitHub REST rate limit for the advisory source.
+    githubToken: '',
+    telegramBotToken: '',
+    telegramWebhookSecret: '',
+    // Optional Slack/Discord webhook that gets source-stale and error alerts.
+    adminAlertWebhook: '',
+    sentryDsn: '',
+    logLevel: 'info',
+    backfillDays: 14,
+    // Set to false to run the web app without the ingest/dispatch jobs.
+    jobsEnabled: true,
+    // Session cookies are sealed with NUXT_APP_SECRET.
+    session: {
+      name: 'cvewatch-session',
+      maxAge: 60 * 60 * 24 * 30,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax' as const,
+        secure: process.env.NODE_ENV === 'production',
+      },
+    },
+    oauth: {
+      github: { clientId: '', clientSecret: '' },
+      google: { clientId: '', clientSecret: '' },
+    },
+    public: {
+      siteUrl: 'http://localhost:3000',
+      devLogin: false,
+      telegramBotUsername: '',
+      analytics: {
+        // Cookieless analytics script (Plausible/Umami). Empty means off.
+        src: '',
+        siteId: '',
+      },
+    },
+  },
+
+  routeRules: {
+    '/app/**': { headers: { 'X-Robots-Tag': 'noindex' } },
+    '/cs/app/**': { headers: { 'X-Robots-Tag': 'noindex' } },
+    '/auth/**': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
+    '/api/telegram/webhook': { security: { rateLimiter: false } },
+  },
+  compatibilityDate: '2026-12-01',
+
+  nitro: {
+    experimental: { tasks: true },
+    scheduledTasks: {
+      '*/5 * * * *': ['ingest:cvelist', 'dispatch:retry'],
+      '*/10 * * * *': ['ingest:ghsa', 'ingest:releases'],
+      '15 * * * *': ['ingest:kev'],
+      '40 7 * * *': ['ingest:epss'],
+      '*/15 * * * *': ['dispatch:digest', 'health:check'],
+      '0 8 * * 1': ['dispatch:heartbeat'],
+      '20 3 * * *': ['maintenance:prune'],
+    },
+  },
+
+  typescript: {
+    strict: true,
+  },
+
+  eslint: {
+    config: { stylistic: true },
+  },
+
+  i18n: {
+    defaultLocale: 'en',
+    strategy: 'prefix_except_default',
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+    locales: [
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
+      { code: 'cs', language: 'cs-CZ', name: 'Čeština', file: 'cs.json' },
+    ],
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'cvewatch-locale',
+      redirectOn: 'root',
+    },
+  },
+
+  security: {
+    headers: {
+      contentSecurityPolicy: {
+        'img-src': ['\'self\'', 'data:', 'https://avatars.githubusercontent.com', 'https://lh3.googleusercontent.com'],
+        'script-src': ['\'self\'', '\'nonce-{{nonce}}\'', '\'strict-dynamic\'', 'https:'],
+        'connect-src': ['\'self\'', 'https:'],
+      },
+      crossOriginEmbedderPolicy: false,
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      strictTransportSecurity: { maxAge: 31536000, includeSubdomains: true },
+    },
+    rateLimiter: {
+      tokensPerInterval: 300,
+      interval: 300000,
+    },
+    // Request size guard: watches and channels are small JSON documents.
+    requestSizeLimiter: {
+      maxRequestSizeInBytes: 64000,
+      maxUploadFileRequestInBytes: 64000,
+    },
+  },
+})

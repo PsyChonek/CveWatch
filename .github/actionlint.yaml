@@ -1,0 +1,3 @@
+# No self-hosted runners on this public repo; listed only so actionlint knows the hosted ARM label.
+self-hosted-runner:
+  labels: []

@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# Nightly database dump, run from cron on the server:
+#   15 2 * * * /opt/cvewatch/backup.sh >> /opt/cvewatch/backups/backup.log 2>&1
+# Keeps 14 daily dumps in /opt/cvewatch/backups. Copying them off the host is a separate step (see AGENTS.md).
+set -eu
+cd "$(dirname "$0")"
+mkdir -p backups
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+docker compose exec -T db pg_dump -U cvewatch -d cvewatch -Fc > "backups/cvewatch-$stamp.dump.tmp"
+mv "backups/cvewatch-$stamp.dump.tmp" "backups/cvewatch-$stamp.dump"
+find backups -name 'cvewatch-*.dump' -mtime +14 -delete
+echo "$(date -u +%FT%TZ) backup ok: cvewatch-$stamp.dump ($(wc -c < "backups/cvewatch-$stamp.dump") bytes)"

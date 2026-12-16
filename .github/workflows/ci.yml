@@ -1,0 +1,77 @@
+name: CI
+
+# Public repo: GitHub-hosted runners only. Never point this at a self-hosted runner,
+# a fork PR would run arbitrary code on it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      # A malformed workflow produces a run with no jobs and an error only the web UI shows.
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12
+
+      - run: pnpm check
+      - run: pnpm build
+
+  authz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cvewatch
+          POSTGRES_PASSWORD: cvewatch
+          POSTGRES_DB: cvewatch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cvewatch -d cvewatch"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+
+      # Dev login only exists outside production builds, so the two-account test runs against nuxt dev.
+      - name: Start the app
+        run: |
+          {
+            echo "NUXT_DATABASE_URL=postgres://cvewatch:cvewatch@127.0.0.1:5432/cvewatch"
+            echo "NUXT_APP_SECRET=$(openssl rand -base64 32)"
+            echo "NUXT_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+            echo "NUXT_PUBLIC_DEV_LOGIN=true"
+            echo "NUXT_JOBS_ENABLED=false"
+          } > .env
+          nohup pnpm dev --port 3000 > dev.log 2>&1 &
+          for _ in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/health > /dev/null 2>&1; then echo up; exit 0; fi
+            sleep 2
+          done
+          echo "app did not start"; tail -100 dev.log; exit 1
+
+      - name: Two-account authorization test
+        env:
+          CVEWATCH_TEST_URL: http://127.0.0.1:3000
+        run: pnpm test:db
+
+      - name: App log
+        if: failure()
+        run: tail -200 dev.log

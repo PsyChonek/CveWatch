@@ -1,0 +1,11 @@
+node_modules
+.nuxt
+.output
+.data
+.git
+.github
+.env
+.env.*
+coverage
+deploy
+*.log

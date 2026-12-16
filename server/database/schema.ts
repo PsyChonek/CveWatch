@@ -1,0 +1,161 @@
+import { sql } from 'drizzle-orm'
+import {
+  boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
+} from 'drizzle-orm/pg-core'
+import type { AffectedEntry, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
+
+const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+
+export const users = pgTable('users', {
+  id: id(),
+  provider: text('provider').notNull(),
+  providerId: text('provider_id').notNull(),
+  name: text('name').notNull(),
+  avatarUrl: text('avatar_url'),
+  createdAt: createdAt(),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId)])
+
+export const channelType = pgEnum('channel_type', ['slack', 'discord', 'teams', 'telegram', 'webhook'])
+
+export const channels = pgTable('channels', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: channelType('type').notNull(),
+  name: text('name').notNull(),
+  // AES-GCM encrypted JSON (webhook URL, Telegram chat id, signing secret).
+  secret: text('secret').notNull(),
+  // Non-secret hint shown in the UI, e.g. "hooks.slack.com/...a1b2".
+  hint: text('hint').notNull(),
+  heartbeat: boolean('heartbeat').notNull().default(false),
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+  lastErrorAt: timestamp('last_error_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [index('channels_user_idx').on(t.userId)])
+
+export const watchMode = pgEnum('watch_mode', ['instant', 'daily'])
+
+export const watches = pgTable('watches', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  enabled: boolean('enabled').notNull().default(true),
+  rules: jsonb('rules').$type<WatchRule[]>().notNull(),
+  filters: jsonb('filters').$type<WatchFilters>().notNull(),
+  mode: watchMode('mode').notNull().default('instant'),
+  // UTC hour for the daily digest.
+  digestHour: integer('digest_hour').notNull().default(7),
+  lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('watches_user_idx').on(t.userId)])
+
+export const watchChannels = pgTable('watch_channels', {
+  watchId: uuid('watch_id').notNull().references(() => watches.id, { onDelete: 'cascade' }),
+  channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
+}, t => [primaryKey({ columns: [t.watchId, t.channelId] })])
+
+export const cves = pgTable('cves', {
+  id: text('id').primaryKey(),
+  state: text('state').notNull(),
+  title: text('title'),
+  description: text('description').notNull().default(''),
+  assigner: text('assigner'),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+  cvssScore: real('cvss_score'),
+  cvssSeverity: text('cvss_severity'),
+  cvssVector: text('cvss_vector'),
+  cwes: text('cwes').array().notNull().default(sql`'{}'::text[]`),
+  affected: jsonb('affected').$type<AffectedEntry[]>().notNull().default([]),
+  cpes: text('cpes').array().notNull().default(sql`'{}'::text[]`),
+  packages: jsonb('packages').$type<PackageRef[]>().notNull().default([]),
+  // Packages from GitHub advisories, kept apart so a CVE record update does not drop them.
+  ghsaPackages: jsonb('ghsa_packages').$type<PackageRef[]>().notNull().default([]),
+  references: jsonb('references').$type<CveReference[]>().notNull().default([]),
+  // Lower-cased text the matcher and the SQL prefilter search in.
+  haystack: text('haystack').notNull().default(''),
+  kevAddedAt: date('kev_added_at'),
+  kevDueDate: date('kev_due_date'),
+  kevRansomware: boolean('kev_ransomware'),
+  epss: real('epss'),
+  epssPercentile: real('epss_percentile'),
+  ghsaIds: text('ghsa_ids').array().notNull().default(sql`'{}'::text[]`),
+  ingestedAt: timestamp('ingested_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  index('cves_published_idx').on(t.publishedAt),
+  index('cves_updated_idx').on(t.updatedAt),
+  index('cves_haystack_trgm_idx').using('gin', sql`${t.haystack} gin_trgm_ops`),
+])
+
+export const releases = pgTable('releases', {
+  id: id(),
+  repo: text('repo').notNull(),
+  tag: text('tag').notNull(),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  cveIds: text('cve_ids').array().notNull().default(sql`'{}'::text[]`),
+  summary: text('summary').notNull().default(''),
+  ingestedAt: timestamp('ingested_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('releases_repo_tag_uq').on(t.repo, t.tag)])
+
+export const alertKind = pgEnum('alert_kind', ['cve', 'kev', 'release'])
+
+// One alert per watch and subject: a CVE notifies once when it first matches,
+// once more when CISA adds it to KEV, and a release notifies once per tag.
+export const alerts = pgTable('alerts', {
+  id: id(),
+  watchId: uuid('watch_id').notNull().references(() => watches.id, { onDelete: 'cascade' }),
+  kind: alertKind('kind').notNull(),
+  subjectKey: text('subject_key').notNull(),
+  cveId: text('cve_id'),
+  releaseId: uuid('release_id').references(() => releases.id, { onDelete: 'cascade' }),
+  matchedBy: text('matched_by').notNull(),
+  digest: boolean('digest').notNull().default(false),
+  digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('alerts_watch_subject_uq').on(t.watchId, t.kind, t.subjectKey),
+  index('alerts_created_idx').on(t.createdAt),
+])
+
+export const deliveryStatus = pgEnum('delivery_status', ['pending', 'sent', 'failed'])
+
+export const deliveries = pgTable('deliveries', {
+  id: id(),
+  alertId: uuid('alert_id').notNull().references(() => alerts.id, { onDelete: 'cascade' }),
+  channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
+  status: deliveryStatus('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  lastError: text('last_error'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('deliveries_alert_channel_uq').on(t.alertId, t.channelId),
+  index('deliveries_pending_idx').on(t.status, t.nextAttemptAt),
+])
+
+export const sources = pgTable('sources', {
+  name: text('name').primaryKey(),
+  cursor: text('cursor'),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  lastErrorAt: timestamp('last_error_at', { withTimezone: true }),
+  itemsLastRun: integer('items_last_run').notNull().default(0),
+  staleAlertedAt: timestamp('stale_alerted_at', { withTimezone: true }),
+})
+
+export const telegramLinks = pgTable('telegram_links', {
+  code: text('code').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+})
