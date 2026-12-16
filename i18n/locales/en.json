@@ -13,7 +13,10 @@
   "footer": {
     "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
     "privacy": "Privacy",
-    "terms": "Terms"
+    "terms": "Terms",
+    "author": "Made by {name}",
+    "contact": "Contact",
+    "madeWith": "Built with {clusto}"
   },
   "consent": {
     "title": "Analytics",

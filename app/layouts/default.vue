@@ -123,6 +123,25 @@ const analyticsSrc = config.public.analytics.src
             class="hover:text-(--ui-text-highlighted)"
           >GitHub</a>
         </span>
+        <span class="flex w-full flex-wrap gap-x-5 gap-y-2 text-(--ui-text-dimmed)">
+          <span>{{ t('footer.author', { name: 'Daniel Vazač' }) }}</span>
+          <a
+            href="mailto:daniel.vazac@email.cz"
+            class="hover:text-(--ui-text-highlighted)"
+          >{{ t('footer.contact') }}: daniel.vazac@email.cz</a>
+          <i18n-t
+            keypath="footer.madeWith"
+            tag="span"
+            scope="global"
+          >
+            <template #clusto>
+              <a
+                href="https://clusto.app"
+                class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
+              >Clusto</a>
+            </template>
+          </i18n-t>
+        </span>
       </div>
     </footer>
     <ConsentBanner v-if="analyticsSrc" />
