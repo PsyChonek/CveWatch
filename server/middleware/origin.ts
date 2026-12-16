@@ -1,4 +1,5 @@
 import { acceptsBearer, parseBearer } from '../../shared/api-auth'
+import { assertSameOrigin } from '../utils/same-origin'
 
 // CSRF defence for cookie-authenticated mutations: the browser always sends
 // Origin on cross-site POST/PUT/PATCH/DELETE, so it must match our host.
@@ -15,16 +16,5 @@ export default defineEventHandler((event) => {
   if (acceptsBearer(path) && parseBearer(getHeader(event, 'authorization')).present && !getCookie(event, 'cvewatch-session')) return
   const origin = getHeader(event, 'origin') ?? getHeader(event, 'referer')
   if (!origin) throw createError({ statusCode: 403, statusMessage: 'Missing origin' })
-  let host: string
-  try {
-    host = new URL(origin).host
-  }
-  catch {
-    throw createError({ statusCode: 403, statusMessage: 'Bad origin' })
-  }
-  // The Host header, never X-Forwarded-Host: a client can send that one and nginx
-  // sets Host itself.
-  if (host !== getRequestHost(event)) {
-    throw createError({ statusCode: 403, statusMessage: 'Cross-site request blocked' })
-  }
+  assertSameOrigin(event, origin)
 })
