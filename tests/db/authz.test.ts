@@ -25,7 +25,7 @@ function api(cookie: string | null, path: string, init: RequestInit = {}) {
   })
 }
 
-const watchBody = (channelIds: string[]) => JSON.stringify({
+const watchBody = (channelIds: string[], routes: unknown[] = []) => JSON.stringify({
   name: 'authz test',
   enabled: false,
   rules: [{ type: 'keyword', value: 'keycloak' }],
@@ -33,6 +33,7 @@ const watchBody = (channelIds: string[]) => JSON.stringify({
   mode: 'instant',
   digestHour: 7,
   channelIds,
+  routes,
 })
 
 run('two-account authorization', () => {
@@ -78,6 +79,33 @@ run('two-account authorization', () => {
 
   it('refuses to attach another user\'s channel to a watch', async () => {
     expect((await api(bob, '/api/watches', { method: 'POST', body: watchBody([channelId]) })).status).toBe(422)
+  })
+
+  it('keeps channel routes with their owner and refuses routes to channels the watch does not link', async () => {
+    const route = { channelId, conditions: [{ field: 'severity', op: 'gte', value: 'high' }], template: 'secret route text {{id}}' }
+    const saved = await api(alice, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([channelId], [route]) })
+    expect(saved.status).toBe(200)
+    const read = await (await api(alice, `/api/watches/${watchId}`)).json() as { routes: { channelId: string, template: string | null }[] }
+    expect(read.routes).toEqual([expect.objectContaining({ channelId, template: 'secret route text {{id}}' })])
+    // Bob can neither read the routes nor overwrite them.
+    expect((await api(bob, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([], [route]) })).status).toBe(404)
+    const bobList = await (await api(bob, '/api/watches')).text()
+    expect(bobList).not.toContain('secret route text')
+    expect((await api(alice, `/api/watches/${watchId}/alerts`)).status).toBe(200)
+
+    // A route for a channel the watch does not link is a validation error (400); linking someone else's channel is 422. Neither is stored.
+    const bobChannel = await api(bob, '/api/channels', { method: 'POST', body: JSON.stringify({ type: 'slack', name: 'B', url: 'https://hooks.slack.com/services/T111/B111/abc' }) })
+    expect(bobChannel.status).toBe(201)
+    const bobChannelId = (await bobChannel.json()).id as string
+    const foreign = { channelId: bobChannelId, conditions: [], template: 'hijack {{id}}' }
+    expect((await api(alice, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([channelId], [foreign]) })).status).toBe(400)
+    expect((await api(alice, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([channelId, bobChannelId], [foreign]) })).status).toBe(422)
+    const after = await (await api(alice, `/api/watches/${watchId}`)).json() as { routes: { channelId: string }[] }
+    expect(after.routes.map(r => r.channelId)).toEqual([channelId])
+    const unlinked = { channelId: crypto.randomUUID(), conditions: [], template: null }
+    expect((await api(alice, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([channelId], [unlinked]) })).status).toBe(400)
+    // An unknown placeholder is refused at save, not turned into a silently empty message.
+    expect((await api(alice, `/api/watches/${watchId}`, { method: 'PUT', body: watchBody([channelId], [{ channelId, conditions: [], template: '{{nope}}' }]) })).status).toBe(400)
   })
 
   it('blocks cross-site mutations', async () => {

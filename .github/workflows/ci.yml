@@ -73,6 +73,8 @@ jobs:
       - name: Two-account authorization test
         env:
           CVEWATCH_TEST_URL: http://127.0.0.1:3000
+          # Also switches on the direct-database dispatch test (tests/db/dispatch.test.ts).
+          NUXT_DATABASE_URL: postgres://cvewatch:cvewatch@127.0.0.1:5432/cvewatch
         run: pnpm test:db
 
       - name: App log
