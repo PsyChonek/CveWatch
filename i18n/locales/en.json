@@ -369,6 +369,7 @@
     "suggestTitle": "Vendors also file this under other names",
     "suggestBody": "Add these too, or CVEs filed under them will not reach you.",
     "addRow": "Add rule",
+    "versionsHelp": "Versions you run are optional, comma separated. A CVE is skipped only when its data clearly rules out every one of them. If the data is missing or unclear, you still get the alert.",
     "filtersTitle": "Filters",
     "deliveryTitle": "Delivery",
     "mode": "When to send",
@@ -396,6 +397,8 @@
     "productPlaceholder": "Product, for example .net framework",
     "ecosystem": "Ecosystem",
     "packageName": "Package name",
+    "versions": "Versions you run",
+    "versionsPlaceholder": "Versions you run, optional (4.17.20, 4.17.21)",
     "remove": "Remove rule"
   },
   "filter": {
@@ -408,6 +411,14 @@
     "excludeHelp": "Comma separated. A match is dropped if any of these appear.",
     "includeUnscored": "Include CVEs that are not scored yet",
     "includeUnscoredHelp": "Fresh CVEs often arrive before anyone scores them.",
+    "vectorTitle": "How the bug can be attacked",
+    "vectorHelp": "Read from the CVSS vector. A CVE without a vector always passes.",
+    "networkOnly": "Only over the network",
+    "networkOnlyHelp": "Skips local, adjacent and physical attacks.",
+    "noPrivileges": "Only without an account",
+    "noPrivilegesHelp": "Skips CVEs where the attacker must be signed in first.",
+    "noUserInteraction": "Only without a user action",
+    "noUserInteractionHelp": "Skips CVEs where someone must click or open something.",
     "kevOnly": "Only CVEs known to be exploited",
     "notifyKev": "Alert when CISA marks a match as exploited",
     "notifyKevHelp": "Also for older CVEs you have already seen.",
@@ -1048,11 +1059,11 @@
       },
       "rule": {
         "term": "Rule",
-        "body": "One line of a watch: a keyword, a product (optionally with its vendor), a package, or a GitHub repo. A CVE matches when any rule matches. Keywords and products match whole words, so \"iis\" matches \"Microsoft IIS\" but not \"iiscrypt\"."
+        "body": "One line of a watch: a keyword, a product (optionally with its vendor), a package, or a GitHub repo. A CVE matches when any rule matches. Keywords and products match whole words, so \"iis\" matches \"Microsoft IIS\" but not \"iiscrypt\". A product or package rule can list the versions you run, and then a CVE is skipped only when its data clearly rules out every one of them."
       },
       "filter": {
         "term": "Filter",
-        "body": "Cuts the matches down: minimum CVSS, minimum EPSS, exploited only, or exclude terms. A CVE has to match a rule and pass every filter."
+        "body": "Cuts the matches down: minimum CVSS, minimum EPSS, exploited only, how the bug can be attacked (over the network, without an account, without a user action), or exclude terms. A CVE has to match a rule and pass every filter."
       },
       "channel": {
         "term": "Channel",

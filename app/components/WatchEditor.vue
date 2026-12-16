@@ -12,6 +12,8 @@ interface EditableRule {
   product: string
   ecosystem: Ecosystem
   name: string
+  // Versions the user runs, comma separated; product and package rules only.
+  versions: string
 }
 
 export interface WatchModel {
@@ -42,15 +44,23 @@ function toEditable(rule: WatchRule): EditableRule {
     product: rule.type === 'product' ? rule.product : '',
     ecosystem: rule.type === 'package' ? rule.ecosystem : 'npm',
     name: rule.type === 'package' ? rule.name : '',
+    versions: rule.type === 'product' || rule.type === 'package' ? (rule.versions ?? []).join(', ') : '',
   }
 }
 
+// "4.17.20, 4.17.21" to a clean list; the server limits the count and length too.
+function parseVersions(text: string): string[] {
+  return [...new Set(text.split(/[\s,]+/).map(v => v.trim().slice(0, 64)).filter(Boolean))].slice(0, 20)
+}
+
 function toRule(r: EditableRule): WatchRule | null {
+  const versions = parseVersions(r.versions)
+  const withVersions = versions.length ? { versions } : {}
   switch (r.type) {
     case 'keyword': return r.value.trim().length >= 2 ? { type: 'keyword', value: r.value.trim() } : null
     case 'repo': return /^[\w.-]+\/[\w.-]+$/.test(r.value.trim()) ? { type: 'repo', value: r.value.trim().toLowerCase() } : null
-    case 'product': return r.product.trim().length >= 2 ? { type: 'product', product: r.product.trim(), ...(r.vendor.trim() ? { vendor: r.vendor.trim() } : {}) } : null
-    case 'package': return r.name.trim() ? { type: 'package', ecosystem: r.ecosystem, name: r.name.trim() } : null
+    case 'product': return r.product.trim().length >= 2 ? { type: 'product', product: r.product.trim(), ...(r.vendor.trim() ? { vendor: r.vendor.trim() } : {}), ...withVersions } : null
+    case 'package': return r.name.trim() ? { type: 'package', ecosystem: r.ecosystem, name: r.name.trim(), ...withVersions } : null
   }
 }
 
@@ -122,6 +132,8 @@ function addQuick() {
   suggestions.value = suggestionsFor(term).filter(s => !(s.type === 'keyword' && s.value.toLowerCase() === term.toLowerCase()))
   quickTerm.value = ''
 }
+
+const hasVersionRules = computed(() => rules.value.some(r => r.type === 'product' || r.type === 'package'))
 
 function describe(rule: WatchRule): string {
   switch (rule.type) {
@@ -331,7 +343,15 @@ async function remove() {
               placeholder="lodash"
             />
           </template>
+          <UInput
+            v-if="r.type === 'product' || r.type === 'package'"
+            v-model="r.versions"
+            class="sm:col-span-2 sm:col-start-2 sm:row-start-2"
+            :aria-label="t('rule.versions')"
+            :placeholder="t('rule.versionsPlaceholder')"
+          />
           <UButton
+            class="sm:col-start-4 sm:row-start-1"
             color="neutral"
             variant="ghost"
             icon="i-lucide-x"
@@ -340,6 +360,12 @@ async function remove() {
           />
         </li>
       </ul>
+      <p
+        v-if="hasVersionRules"
+        class="mt-2 text-sm text-(--ui-text-muted)"
+      >
+        {{ t('watch.versionsHelp') }}
+      </p>
       <UButton
         class="mt-3"
         size="sm"
@@ -391,7 +417,32 @@ async function remove() {
           />
         </UFormField>
       </div>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+      <fieldset class="mt-4">
+        <legend class="text-sm font-medium">
+          {{ t('filter.vectorTitle') }}
+        </legend>
+        <div class="mt-2 grid items-start gap-3 sm:grid-cols-3">
+          <UCheckbox
+            v-model="filters.networkOnly"
+            :label="t('filter.networkOnly')"
+            :description="t('filter.networkOnlyHelp')"
+          />
+          <UCheckbox
+            v-model="filters.noPrivileges"
+            :label="t('filter.noPrivileges')"
+            :description="t('filter.noPrivilegesHelp')"
+          />
+          <UCheckbox
+            v-model="filters.noUserInteraction"
+            :label="t('filter.noUserInteraction')"
+            :description="t('filter.noUserInteractionHelp')"
+          />
+        </div>
+        <p class="mt-2 text-sm text-(--ui-text-muted)">
+          {{ t('filter.vectorHelp') }}
+        </p>
+      </fieldset>
+      <div class="mt-4 grid items-start gap-3 sm:grid-cols-2">
         <UCheckbox
           v-model="filters.includeUnscored"
           :label="t('filter.includeUnscored')"
