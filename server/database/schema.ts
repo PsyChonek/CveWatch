@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
-import type { AffectedEntry, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
+import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -77,6 +77,7 @@ export const cves = pgTable('cves', {
   // Packages from GitHub advisories, kept apart so a CVE record update does not drop them.
   ghsaPackages: jsonb('ghsa_packages').$type<PackageRef[]>().notNull().default([]),
   references: jsonb('references').$type<CveReference[]>().notNull().default([]),
+  credits: jsonb('credits').$type<CveCredit[]>().notNull().default([]),
   // Lower-cased text the matcher and the SQL prefilter search in.
   haystack: text('haystack').notNull().default(''),
   kevAddedAt: date('kev_added_at'),

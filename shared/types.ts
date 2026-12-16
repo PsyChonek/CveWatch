@@ -48,6 +48,15 @@ export interface PackageRef {
   patched?: string
 }
 
+// Roles from the CVE JSON 5 schema; anything else is stored as "other".
+export const creditTypes = ['finder', 'reporter', 'analyst', 'coordinator', 'remediation developer', 'remediation reviewer', 'remediation verifier', 'tool', 'sponsor', 'other'] as const
+export type CreditType = typeof creditTypes[number]
+
+export interface CveCredit {
+  name: string
+  type: CreditType
+}
+
 export interface CveReference {
   url: string
   tags?: string[]

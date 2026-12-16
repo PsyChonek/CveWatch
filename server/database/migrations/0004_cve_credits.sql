@@ -1,0 +1,1 @@
+ALTER TABLE "cves" ADD COLUMN "credits" jsonb DEFAULT '[]'::jsonb NOT NULL;

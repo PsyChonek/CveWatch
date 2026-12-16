@@ -75,6 +75,7 @@ export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult
         cpes: sql`excluded.cpes`,
         packages: sql`excluded.packages`,
         references: sql`excluded.references`,
+        credits: sql`excluded.credits`,
         haystack: sql`excluded.haystack`,
         ingestedAt: sql`excluded.ingested_at`,
       },

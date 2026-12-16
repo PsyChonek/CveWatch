@@ -29,6 +29,13 @@
       "when": 1797424735341,
       "tag": "0003_vuln_names",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797425521833,
+      "tag": "0004_cve_credits",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { namedVulnsRepo } from '~~/shared/vuln-names'
-import type { AffectedEntry, CveReference, PackageRef } from '~~/shared/types'
+import type { AffectedEntry, CveCredit, CveReference, PackageRef } from '~~/shared/types'
 
 interface CveDetail {
   id: string
@@ -26,13 +26,14 @@ interface CveDetail {
   epssPercentile: number | null
   ghsaIds: string[]
   names: string[]
+  credits: CveCredit[]
 }
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const localePath = useLocalePath()
 const config = useRuntimeConfig()
-const { date, percent } = useFormat()
+const { date, percent, score } = useFormat()
 const id = computed(() => String(route.params.id).toUpperCase())
 
 const { data: cve, error } = await useFetch<CveDetail>(() => `/api/cves/${id.value}`)
@@ -70,6 +71,34 @@ useHead({
     }),
   }],
 })
+
+const cvssVersion = computed(() => cve.value?.cvssVector?.match(/^CVSS:(\d\.\d)/)?.[1] ?? null)
+const cvssValue = computed(() => {
+  const c = cve.value
+  if (!c || c.cvssScore === null) return t('cve.notScored')
+  const key = `severity.${(c.cvssSeverity ?? '').toLowerCase()}`
+  return te(key) ? `${score(c.cvssScore)} ${t(key)}` : score(c.cvssScore)
+})
+
+const cweName = (id: string) => {
+  const key = `cwe.${id.replace(/^CWE-/, '')}`
+  return te(key) ? t(key) : null
+}
+
+// "github.com" plus the reference type tags CVE records use (patch, exploit, ...).
+function referenceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  }
+  catch {
+    return ''
+  }
+}
+function referenceTags(tags?: string[]): string[] {
+  return [...new Set((tags ?? []).map(tag => tag.replace(/^x_refsource_/i, '').toLowerCase()))]
+    .filter(tag => te(`cve.refTag.${tag}`))
+    .map(tag => t(`cve.refTag.${tag}`))
+}
 
 function versionText(versions: string[]): string {
   return versions.map(v => (v === '*' || v === '< *' || v === '<= *') ? t('cve.allVersions') : v).join(', ')
@@ -128,6 +157,25 @@ const watchLink = computed(() => {
       >{{ t('cve.rejected') }}</span>
     </div>
 
+    <dl class="mt-5 grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-4">
+      <StatTile
+        :label="cvssVersion ? t('cve.scoreCvss', { version: cvssVersion }) : 'CVSS'"
+        :value="cvssValue"
+      />
+      <StatTile
+        :label="t('cve.scoreEpss')"
+        :value="cve.epss !== null ? percent(cve.epss) : t('cve.epssPending')"
+      />
+      <StatTile
+        :label="t('cve.scorePercentile')"
+        :value="cve.epssPercentile !== null ? percent(cve.epssPercentile, 0) : t('cve.epssPending')"
+      />
+      <StatTile
+        :label="t('cve.scoreKev')"
+        :value="cve.kevAddedAt ? t('cve.kevSince', { date: date(cve.kevAddedAt) }) : t('cve.kevNo')"
+      />
+    </dl>
+
     <div class="mt-6 grid gap-8 lg:grid-cols-[1fr_18rem]">
       <div class="min-w-0 space-y-8">
         <section>
@@ -154,6 +202,11 @@ const watchLink = computed(() => {
             </template>
           </p>
         </section>
+
+        <CvssBreakdown
+          v-if="cve.cvssVector"
+          :vector="cve.cvssVector"
+        />
 
         <section v-if="cve.affected.length">
           <h2 class="mb-2 text-lg font-semibold">
@@ -202,16 +255,40 @@ const watchLink = computed(() => {
           <h2 class="mb-2 text-lg font-semibold">
             {{ t('cve.references') }}
           </h2>
-          <ul class="space-y-1 text-sm break-all">
+          <ul class="divide-y divide-(--ui-border) border-y border-(--ui-border) text-sm">
             <li
               v-for="r in cve.references"
               :key="r.url"
+              class="py-2"
             >
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="font-medium">{{ referenceHost(r.url) }}</span>
+                <span
+                  v-for="tag in referenceTags(r.tags)"
+                  :key="tag"
+                  class="rounded-sm border border-(--ui-border) px-1.5 text-xs text-(--ui-text-muted)"
+                >{{ tag }}</span>
+              </span>
               <a
                 :href="r.url"
                 rel="nofollow noopener"
-                class="underline underline-offset-4"
+                class="block text-xs break-all text-(--ui-text-muted) underline underline-offset-4 hover:text-(--ui-text-highlighted)"
               >{{ r.url }}</a>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="cve.credits?.length">
+          <h2 class="mb-2 text-lg font-semibold">
+            {{ t('cve.credits') }}
+          </h2>
+          <ul class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            <li
+              v-for="c in cve.credits"
+              :key="`${c.type}-${c.name}`"
+            >
+              <span class="font-medium">{{ c.name }}</span>
+              <span class="text-(--ui-text-muted)"> ({{ t(`cve.creditType.${c.type}`) }})</span>
             </li>
           </ul>
         </section>
@@ -237,27 +314,35 @@ const watchLink = computed(() => {
             </dt>
             <dd>{{ cve.assigner }}</dd>
           </template>
-          <template v-if="cve.epss !== null">
-            <dt class="text-(--ui-text-muted)">
-              EPSS
-            </dt>
-            <dd>{{ percent(cve.epss) }} <span class="text-(--ui-text-muted)">({{ t('cve.percentile', { value: percent(cve.epssPercentile, 0) }) }})</span></dd>
-          </template>
           <template v-if="cve.cwes.length">
             <dt class="text-(--ui-text-muted)">
               CWE
             </dt>
-            <dd class="font-mono">
-              {{ cve.cwes.join(', ') }}
+            <dd>
+              <ul class="space-y-1">
+                <li
+                  v-for="w in cve.cwes"
+                  :key="w"
+                >
+                  <a
+                    v-if="/^CWE-\d+$/.test(w)"
+                    :href="`https://cwe.mitre.org/data/definitions/${w.slice(4)}.html`"
+                    rel="noopener"
+                    class="font-mono underline underline-offset-4"
+                  >{{ w }}</a>
+                  <span
+                    v-else
+                    class="font-mono"
+                  >{{ w }}</span>
+                  <span
+                    v-if="cweName(w)"
+                    class="block text-(--ui-text-muted)"
+                  >{{ cweName(w) }}</span>
+                </li>
+              </ul>
             </dd>
           </template>
         </dl>
-        <p
-          v-if="cve.cvssVector"
-          class="font-mono text-xs break-all text-(--ui-text-muted)"
-        >
-          {{ cve.cvssVector }}
-        </p>
         <div class="border border-(--ui-border) bg-(--ui-bg-elevated) p-4">
           <p class="font-medium">
             {{ t('cve.watchTitle') }}
@@ -286,6 +371,13 @@ const watchLink = computed(() => {
               rel="noopener"
               class="underline underline-offset-4"
             >NVD</a>
+          </li>
+          <li v-if="isCve && cve.epss !== null">
+            <a
+              :href="`https://api.first.org/data/v1/epss?cve=${cve.id}`"
+              rel="noopener"
+              class="underline underline-offset-4"
+            >{{ t('cve.epssData') }}</a>
           </li>
           <li
             v-for="g in cve.ghsaIds"

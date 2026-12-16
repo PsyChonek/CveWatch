@@ -75,13 +75,47 @@
     "packages": "Zasažené balíčky",
     "fixedIn": "opraveno ve verzi",
     "references": "Odkazy",
-    "percentile": "vyšší než u {value} CVE",
     "allVersions": "všechny verze",
     "watchTitle": "Upozornění na tento produkt",
     "watchBody": "Sledujte tento produkt a nové CVE vám přijdou do Slacku, Discordu, Telegramu nebo Teams.",
     "watchButton": "Sledovat produkt",
     "knownAs": "Přezdívka: {names}",
-    "namesSource": "Zdroj"
+    "namesSource": "Zdroj",
+    "scoreCvss": "Skóre CVSS {version}",
+    "notScored": "Bez skóre",
+    "scoreEpss": "Šance zneužití do 30 dní",
+    "scorePercentile": "Percentil EPSS",
+    "scoreKev": "CISA KEV",
+    "kevNo": "Není v katalogu",
+    "kevSince": "Přidáno {date}",
+    "epssPending": "Zatím bez skóre",
+    "credits": "Zásluhy",
+    "epssData": "Data EPSS",
+    "creditType": {
+      "finder": "našel",
+      "reporter": "nahlásil",
+      "analyst": "analýza",
+      "coordinator": "koordinace",
+      "remediation developer": "napsal opravu",
+      "remediation reviewer": "zkontroloval opravu",
+      "remediation verifier": "ověřil opravu",
+      "tool": "nástroj",
+      "sponsor": "sponzor",
+      "other": "jiné"
+    },
+    "refTag": {
+      "patch": "oprava",
+      "vendor-advisory": "bulletin výrobce",
+      "third-party-advisory": "bulletin třetí strany",
+      "exploit": "exploit",
+      "release-notes": "poznámky k vydání",
+      "issue-tracking": "issue",
+      "mitigation": "zmírnění",
+      "technical-description": "technický popis",
+      "confirm": "potvrzení výrobce",
+      "mailing-list": "e-mailová konference",
+      "related": "související"
+    }
   },
   "home": {
     "metaTitle": "CveWatch: upozornění na CVE pro váš stack ve Slacku, Discordu, Telegramu a Teams",
@@ -721,5 +755,111 @@
     "recordCount": "{count} záznamů",
     "names": "Názvy zranitelností",
     "namesNote": "Názvy jako Log4Shell nebo NemesIIS z datasetu Named Vulnerabilities. Datum je poslední kontrola."
+  },
+  "cvss": {
+    "title": "Rozbor CVSS {version}",
+    "metricHead": "Metrika",
+    "valueHead": "Hodnota",
+    "meaningHead": "Co to znamená",
+    "meterNote": "Proužky ukazují, kde hodnota leží mezi nejméně a nejvíc nebezpečnou možností dané metriky.",
+    "metric": {
+      "AV": "Vektor útoku",
+      "AC": "Složitost útoku",
+      "AT": "Předpoklady útoku",
+      "PR": "Potřebná oprávnění",
+      "UI": "Účast uživatele",
+      "S": "Rozsah",
+      "C": "Důvěrnost",
+      "I": "Integrita",
+      "A": "Dostupnost",
+      "VC": "Důvěrnost",
+      "VI": "Integrita",
+      "VA": "Dostupnost",
+      "SC": "Důvěrnost, další systémy",
+      "SI": "Integrita, další systémy",
+      "SA": "Dostupnost, další systémy"
+    },
+    "value": {
+      "AV": {
+        "N": "Síť",
+        "A": "Sousední síť",
+        "L": "Lokální",
+        "P": "Fyzický"
+      },
+      "AC": {
+        "L": "Nízká",
+        "H": "Vysoká"
+      },
+      "AT": {
+        "N": "Žádné",
+        "P": "Existují"
+      },
+      "PR": {
+        "N": "Žádná",
+        "L": "Nízká",
+        "H": "Vysoká"
+      },
+      "UI": {
+        "N": "Žádná",
+        "R": "Nutná",
+        "P": "Pasivní",
+        "A": "Aktivní"
+      },
+      "S": {
+        "U": "Beze změny",
+        "C": "Změněný"
+      },
+      "impact": {
+        "N": "Žádný",
+        "L": "Nízký",
+        "H": "Vysoký"
+      }
+    },
+    "hint": {
+      "AV": {
+        "N": "Lze zaútočit vzdáleně přes síť.",
+        "A": "Útočník musí být ve stejné lokální síti.",
+        "L": "Útočník potřebuje lokální přístup, nebo musí uživatel otevřít soubor.",
+        "P": "Útočník potřebuje fyzický přístup k zařízení."
+      },
+      "AC": {
+        "L": "Nejsou potřeba žádné zvláštní podmínky.",
+        "H": "Funguje jen za podmínek, které útočník neovlivní."
+      },
+      "AT": {
+        "N": "Funguje na výchozí instalaci.",
+        "P": "Vyžaduje konkrétní nastavení nebo načasování."
+      },
+      "PR": {
+        "N": "Není potřeba žádný účet.",
+        "L": "Stačí běžný uživatelský účet.",
+        "H": "Je potřeba administrátorský účet."
+      },
+      "UI": {
+        "N": "Funguje bez přičinění kohokoli.",
+        "R": "Uživatel musí něco udělat, třeba otevřít odkaz.",
+        "P": "Uživateli stačí udělat něco běžného, třeba otevřít stránku.",
+        "A": "Uživatel musí udělat vědomý krok, třeba potvrdit dialog."
+      },
+      "S": {
+        "U": "Škoda zůstane uvnitř zranitelné komponenty.",
+        "C": "Škoda zasáhne i další komponenty."
+      },
+      "C": {
+        "N": "Žádná data neuniknou.",
+        "L": "Část dat unikne.",
+        "H": "Lze přečíst všechna data komponenty."
+      },
+      "I": {
+        "N": "Nic nelze změnit.",
+        "L": "Část dat lze změnit.",
+        "H": "Lze změnit jakákoli data komponenty."
+      },
+      "A": {
+        "N": "Bez výpadku.",
+        "L": "Zpomalení nebo částečná nedostupnost.",
+        "H": "Lze ji úplně vyřadit."
+      }
+    }
   }
 }

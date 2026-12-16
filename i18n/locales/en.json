@@ -75,13 +75,47 @@
     "packages": "Affected packages",
     "fixedIn": "fixed in",
     "references": "References",
-    "percentile": "higher than {value} of CVEs",
     "allVersions": "all versions",
     "watchTitle": "Alerts for this product",
     "watchBody": "Watch this product and get new CVEs for it in Slack, Discord, Telegram or Teams.",
     "watchButton": "Watch this product",
     "knownAs": "Known as {names}",
-    "namesSource": "Source"
+    "namesSource": "Source",
+    "scoreCvss": "CVSS {version} score",
+    "notScored": "Not scored",
+    "scoreEpss": "Exploit chance, next 30 days",
+    "scorePercentile": "EPSS percentile",
+    "scoreKev": "CISA KEV",
+    "kevNo": "Not listed",
+    "kevSince": "Added {date}",
+    "epssPending": "Not scored yet",
+    "credits": "Credits",
+    "epssData": "EPSS data",
+    "creditType": {
+      "finder": "found it",
+      "reporter": "reported it",
+      "analyst": "analysis",
+      "coordinator": "coordination",
+      "remediation developer": "wrote the fix",
+      "remediation reviewer": "reviewed the fix",
+      "remediation verifier": "verified the fix",
+      "tool": "tool",
+      "sponsor": "sponsor",
+      "other": "other"
+    },
+    "refTag": {
+      "patch": "patch",
+      "vendor-advisory": "vendor advisory",
+      "third-party-advisory": "third-party advisory",
+      "exploit": "exploit",
+      "release-notes": "release notes",
+      "issue-tracking": "issue",
+      "mitigation": "mitigation",
+      "technical-description": "technical write-up",
+      "confirm": "vendor confirmation",
+      "mailing-list": "mailing list",
+      "related": "related"
+    }
   },
   "home": {
     "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
@@ -721,5 +755,111 @@
     "recordCount": "{count} records",
     "names": "Vulnerability names",
     "namesNote": "Names like Log4Shell or NemesIIS, from the Named Vulnerabilities Dataset. The date is the last check."
+  },
+  "cvss": {
+    "title": "CVSS {version} breakdown",
+    "metricHead": "Metric",
+    "valueHead": "Value",
+    "meaningHead": "What it means",
+    "meterNote": "The bars show where each value sits between the least and the most dangerous option for that metric.",
+    "metric": {
+      "AV": "Attack vector",
+      "AC": "Attack complexity",
+      "AT": "Attack requirements",
+      "PR": "Privileges required",
+      "UI": "User interaction",
+      "S": "Scope",
+      "C": "Confidentiality",
+      "I": "Integrity",
+      "A": "Availability",
+      "VC": "Confidentiality",
+      "VI": "Integrity",
+      "VA": "Availability",
+      "SC": "Confidentiality, other systems",
+      "SI": "Integrity, other systems",
+      "SA": "Availability, other systems"
+    },
+    "value": {
+      "AV": {
+        "N": "Network",
+        "A": "Adjacent network",
+        "L": "Local",
+        "P": "Physical"
+      },
+      "AC": {
+        "L": "Low",
+        "H": "High"
+      },
+      "AT": {
+        "N": "None",
+        "P": "Present"
+      },
+      "PR": {
+        "N": "None",
+        "L": "Low",
+        "H": "High"
+      },
+      "UI": {
+        "N": "None",
+        "R": "Required",
+        "P": "Passive",
+        "A": "Active"
+      },
+      "S": {
+        "U": "Unchanged",
+        "C": "Changed"
+      },
+      "impact": {
+        "N": "None",
+        "L": "Low",
+        "H": "High"
+      }
+    },
+    "hint": {
+      "AV": {
+        "N": "Can be attacked remotely over the network.",
+        "A": "The attacker has to be on the same local network.",
+        "L": "The attacker needs local access, or a user has to open a file.",
+        "P": "The attacker needs physical access to the device."
+      },
+      "AC": {
+        "L": "No special conditions are needed.",
+        "H": "Works only under conditions the attacker does not control."
+      },
+      "AT": {
+        "N": "Works on a default deployment.",
+        "P": "Needs a specific setup or timing to succeed."
+      },
+      "PR": {
+        "N": "No account needed.",
+        "L": "Needs an ordinary user account.",
+        "H": "Needs an administrator account."
+      },
+      "UI": {
+        "N": "Works without anyone doing anything.",
+        "R": "A user has to do something, such as open a link.",
+        "P": "A user only has to do something ordinary, such as open a page.",
+        "A": "A user has to take a deliberate step, such as accept a prompt."
+      },
+      "S": {
+        "U": "The damage stays inside the vulnerable component.",
+        "C": "The damage reaches other components."
+      },
+      "C": {
+        "N": "No data is exposed.",
+        "L": "Some data is exposed.",
+        "H": "All data the component holds can be read."
+      },
+      "I": {
+        "N": "Nothing can be changed.",
+        "L": "Some data can be changed.",
+        "H": "Any data the component holds can be changed."
+      },
+      "A": {
+        "N": "No outage.",
+        "L": "Slower or partly unavailable.",
+        "H": "Can be taken down completely."
+      }
+    }
   }
 }
