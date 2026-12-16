@@ -55,9 +55,26 @@ export const telegramLinkSchema = z.object({
   group: z.boolean().default(false),
 })
 
+// Empty query values ("?minCvss=") mean "not set", not zero.
+const blank = (v: unknown) => (v === '' || v === null ? undefined : v)
+const queryNumber = (min: number, max: number) => z.preprocess(blank, z.coerce.number().min(min).max(max).optional())
+const queryText = (max: number) => z.preprocess(blank, z.string().trim().max(max).optional())
+const queryDate = z.preprocess(blank, z.iso.date().optional())
+
 export const cveSearchSchema = z.object({
   q: z.string().trim().max(100).optional(),
   severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).optional(),
+  minCvss: queryNumber(0, 10),
+  maxCvss: queryNumber(0, 10),
+  unscored: z.enum(['1']).optional(),
+  minEpss: queryNumber(0, 100),
+  within: z.enum(['24h', '7d', '30d', '90d', '1y']).optional(),
+  from: queryDate,
+  to: queryDate,
+  vendor: queryText(100),
+  cwe: z.preprocess(blank, z.string().trim().regex(/^(cwe-)?\d{1,5}$/i).optional()),
   kev: z.enum(['1']).optional(),
+  ransomware: z.enum(['1']).optional(),
+  sort: z.enum(['published', 'cvss', 'epss', 'kev']).optional(),
   page: z.coerce.number().int().min(1).max(50).default(1),
 })

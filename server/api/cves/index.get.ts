@@ -1,4 +1,6 @@
-import { and, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
+import { resolveCveFilters } from '../../../shared/cve-filters'
 import { nicknameIds } from '../../../shared/nicknames'
 import { cveSearchSchema } from '../../../shared/validation'
 import { useDb, schema } from '../../utils/db'
@@ -18,9 +20,28 @@ export default defineEventHandler(async (event) => {
       conditions.push(ids.length ? or(text, inArray(schema.cves.id, ids))! : text)
     }
   }
-  if (input.severity) conditions.push(eq(schema.cves.cvssSeverity, input.severity))
-  if (input.kev) conditions.push(isNotNull(schema.cves.kevAddedAt))
-  const orderBy = input.kev ? desc(schema.cves.kevAddedAt) : desc(schema.cves.publishedAt)
+  const c = schema.cves
+  const f = resolveCveFilters(input, new Date())
+  if (f.score) {
+    const inRange = and(gte(c.cvssScore, f.score.min), lte(c.cvssScore, f.score.max))!
+    conditions.push(f.score.includeUnscored ? or(inRange, isNull(c.cvssScore))! : inRange)
+  }
+  if (f.epssMin !== null) conditions.push(gte(c.epss, f.epssMin))
+  if (f.publishedFrom) conditions.push(gte(c.publishedAt, f.publishedFrom))
+  if (f.publishedBefore) conditions.push(lt(c.publishedAt, f.publishedBefore))
+  if (f.vendor) conditions.push(sql`exists (select 1 from jsonb_array_elements(${c.affected}) a where lower(trim(a->>'vendor')) = ${f.vendor})`)
+  if (f.cwe) conditions.push(sql`${f.cwe} = any(${c.cwes})`)
+  if (f.kevOnly) conditions.push(isNotNull(c.kevAddedAt))
+  if (f.ransomwareOnly) conditions.push(eq(c.kevRansomware, true))
+
+  const byDate = desc(c.publishedAt)
+  const orderBy: SQL[] = {
+    published: [byDate],
+    cvss: [sql`${c.cvssScore} desc nulls last`, byDate],
+    epss: [sql`${c.epss} desc nulls last`, byDate],
+    kev: [sql`${c.kevAddedAt} desc nulls last`, byDate],
+  }[f.sort]
+  orderBy.push(asc(c.id))
   const rows = await useDb().select({
     id: schema.cves.id,
     title: schema.cves.title,
@@ -33,7 +54,7 @@ export default defineEventHandler(async (event) => {
     kevRansomware: schema.cves.kevRansomware,
     epss: schema.cves.epss,
     affected: schema.cves.affected,
-  }).from(schema.cves).where(and(...conditions)).orderBy(orderBy).limit(pageSize + 1).offset((input.page - 1) * pageSize)
+  }).from(schema.cves).where(and(...conditions)).orderBy(...orderBy).limit(pageSize + 1).offset((input.page - 1) * pageSize)
   return {
     hasMore: rows.length > pageSize,
     items: rows.slice(0, pageSize).map(r => ({

@@ -75,7 +75,7 @@ const topVendors = computed<BarListItem[]>(() => (stats.value?.topVendors ?? [])
   label: v.vendor,
   value: v.count,
   color: 'var(--chart-ink)',
-  to: { path: '/cve', query: { q: v.vendor } },
+  to: { path: '/cve', query: { vendor: v.vendor, within: '30d' } },
 })))
 
 const cweName = (id: string) => {
