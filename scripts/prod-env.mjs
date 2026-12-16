@@ -5,7 +5,9 @@
 //
 //   node scripts/prod-env.mjs init     create the generated secrets that are missing
 //   node scripts/prod-env.mjs check    list which keys are set (names only)
-//   node scripts/prod-env.mjs render | ssh vazy@<vm> 'umask 077; cat > apps/cvewatch/.env'
+//   node scripts/prod-env.mjs render | ssh vazy@<vm> 'umask 077; cd apps/cvewatch && cat > .env.new \
+//     && grep -q ^NUXT_APP_SECRET=. .env.new && mv .env.new .env || { rm -f .env.new; exit 1; }'
+//   (a plain `cat > .env` truncates the live file even when render fails)
 //
 // render prints secret values: always pipe it, never run it in a terminal.
 // Needs bws on PATH with BWS_ACCESS_TOKEN and BWS_PROJECT_ID set.

@@ -92,7 +92,7 @@ One-time server setup, from a machine with the VM login key (`~/.ssh/id_hive`) a
 
 1. `node scripts/prod-env.mjs init` creates the generated secrets in Bitwarden. Add the rest as `CVEWATCH__<KEY>` (a login provider pair and `NUXT_ADMIN_USERS` at least) until `node scripts/prod-env.mjs check` passes.
 2. Copy `deploy/server-setup.sh` and `deploy/ci-deploy.sh` to the VM and run the setup with the sudo password (`INFRA__ORACLE_HOST_PASSWORD`) as the only stdin line and the deploy public key as the argument. It creates the folder, binds the key to `ci-deploy.sh` as a forced command, sets up the nginx vhost and certificate for `cve.vazac.dev`, enables the SELinux proxy permission and installs the backup cron. Safe to re-run; re-run it after changing `ci-deploy.sh`.
-3. `node scripts/prod-env.mjs render | ssh -i ~/.ssh/id_hive vazy@130.61.191.51 'umask 077; cat > apps/cvewatch/.env'`. Re-run it after changing a secret, then restart with `docker compose up -d` on the server.
+3. `node scripts/prod-env.mjs render | ssh -i ~/.ssh/id_hive vazy@130.61.191.51 'umask 077; cd apps/cvewatch && cat > .env.new && grep -q ^NUXT_APP_SECRET=. .env.new && mv .env.new .env || { rm -f .env.new; echo render failed, .env untouched >&2; exit 1; }'`. It writes a temp file and swaps it in only when the render produced a complete file, so a failed render never empties the live `.env`. Re-run it after changing a secret, then restart with `docker compose up -d` on the server.
 
 The deploy key can only run `deploy/ci-deploy.sh`: `deploy <tag> <user>` (fetches `compose.yaml` and `backup.sh` for that tag from this public repo, pulls, restarts) and `status`. CI never uploads files or runs its own commands on the server.
 
