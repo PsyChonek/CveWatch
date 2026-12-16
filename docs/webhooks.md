@@ -35,6 +35,8 @@ A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https
 - `event` is `alert` for a single item and `digest` when one request carries a summary in `message`: several alerts at once, the daily digest or the weekly check-in (which has no items).
 - `kind` is `cve` (new CVE or advisory), `kev` (added to the CISA KEV catalog) or `release` (a release of a watched repository, with its CVEs in `cveIds`).
 - `severity`, `score`, `epss` and the KEV fields are `null` when unknown.
+- Which alerts reach a channel is set per watch: a channel link can carry conditions (for example only severity high and up, or only KEV additions). The payload format does not change with them, they only decide which items are sent. In a daily digest each channel gets just the items its conditions let through.
+- `text` is only present when the channel's link has a message template. It is that template filled in for the item (plain text, up to 1000 characters). Everything else in the item stays as above.
 - Retries resend the same items, so deduplicate on `kind`, `id` and `watchName` if a repeat matters to you.
 
 ## Verifying the signature

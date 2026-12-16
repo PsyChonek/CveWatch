@@ -13,7 +13,7 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 | Path | What |
 | --- | --- |
 | `app/pages/` | Public pages (`/`, `/cve`, `/cve/[id]`, `/kev`, `/stats`, `/status`, `/guide`, legal) and the signed-in app under `/app/**` |
-| `app/components/`, `app/composables/` | UI building blocks; `WatchEditor.vue` is the watch form |
+| `app/components/`, `app/composables/` | UI building blocks; `WatchEditor.vue` is the watch form, with `ChannelRouteEditor.vue` (route and message text per linked channel) and `ConditionRows.vue` (condition rows driven by `fieldSpecs`) |
 | `server/api/` | JSON API. Owned resources: `watches`, `channels`, `account`; admin under `admin/` |
 | `server/routes/` | OAuth and dev login, `/health`, `sitemap.xml`, `robots.txt` |
 | `server/tasks/` | Nitro scheduled tasks: `ingest/*`, `dispatch/*`, `health/check`, `maintenance/prune` |
@@ -21,7 +21,8 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 | `server/utils/matcher.ts` | Watch rules against a CVE: whole-term keywords, CPE vendor and product, packages |
 | `shared/conditions.ts` | Condition engine: ANDed `{ field, op, value }` over a fixed field set, missing data passes. Watch filters are converted to conditions; channel routes reuse it |
 | `shared/versions.ts`, `shared/version-schemes.ts` | Version ranges and per-ecosystem comparators for version-aware rules. Anything unknown, unparseable or unsupported must answer "unknown", which alerts |
-| `server/utils/dispatch.ts`, `channels.ts` | Turning matches into deliveries and sending them per channel type |
+| `server/utils/dispatch.ts`, `channels.ts` | Turning matches into deliveries and sending them per channel type. Deliveries and digests are filtered by each channel's route; every formatter keeps one alert inside its service's message limit |
+| `shared/routes.ts`, `shared/template.ts` | Channel routes (`watch_channels.conditions`, run through the condition engine; on a release alert only `kind` applies, a stored route that no longer validates sends everything) and message templates (`{{placeholders}}` from a fixed list, no code, escaped per channel type) |
 | `server/utils/crypto.ts` | AES-256-GCM for channel secrets at rest (`NUXT_ENCRYPTION_KEY`) |
 | `server/database/` | `schema.ts` and generated SQL migrations |
 | `shared/` | Code used by app and server: types, zod schemas (`validation.ts`), CVSS, search and filter parsing, vendor aliases |
