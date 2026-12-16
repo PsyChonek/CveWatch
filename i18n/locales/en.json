@@ -220,13 +220,13 @@
     "metaTitle": "Known exploited vulnerabilities (CISA KEV)",
     "metaDescription": "Vulnerabilities CISA has confirmed as exploited in the wild, newest additions first.",
     "title": "Exploited in the wild",
-    "lead": "Confirmed exploited by CISA, newest additions first. Patch these first."
+    "lead": "Confirmed exploited by CISA, newest additions at the top. Patch these before anything else."
   },
   "status": {
     "metaTitle": "CveWatch status: data source health",
     "metaDescription": "When each CveWatch data source last updated successfully.",
     "title": "Source status",
-    "lead": "How each data source is doing and what it brought in. Refreshes every minute.",
+    "lead": "When each data source last updated and what it brought in. Refreshes every minute.",
     "ok": "OK",
     "stale": "Stale",
     "failing": "Failing",
@@ -899,7 +899,7 @@
       },
       "watch": {
         "title": "Create a watch",
-        "body": "List the products, packages and GitHub repos you run and set filters so only what matters reaches you. The preview shows what the watch would have caught in the last 30 days.",
+        "body": "List the products, packages and GitHub repos you run and add filters such as a minimum CVSS. The preview shows what the watch would have caught in the last 30 days.",
         "link": "Create a watch"
       },
       "act": {
@@ -1021,7 +1021,7 @@
       "fix": "Open the references tagged patch, vendor advisory or release notes. They name the fixed version. For packages the CVE page shows \"fixed in\" directly.",
       "mitigate": "No fix yet? Look for a reference tagged mitigation. Common stopgaps: block access from the internet, turn off the affected feature, add a WAF rule.",
       "notAffected": "Not affected, and never will be? Add an exclude term to the watch so similar alerts stop coming.",
-      "followKev": "Keep \"Alert when CISA marks a match as exploited\" on. A CVE you put off will come back as soon as attackers start using it."
+      "followKev": "Keep \"Alert when CISA marks a match as exploited\" on. If attackers start using a CVE you put off, you get a new alert."
     },
     "readTitle": "Try it on a real CVE",
     "readBody": "Log4Shell shows all of it on one page: a Critical score, a high EPSS, the KEV deadline, the ransomware mark, the list of affected products and the links to fixes.",
@@ -1034,7 +1034,7 @@
       "web": {
         "title": "Public web server",
         "who": "An nginx reverse proxy with Keycloak for sign-in.",
-        "why": "The product rule catches CVEs filed under nginx, the keyword also finds Keycloak in descriptions. Minimum CVSS 7.0 drops the noise, and unscored CVEs still pass, because the urgent ones often come before their score."
+        "why": "The product rule catches CVEs filed under nginx, the keyword also finds Keycloak in descriptions. Minimum CVSS 7.0 drops Medium and Low, and unscored CVEs still pass, because the urgent ones often come before their score."
       },
       "windows": {
         "title": "Windows servers with IIS",
@@ -1044,7 +1044,7 @@
       "node": {
         "title": "Node.js application",
         "who": "A backend built on npm packages.",
-        "why": "Package rules match the exact name, so express does not pull in express-session. Minimum EPSS 1% hides bugs nobody attacks, and new CVEs without EPSS still get through. A daily digest is enough for this kind of risk."
+        "why": "Package rules match the exact name, so express does not pull in express-session. Minimum EPSS 1% hides bugs that are unlikely to be attacked, and new CVEs without EPSS still get through. A daily digest is enough for this kind of risk."
       },
       "repo": {
         "title": "Self-hosted open source",

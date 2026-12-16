@@ -226,7 +226,7 @@
     "metaTitle": "Stav CveWatch: zdroje dat",
     "metaDescription": "Kdy se který zdroj dat CveWatch naposledy úspěšně aktualizoval.",
     "title": "Stav zdrojů",
-    "lead": "Jak si vedou jednotlivé zdroje dat a co přinesly. Obnovuje se každou minutu.",
+    "lead": "Kdy se který zdroj dat naposledy aktualizoval a co přinesl. Obnovuje se každou minutu.",
     "ok": "V pořádku",
     "stale": "Zastaralý",
     "failing": "Chyba",
@@ -429,7 +429,7 @@
     "urlHelp": {
       "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Začíná na https://hooks.slack.com/",
       "discord": "Discord: Nastavení kanálu > Integrace > Webhooky > Nový webhook > Kopírovat URL.",
-      "teams": "Teams: kanál > Workflows > \"Post to a channel when a webhook request is received\".",
+      "teams": "Teams: kanál > Workflows > „Post to a channel when a webhook request is received“.",
       "webhook": "Jakýkoli veřejný https endpoint. Každý požadavek podepisujeme HMAC-SHA256 v hlavičce X-CveWatch-Signature."
     },
     "add": "Přidat kanál",
@@ -454,7 +454,7 @@
     "deleteTitle": "Smazat účet",
     "deleteBody": "Okamžitě smaže profil, sledování, kanály a historii upozornění. Nejde to vrátit.",
     "confirmWord": "smazat",
-    "confirmLabel": "Pro potvrzení napište \"{word}\"",
+    "confirmLabel": "Pro potvrzení napište „{word}“",
     "delete": "Smazat účet"
   },
   "privacy": {
@@ -899,7 +899,7 @@
       },
       "watch": {
         "title": "Vytvořte sledování",
-        "body": "Vypište produkty, balíčky a GitHub repozitáře, které provozujete, a filtry nastavte tak, aby k vám chodilo jen to podstatné. Náhled ukáže, co by sledování zachytilo za posledních 30 dní.",
+        "body": "Vypište produkty, balíčky a GitHub repozitáře, které provozujete, a přidejte filtry, třeba minimální CVSS. Náhled ukáže, co by sledování zachytilo za posledních 30 dní.",
         "link": "Vytvořit sledování"
       },
       "act": {
@@ -963,7 +963,7 @@
       },
       "watch": {
         "term": "Sledování",
-        "body": "Seznam toho, co provozujete (pravidla), plus filtry a nastavení doručení. Když nové CVE odpovídá sledování, pošle se upozornění do jeho kanálů. Sledování můžete mít víc, třeba jeden pro každý tým nebo systém."
+        "body": "Seznam toho, co provozujete (pravidla), plus filtry a nastavení doručení. Když nové CVE odpovídá sledování, pošle se upozornění do jeho kanálů. Sledování můžete mít víc, třeba jedno pro každý tým nebo systém."
       },
       "rule": {
         "term": "Pravidlo",
@@ -1021,7 +1021,7 @@
       "fix": "Otevřete odkazy označené jako oprava, bulletin výrobce nebo poznámky k vydání. Najdete v nich opravenou verzi. U balíčků ukazuje stránka CVE rovnou „opraveno ve verzi“.",
       "mitigate": "Oprava zatím není? Hledejte odkaz označený jako zmírnění. Běžná dočasná řešení: zablokovat přístup z internetu, vypnout zasaženou funkci, přidat pravidlo do WAF.",
       "notAffected": "Netýká se vás a nikdy nebude? Přidejte do sledování vyloučený výraz, ať podobná upozornění přestanou chodit.",
-      "followKev": "Nechte zapnuté „Upozornit, když CISA označí shodu jako zneužívanou“. CVE, které jste odložili, se vám pak ozve, jakmile ji útočníci začnou používat."
+      "followKev": "Nechte zapnuté „Upozornit, když CISA označí shodu jako zneužívanou“. Když útočníci začnou zneužívat CVE, které jste odložili, přijde vám nové upozornění."
     },
     "readTitle": "Vyzkoušejte si to na skutečném CVE",
     "readBody": "Na stránce Log4Shell je všechno pohromadě: kritické skóre, vysoké EPSS, termín z KEV, značka ransomwaru, seznam zasažených produktů a odkazy na opravy.",
@@ -1034,7 +1034,7 @@
       "web": {
         "title": "Veřejný webový server",
         "who": "Reverzní proxy nginx a Keycloak pro přihlašování.",
-        "why": "Pravidlo pro produkt zachytí CVE zapsané pod nginx, klíčové slovo najde Keycloak i v popisech. Minimální CVSS 7,0 odfiltruje šum a CVE bez skóre přesto projdou, protože ty naléhavé často přijdou dřív než jejich skóre."
+        "why": "Pravidlo pro produkt zachytí CVE zapsané pod nginx, klíčové slovo najde Keycloak i v popisech. Minimální CVSS 7,0 odfiltruje střední a nízkou závažnost a CVE bez skóre přesto projdou, protože ty naléhavé často přijdou dřív než jejich skóre."
       },
       "windows": {
         "title": "Windows servery s IIS",
@@ -1044,7 +1044,7 @@
       "node": {
         "title": "Aplikace v Node.js",
         "who": "Backend postavený na balíčcích z npm.",
-        "why": "Pravidla pro balíčky hledají přesný název, takže express nezachytí express-session. Minimální EPSS 1 % skryje chyby, které nikdo nenapadá, a nová CVE bez EPSS přesto projdou. Pro takové riziko stačí denní souhrn."
+        "why": "Pravidla pro balíčky hledají přesný název, takže express nezachytí express-session. Minimální EPSS 1 % skryje chyby s malou šancí na útok, a nová CVE bez EPSS přesto projdou. Pro takové riziko stačí denní souhrn."
       },
       "repo": {
         "title": "Open source na vlastním serveru",
