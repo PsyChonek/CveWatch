@@ -1,12 +1,25 @@
+import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { schema, useDb } from '../../server/utils/db'
 
 // Runs against a live server with NUXT_PUBLIC_DEV_LOGIN=true (dev or CI):
 //   CVEWATCH_TEST_URL=http://localhost:3000 pnpm test:db
 const base = process.env.CVEWATCH_TEST_URL
 const run = base ? describe : describe.skip
 
+// The server rate-limits per client address (nuxt-security: 20 sign-ins and 20 token
+// requests per 5 minutes, 300 other requests). A real user is behind the proxy with an
+// address of their own, so every test user gets one too, and the suite's total request
+// count never meets a per-address limit.
+const clientAddress = new Map<string, string>()
+function addressOf(key: string | null): Record<string, string> {
+  key ??= 'anonymous'
+  if (!clientAddress.has(key)) clientAddress.set(key, `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`)
+  return { 'x-forwarded-for': clientAddress.get(key)! }
+}
+
 async function login(name: string): Promise<string> {
-  const res = await fetch(`${base}/auth/dev?name=${name}`, { redirect: 'manual' })
+  const res = await fetch(`${base}/auth/dev?name=${name}`, { redirect: 'manual', headers: addressOf(`login-${name}`) })
   const cookie = res.headers.getSetCookie().find(c => c.startsWith('cvewatch-session='))
   if (!cookie) throw new Error(`dev login failed for ${name}: ${res.status}`)
   return cookie.split(';')[0]!
@@ -20,6 +33,7 @@ function api(cookie: string | null, path: string, init: RequestInit = {}) {
       'content-type': 'application/json',
       'origin': base!,
       ...(cookie ? { cookie } : {}),
+      ...addressOf(cookie),
       ...(init.headers as Record<string, string> | undefined),
     },
   })
@@ -130,6 +144,296 @@ run('two-account authorization', () => {
   })
 })
 
+// Personal access tokens and the stable /api/v1. Token values never appear in a URL or a
+// log; here they ride in the Authorization header only.
+const hasDb = Boolean(process.env.NUXT_DATABASE_URL || process.env.DATABASE_URL)
+
+function v1(token: string | null, path: string, init: RequestInit = {}) {
+  return fetch(`${base}${path}`, {
+    ...init,
+    redirect: 'manual',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...addressOf(token),
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  })
+}
+
+async function newToken(cookie: string, body: { name: string, scopes: string[], expiresInDays?: number | null }) {
+  const res = await api(cookie, '/api/tokens', { method: 'POST', body: JSON.stringify(body) })
+  expect(res.status).toBe(201)
+  return await res.json() as { id: string, token: string, prefix: string, scopes: string[], expiresAt: string | null }
+}
+
+async function usage(token: string) {
+  return await (await v1(token, '/api/v1/account/usage')).json() as {
+    plan: string
+    limits: Record<string, number>
+    usage: Record<string, number>
+    tokens: { active: number, limit: number }
+  }
+}
+
+run('API tokens and /api/v1', () => {
+  let alice: string
+  let bob: string
+  let aliceRead: Awaited<ReturnType<typeof newToken>>
+  let aliceWrite: Awaited<ReturnType<typeof newToken>>
+  let bobRead: Awaited<ReturnType<typeof newToken>>
+  let bobWrite: Awaited<ReturnType<typeof newToken>>
+  let watchId: string
+
+  beforeAll(async () => {
+    alice = await login(`tokalice-${Date.now()}`)
+    bob = await login(`tokbob-${Date.now()}`)
+    aliceRead = await newToken(alice, { name: 'a read', scopes: ['read'] })
+    aliceWrite = await newToken(alice, { name: 'a write', scopes: ['write'] })
+    bobRead = await newToken(bob, { name: 'b read', scopes: ['read'] })
+    bobWrite = await newToken(bob, { name: 'b write', scopes: ['write'] })
+    const watch = await v1(aliceWrite.token, '/api/v1/watches', { method: 'POST', body: watchBody([]) })
+    expect(watch.status).toBe(201)
+    watchId = (await watch.json()).id
+  })
+
+  it('shows the token once and never lists or exports it', async () => {
+    expect(aliceRead.token).toMatch(/^cvw_[A-Za-z0-9_-]{43}$/)
+    expect(aliceRead.prefix).toBe(aliceRead.token.slice(0, 10))
+    expect(aliceWrite.scopes).toEqual(['read', 'write'])
+    const list = await (await api(alice, '/api/tokens')).text()
+    const exported = await (await api(alice, '/api/account/export')).text()
+    for (const text of [list, exported]) {
+      expect(text).not.toContain(aliceRead.token)
+      expect(text).not.toContain(aliceRead.token.slice(10))
+      expect(text).not.toMatch(/token_?hash/i)
+    }
+    expect(list).toContain(aliceRead.prefix)
+    expect(exported).toContain(aliceRead.prefix)
+  })
+
+  it('keeps tokens with their owner', async () => {
+    const bobs = await (await api(bob, '/api/tokens')).json() as { items: { id: string }[] }
+    expect(bobs.items.map(i => i.id).sort()).toEqual([bobRead.id, bobWrite.id].sort())
+    expect((await api(bob, `/api/tokens/${aliceRead.id}`, { method: 'DELETE' })).status).toBe(404)
+    expect((await api(null, '/api/tokens')).status).toBe(401)
+    expect((await api(null, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: 'x', scopes: ['read'] }) })).status).toBe(401)
+    expect((await v1(aliceRead.token, `/api/v1/account/usage`)).status).toBe(200)
+  })
+
+  it('answers 401 without a valid token, and does not take the cookie on /api/v1', async () => {
+    expect((await v1(null, '/api/v1/watches')).status).toBe(401)
+    expect((await v1(`cvw_${'a'.repeat(43)}`, '/api/v1/watches')).status).toBe(401)
+    expect((await v1('not-a-token', '/api/v1/watches')).status).toBe(401)
+    expect((await v1(aliceRead.token.slice(0, -1), '/api/v1/watches')).status).toBe(401)
+    const res = await api(alice, '/api/v1/watches')
+    expect(res.status).toBe(401)
+    expect(res.headers.get('www-authenticate')).toContain('Bearer')
+  })
+
+  it('does not honor a token on the routes of the web app', async () => {
+    for (const [path, init] of [
+      ['/api/watches', {}],
+      ['/api/channels', {}],
+      ['/api/account', {}],
+      ['/api/account', { method: 'DELETE' }],
+      ['/api/account/export', {}],
+      ['/api/tokens', {}],
+      ['/api/tokens', { method: 'POST', body: JSON.stringify({ name: 'minted', scopes: ['write'] }) }],
+      [`/api/tokens/${aliceRead.id}`, { method: 'DELETE' }],
+      [`/api/watches/${watchId}`, { method: 'DELETE' }],
+    ] as [string, RequestInit][]) {
+      expect((await v1(aliceWrite.token, path, { ...init, headers: { origin: base! } })).status, `${init.method ?? 'GET'} ${path}`).toBe(401)
+    }
+    expect((await v1(aliceWrite.token, '/api/admin/users')).status).toBe(401)
+    expect((await api(alice, `/api/watches/${watchId}`)).status).toBe(200)
+  })
+
+  it('serves reads to a read token, with the RateLimit headers', async () => {
+    for (const path of ['/api/v1/cves?q=keycloak', '/api/v1/kev', '/api/v1/watches', `/api/v1/watches/${watchId}`, `/api/v1/watches/${watchId}/alerts`, '/api/v1/channels', '/api/v1/account/usage']) {
+      expect((await v1(aliceRead.token, path)).status, path).toBe(200)
+    }
+    const res = await v1(aliceRead.token, '/api/v1/cves')
+    expect(Number(res.headers.get('ratelimit-limit'))).toBe(2000)
+    expect(Number(res.headers.get('ratelimit-remaining'))).toBeLessThan(2000)
+    expect(Number(res.headers.get('ratelimit-reset'))).toBeGreaterThan(0)
+    expect(res.headers.get('ratelimit-resource')).toBe('reads')
+    expect((await v1(aliceRead.token, '/api/v1/cves/CVE-0000-0000')).status).toBe(404)
+    // The document is public and counts against nothing.
+    const doc = await v1(null, '/api/v1/openapi.json')
+    expect(doc.status).toBe(200)
+    expect((await doc.json()).openapi).toBe('3.1.0')
+  })
+
+  it('refuses writes to a read token and changes nothing', async () => {
+    expect((await v1(aliceRead.token, '/api/v1/watches', { method: 'POST', body: watchBody([]) })).status).toBe(403)
+    expect((await v1(aliceRead.token, `/api/v1/watches/${watchId}`, { method: 'PUT', body: watchBody([]) })).status).toBe(403)
+    expect((await v1(aliceRead.token, `/api/v1/watches/${watchId}`, { method: 'DELETE' })).status).toBe(403)
+    expect((await v1(aliceRead.token, '/api/v1/watches')).status).toBe(200)
+    const list = await (await v1(aliceRead.token, '/api/v1/watches')).json() as { id: string }[]
+    expect(list.map(w => w.id)).toEqual([watchId])
+  })
+
+  it('returns 404 for another user\'s watches, also with a write token', async () => {
+    expect((await v1(bobRead.token, `/api/v1/watches/${watchId}`)).status).toBe(404)
+    expect((await v1(bobRead.token, `/api/v1/watches/${watchId}/alerts`)).status).toBe(404)
+    expect((await v1(bobWrite.token, `/api/v1/watches/${watchId}`, { method: 'PUT', body: watchBody([]) })).status).toBe(404)
+    expect((await v1(bobWrite.token, `/api/v1/watches/${watchId}`, { method: 'DELETE' })).status).toBe(404)
+    expect((await v1(bobWrite.token, '/api/v1/watches/not-a-uuid', { method: 'DELETE' })).status).toBe(404)
+    const list = await (await v1(bobRead.token, '/api/v1/watches')).json() as { id: string }[]
+    expect(list.some(w => w.id === watchId)).toBe(false)
+    expect((await v1(aliceRead.token, `/api/v1/watches/${watchId}`)).status).toBe(200)
+  })
+
+  it('creates, changes and deletes watches with a write token, routes included', async () => {
+    const channel = await api(alice, '/api/channels', { method: 'POST', body: JSON.stringify({ type: 'slack', name: 'T', url: 'https://hooks.slack.com/services/T222/B222/tok' }) })
+    const channelId = (await channel.json()).id as string
+    const route = { channelId, conditions: [{ field: 'severity', op: 'gte', value: 'high' }], template: '{{id}} via the API' }
+    const created = await v1(aliceWrite.token, '/api/v1/watches', { method: 'POST', body: watchBody([channelId], [route]) })
+    expect(created.status).toBe(201)
+    const watch = await created.json() as { id: string, routes: { channelId: string, template: string | null }[] }
+    expect(watch.routes).toEqual([expect.objectContaining({ channelId, template: '{{id}} via the API' })])
+    expect((await v1(aliceWrite.token, `/api/v1/watches/${watch.id}`, { method: 'PUT', body: watchBody([channelId]) })).status).toBe(200)
+    const read = await (await v1(aliceRead.token, `/api/v1/watches/${watch.id}`)).json() as { routes: { template: string | null }[] }
+    expect(read.routes[0]!.template).toBeNull()
+    // Bob cannot attach Alice's channel through the API either.
+    expect((await v1(bobWrite.token, '/api/v1/watches', { method: 'POST', body: watchBody([channelId]) })).status).toBe(422)
+    expect((await v1(aliceWrite.token, '/api/v1/watches', { method: 'POST', body: '{}' })).status).toBe(400)
+    expect((await v1(aliceWrite.token, `/api/v1/watches/${watch.id}`, { method: 'DELETE' })).status).toBe(204)
+    expect((await v1(aliceRead.token, `/api/v1/watches/${watch.id}`)).status).toBe(404)
+    // The channel list shows a hint, never the webhook URL.
+    const channels = await (await v1(aliceRead.token, '/api/v1/channels')).text()
+    expect(channels).toContain(channelId)
+    expect(channels).not.toContain('hooks.slack.com/services/T222')
+  })
+
+  it('counts calls per user and class, never against someone else', async () => {
+    const before = await usage(bobRead.token)
+    for (let i = 0; i < 3; i++) await v1(aliceRead.token, '/api/v1/cves')
+    const after = await usage(bobRead.token)
+    expect(after.usage.reads).toBe(before.usage.reads)
+    const mine = await usage(aliceRead.token)
+    expect(mine.plan).toBe('free')
+    expect(mine.usage.reads).toBeGreaterThanOrEqual(3)
+    expect(mine.usage.writes).toBeGreaterThanOrEqual(2)
+    expect(mine.limits).toMatchObject({ burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5 })
+    // Two tokens, one budget: the write token sees what the read token used.
+    expect((await usage(aliceWrite.token)).usage.reads).toBeGreaterThanOrEqual(mine.usage.reads)
+    // The usage call itself is not a read.
+    expect((await usage(aliceRead.token)).usage.reads).toBe((await usage(aliceRead.token)).usage.reads)
+  })
+
+  it('answers 429 with the limit, the reset and Retry-After once a daily class is used up', async () => {
+    const own = {}
+    const carol = await login(`tokcarol-${Date.now()}`)
+    const token = await newToken(carol, { name: 'heavy', scopes: ['read'] })
+    const body = JSON.stringify({ rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true }, days: 1 })
+    const first = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })
+    expect(first.status).toBe(200)
+    expect(first.headers.get('ratelimit-resource')).toBe('heavy')
+    expect(first.headers.get('ratelimit-limit')).toBe('30')
+    expect(first.headers.get('ratelimit-remaining')).toBe('29')
+    for (let i = 1; i < 30; i++) expect((await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })).status).toBe(200)
+
+    const refused = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('ratelimit-remaining')).toBe('0')
+    expect(refused.headers.get('ratelimit-resource')).toBe('heavy')
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(refused.headers.get('retry-after')).toBe(refused.headers.get('ratelimit-reset'))
+    const error = await refused.json() as { data: { code: string, resource: string, limit: number, window: string, resetAt: string, plan: string, message: string } }
+    expect(error.data).toMatchObject({ code: 'rate_limited', resource: 'heavy', limit: 30, window: 'day', plan: 'free' })
+    expect(error.data.message).toContain('supporter plan')
+    expect(new Date(error.data.resetAt).getUTCHours()).toBe(0)
+
+    // Other classes and other users are untouched, and the usage call still works.
+    expect((await v1(token.token, '/api/v1/cves', { headers: own })).status).toBe(200)
+    expect((await v1(token.token, '/api/v1/account/usage', { headers: own })).status).toBe(200)
+    expect((await v1(bobRead.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })).status).toBe(200)
+    await api(carol, '/api/account', { method: 'DELETE' })
+  })
+
+  it('skips the Origin check only for a bearer call without a cookie', async () => {
+    const ok = await v1(aliceWrite.token, '/api/v1/watches', { method: 'POST', body: watchBody([]) })
+    expect(ok.status).toBe(201)
+    await v1(aliceWrite.token, `/api/v1/watches/${(await ok.json()).id}`, { method: 'DELETE' })
+    // A cookie in the request brings the CSRF check back, whatever else it carries.
+    const foreign = { authorization: `Bearer ${aliceWrite.token}`, origin: 'https://evil.example', cookie: alice }
+    expect((await fetch(`${base}/api/v1/watches`, { method: 'POST', headers: { 'content-type': 'application/json', ...foreign }, body: watchBody([]) })).status).toBe(403)
+    const spoofed = { ...foreign, 'x-forwarded-host': 'evil.example' }
+    expect((await fetch(`${base}/api/v1/watches`, { method: 'POST', headers: { 'content-type': 'application/json', ...spoofed }, body: watchBody([]) })).status).toBe(403)
+    // A malformed bearer value does not buy the exemption on the web app's routes either.
+    expect((await fetch(`${base}/api/watches`, { method: 'POST', headers: { 'content-type': 'application/json', 'authorization': `Bearer ${aliceWrite.token}`, 'cookie': alice }, body: watchBody([]) })).status).toBe(403)
+  })
+
+  it('holds the active token cap under concurrent creates, and revoking frees a slot', async () => {
+    const dana = await login(`tokdana-${Date.now()}`)
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => api(dana, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: `t${i}`, scopes: ['read'] }) })))
+    const statuses = results.map(r => r.status)
+    expect(statuses.filter(s => s === 201)).toHaveLength(5)
+    expect(statuses.filter(s => s === 422)).toHaveLength(3)
+    const list = await (await api(dana, '/api/tokens')).json() as { items: { id: string }[], limit: number }
+    expect(list.limit).toBe(5)
+    expect(list.items).toHaveLength(5)
+    expect((await api(dana, `/api/tokens/${list.items[0]!.id}`, { method: 'DELETE' })).status).toBe(204)
+    expect((await api(dana, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: 'again', scopes: ['read'] }) })).status).toBe(201)
+    expect((await api(dana, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: '', scopes: ['read'] }) })).status).toBe(400)
+    expect((await api(dana, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: 'x', scopes: ['admin'] }) })).status).toBe(400)
+    expect((await api(dana, '/api/tokens', { method: 'POST', body: JSON.stringify({ name: 'x', scopes: ['read'], expiresInDays: 0 }) })).status).toBe(400)
+    await api(dana, '/api/account', { method: 'DELETE' })
+  })
+
+  it('stops a revoked token at once, and the token of a deleted account', async () => {
+    const eve = await login(`tokeve-${Date.now()}`)
+    const token = await newToken(eve, { name: 'short lived', scopes: ['read'] })
+    expect((await v1(token.token, '/api/v1/watches')).status).toBe(200)
+    expect((await api(eve, `/api/tokens/${token.id}`, { method: 'DELETE' })).status).toBe(204)
+    expect((await v1(token.token, '/api/v1/watches')).status).toBe(401)
+    expect((await api(eve, `/api/tokens/${token.id}`, { method: 'DELETE' })).status).toBe(404)
+    const second = await newToken(eve, { name: 'goes with the account', scopes: ['write'] })
+    expect((await v1(second.token, '/api/v1/watches')).status).toBe(200)
+    expect((await api(eve, '/api/account', { method: 'DELETE' })).status).toBe(204)
+    expect((await v1(second.token, '/api/v1/watches')).status).toBe(401)
+  })
+
+  it.runIf(hasDb)('refuses an expired token, and a suspended owner\'s token with 403', async () => {
+    const db = useDb()
+    const frank = await login(`tokfrank-${Date.now()}`)
+    const token = await newToken(frank, { name: 'expires', scopes: ['read'], expiresInDays: 1 })
+    expect(token.expiresAt).not.toBeNull()
+    expect((await v1(token.token, '/api/v1/watches')).status).toBe(200)
+    await db.update(schema.apiTokens).set({ expiresAt: new Date(Date.now() - 3600_000) }).where(eq(schema.apiTokens.id, token.id))
+    expect((await v1(token.token, '/api/v1/watches')).status).toBe(401)
+    // An expired token no longer holds one of the slots.
+    const list = await (await api(frank, '/api/tokens')).json() as { items: { id: string, expiresAt: string | null }[] }
+    expect(list.items.find(i => i.id === token.id)?.expiresAt).not.toBeNull()
+
+    const live = await newToken(frank, { name: 'live', scopes: ['write'] })
+    const [owner] = await db.select({ id: schema.apiTokens.userId }).from(schema.apiTokens).where(eq(schema.apiTokens.id, live.id))
+    await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, owner!.id))
+    expect((await v1(live.token, '/api/v1/watches')).status).toBe(403)
+    expect((await v1(live.token, '/api/v1/watches', { method: 'POST', body: watchBody([]) })).status).toBe(403)
+    await db.update(schema.users).set({ suspendedAt: null }).where(eq(schema.users.id, owner!.id))
+    expect((await v1(live.token, '/api/v1/watches')).status).toBe(200)
+    await api(frank, '/api/account', { method: 'DELETE' })
+  })
+
+  it.runIf(hasDb)('stores only the hash of a token', async () => {
+    const db = useDb()
+    const [row] = await db.select().from(schema.apiTokens).where(eq(schema.apiTokens.id, aliceRead.id))
+    expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.stringify(row)).not.toContain(aliceRead.token)
+    expect(row!.prefix).toBe(aliceRead.prefix)
+  })
+
+  it('removes the tokens with the account', async () => {
+    expect((await api(alice, '/api/account', { method: 'DELETE' })).status).toBe(204)
+    expect((await v1(aliceRead.token, '/api/v1/watches')).status).toBe(401)
+    expect((await v1(aliceWrite.token, '/api/v1/watches')).status).toBe(401)
+    await api(bob, '/api/account', { method: 'DELETE' })
+  })
+})
+
 // The admin API answers 404 to everyone not listed in NUXT_ADMIN_USERS. Set
 // CVEWATCH_TEST_ADMIN=admin when the server runs with NUXT_ADMIN_USERS=dev:admin
 // to also check that the listed admin gets in and that the user actions work.
@@ -148,6 +452,7 @@ const userActions = (id: string): [string, RequestInit][] => [
   [`/api/admin/users/${id}`, {}],
   [`/api/admin/users/${id}/export`, {}],
   [`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true }) }],
+  [`/api/admin/users/${id}/plan`, { method: 'POST', body: JSON.stringify({ plan: 'supporter' }) }],
   [`/api/admin/users/${id}`, { method: 'DELETE' }],
   [`/api/admin/channels/${id}/reveal`, { method: 'POST' }],
   ['/api/admin/tasks/health:check', { method: 'POST' }],
@@ -231,6 +536,33 @@ run('admin access', () => {
     await api(fay, '/api/account', { method: 'DELETE' })
   })
 
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('moves a user between plans, and the limits follow on the next call', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    const gina = await login(`gina-${Date.now()}`)
+    const ginaId = await sessionUserId(gina)
+    const token = await newToken(gina, { name: 'plan', scopes: ['read'] })
+    const setPlan = (plan: string) => api(admin, `/api/admin/users/${ginaId}/plan`, { method: 'POST', body: JSON.stringify({ plan }) })
+
+    expect((await usage(token.token)).limits).toMatchObject({ readsPerDay: 2000, activeTokens: 5 })
+    expect(await (await setPlan('supporter')).json()).toEqual({ plan: 'supporter' })
+    const supporter = await usage(token.token)
+    expect(supporter.plan).toBe('supporter')
+    expect(supporter.limits).toMatchObject({ burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20 })
+    expect(supporter.tokens.limit).toBe(20)
+    const listed = await (await api(admin, '/api/admin/users?q=gina')).json() as { items: { id: string, plan: string }[] }
+    expect(listed.items.find(u => u.id === ginaId)?.plan).toBe('supporter')
+    const res = await v1(token.token, '/api/v1/cves')
+    expect(res.headers.get('ratelimit-limit')).toBe('20000')
+
+    expect((await setPlan('enterprise')).status).toBe(400)
+    expect((await api(admin, `/api/admin/users/${ginaId}/plan`, { method: 'POST', body: JSON.stringify({ plan: 'free' }), headers: { origin: 'https://evil.example' } })).status).toBe(403)
+    expect((await api(gina, `/api/admin/users/${ginaId}/plan`, { method: 'POST', body: JSON.stringify({ plan: 'supporter' }) })).status).toBe(404)
+    expect((await setPlan('free')).status).toBe(200)
+    expect((await usage(token.token)).limits.readsPerDay).toBe(2000)
+    expect((await api(admin, `/api/admin/users/${someUserId}/plan`, { method: 'POST', body: JSON.stringify({ plan: 'free' }) })).status).toBe(404)
+    await api(gina, '/api/account', { method: 'DELETE' })
+  })
+
   it.runIf(process.env.CVEWATCH_TEST_ADMIN)('suspends, restores, exports and deletes a user', async () => {
     const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
     const name = `erin-${Date.now()}`
@@ -242,7 +574,7 @@ run('admin access', () => {
     expect((await api(erin, '/api/watches')).status).toBe(403)
     // The session check signs them out: what comes back is an empty session without a user.
     expect((await (await api(erin, '/api/_auth/session')).json() as { user?: unknown }).user).toBeUndefined()
-    const blocked = await fetch(`${base}/auth/dev?name=${name}`, { redirect: 'manual' })
+    const blocked = await fetch(`${base}/auth/dev?name=${name}`, { redirect: 'manual', headers: addressOf(`login-${name}`) })
     expect(blocked.headers.get('location')).toContain('/login?error=suspended')
     expect(blocked.headers.getSetCookie().some(c => c.startsWith('cvewatch-session=') && !c.startsWith('cvewatch-session=;'))).toBe(false)
     const detail = await (await api(admin, `/api/admin/users/${erinId}`)).json() as { user: { suspendedAt: string | null } }
