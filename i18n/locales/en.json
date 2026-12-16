@@ -125,9 +125,6 @@
     "apply": "Search",
     "empty": "Nothing matches these filters.",
     "pagination": "Pages",
-    "newer": "Previous",
-    "older": "Next",
-    "page": "Page {page}",
     "filters": "Filters",
     "activeFilters": "active filters",
     "sort": "Sort",
@@ -161,7 +158,11 @@
     "kevOnly": "Exploited only (CISA KEV)",
     "ransomwareOnly": "Used in ransomware",
     "applyFilters": "Apply filters",
-    "reset": "Clear filters"
+    "reset": "Clear filters",
+    "results": "Results",
+    "showing": "{from}-{to} of {total} CVEs",
+    "pageOf": "Page {page} of {pages}",
+    "capped": "Paging stops after the first {max}. Narrow the filters to see the rest."
   },
   "kevPage": {
     "metaTitle": "Known exploited vulnerabilities (CISA KEV)",

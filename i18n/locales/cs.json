@@ -125,9 +125,6 @@
     "apply": "Hledat",
     "empty": "Těmto filtrům nic neodpovídá.",
     "pagination": "Stránky",
-    "newer": "Předchozí",
-    "older": "Další",
-    "page": "Strana {page}",
     "filters": "Filtry",
     "activeFilters": "aktivní filtry",
     "sort": "Řazení",
@@ -161,7 +158,11 @@
     "kevOnly": "Jen zneužívané (CISA KEV)",
     "ransomwareOnly": "Zneužité ransomwarem",
     "applyFilters": "Použít filtry",
-    "reset": "Zrušit filtry"
+    "reset": "Zrušit filtry",
+    "results": "Výsledky",
+    "showing": "{from}-{to} z {total} CVE",
+    "pageOf": "Strana {page} z {pages}",
+    "capped": "Stránkovat jde jen prvních {max}. Pro zbytek zužte filtry."
   },
   "kevPage": {
     "metaTitle": "Aktivně zneužívané zranitelnosti (CISA KEV)",

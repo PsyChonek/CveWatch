@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { feedMaxPage } from './paging'
 import { channelTypes, ecosystems } from './types'
 
 const term = z.string().trim().min(2).max(100)
@@ -76,7 +77,7 @@ export const cveSearchSchema = z.object({
   kev: z.enum(['1']).optional(),
   ransomware: z.enum(['1']).optional(),
   sort: z.enum(['published', 'cvss', 'epss', 'kev']).optional(),
-  page: z.coerce.number().int().min(1).max(50).default(1),
+  page: z.coerce.number().int().min(1).max(feedMaxPage).default(1),
 })
 
 // The statistics page takes the feed's filters, but its period is one of a fixed set

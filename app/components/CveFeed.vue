@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { feedMaxPage, feedPageSize, pageRange } from '~~/shared/paging'
 import type { CveListItem } from '~/components/CveTable.vue'
 
 const props = defineProps<{ kevOnly?: boolean }>()
 const { t } = useI18n()
+const { count } = useFormat()
 const { route, push, filters } = useCveQuery()
 
 const page = computed(() => Math.max(1, Number(route.query.page ?? 1) || 1))
@@ -10,14 +12,28 @@ const query = computed(() => ({ ...filters.value, kev: props.kevOnly ? '1' : fil
 
 // Explicit key: the feed and the KEV page render this same component, and the
 // auto-generated key would make them share one cached result.
-const { data, status } = await useFetch<{ hasMore: boolean, items: CveListItem[] }>('/api/cves', {
+const { data, status } = await useFetch<{ total: number, hasMore: boolean, items: CveListItem[] }>('/api/cves', {
   key: props.kevOnly ? 'cves-kev' : 'cves-feed',
   query,
 })
 
-function goTo(p: number) {
-  push({ page: p > 1 ? p : undefined })
-}
+const range = computed(() => pageRange(page.value, feedPageSize, data.value?.total ?? 0))
+// Pages are real links, so they work without JS and can be opened in a new tab.
+const pageLink = (p: number) => ({ query: { ...route.query, page: p > 1 ? String(p) : undefined } })
+
+// After a page change, bring the list into view and give it focus, so the reader
+// lands on the first new row instead of the pager at the bottom. Filter changes
+// keep the scroll position. Runs a frame later than the layout's own focus move.
+const results = ref<HTMLElement>()
+watch(() => route.query, (next, prev) => {
+  const rest = (q: typeof next) => JSON.stringify({ ...q, page: undefined })
+  if (next.page === prev.page || rest(next) !== rest(prev)) return
+  nextTick(() => requestAnimationFrame(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    results.value?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+    results.value?.focus({ preventScroll: true })
+  }))
+})
 
 const kevView = computed(() => props.kevOnly || Boolean(route.query.kev || route.query.ransomware))
 const sortOptions = computed(() => [
@@ -55,49 +71,65 @@ const sort = computed({
       </template>
     </CveFilterBar>
 
-    <p
-      v-if="status === 'error'"
-      role="alert"
-      class="text-sm text-(--ui-error)"
+    <section
+      ref="results"
+      tabindex="-1"
+      class="scroll-mt-28 focus:outline-none"
+      :aria-label="t('feed.results')"
     >
-      {{ t('common.error') }}
-    </p>
-    <EmptyState
-      v-else-if="data && !data.items.length"
-      icon="i-lucide-search-x"
-      :text="t('feed.empty')"
-    />
-    <CveTable
-      v-else-if="data"
-      :items="data.items"
-      :variant="kevOnly ? 'kev' : 'feed'"
-      :caption="kevOnly ? t('kevPage.title') : t('feed.title')"
-    />
+      <div
+        v-if="data && data.total"
+        class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-(--ui-text-muted)"
+      >
+        <p>{{ t('feed.showing', { from: count(range.from), to: count(range.to), total: count(data.total) }) }}</p>
+        <p v-if="range.pages > 1">
+          {{ t('feed.pageOf', { page: count(page), pages: count(range.pages) }) }}
+        </p>
+      </div>
 
-    <nav
-      v-if="data && (page > 1 || data.hasMore)"
-      :aria-label="t('feed.pagination')"
-      class="mt-4 flex items-center justify-between gap-3"
-    >
-      <UButton
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-arrow-left"
-        :disabled="page <= 1"
-        @click="goTo(page - 1)"
+      <p
+        v-if="status === 'error'"
+        role="alert"
+        class="text-sm text-(--ui-error)"
       >
-        {{ t('feed.newer') }}
-      </UButton>
-      <span class="text-sm text-(--ui-text-muted)">{{ t('feed.page', { page }) }}</span>
-      <UButton
-        color="neutral"
-        variant="outline"
-        trailing-icon="i-lucide-arrow-right"
-        :disabled="!data.hasMore"
-        @click="goTo(page + 1)"
+        {{ t('common.error') }}
+      </p>
+      <EmptyState
+        v-else-if="data && !data.items.length"
+        icon="i-lucide-search-x"
+        :text="t('feed.empty')"
+      />
+      <CveTable
+        v-else-if="data"
+        :items="data.items"
+        :variant="kevOnly ? 'kev' : 'feed'"
+        :caption="kevOnly ? t('kevPage.title') : t('feed.title')"
+      />
+
+      <nav
+        v-if="data && range.pages > 1"
+        :aria-label="t('feed.pagination')"
+        class="mt-4 flex flex-col items-center gap-2"
       >
-        {{ t('feed.older') }}
-      </UButton>
-    </nav>
+        <UPagination
+          :page="page"
+          :total="Math.min(data.total, feedPageSize * feedMaxPage)"
+          :items-per-page="feedPageSize"
+          :sibling-count="1"
+          show-edges
+          color="neutral"
+          variant="outline"
+          active-color="primary"
+          active-variant="solid"
+          :to="pageLink"
+        />
+        <p
+          v-if="range.capped"
+          class="text-center text-sm text-(--ui-text-muted)"
+        >
+          {{ t('feed.capped', { max: count(feedPageSize * feedMaxPage) }) }}
+        </p>
+      </nav>
+    </section>
   </div>
 </template>
