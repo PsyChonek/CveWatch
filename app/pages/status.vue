@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { severityKeys } from '~~/shared/stats'
-import type { DailySeverity, WeeklyCount } from '~~/shared/stats'
 import type { ChartItem, ChartSeries } from '~/components/ColumnChart.vue'
+import type { BarListItem } from '~/components/BarList.vue'
 
-const { t } = useI18n()
-const { count, date, shortDate, dateTime, duration } = useFormat()
+const { t, te } = useI18n()
+const { count, date, shortDate } = useFormat()
 useSeoMeta({ title: () => t('status.metaTitle'), description: () => t('status.metaDescription') })
 
 const [{ data, refresh }, { data: stats }] = await Promise.all([
   useFetch('/api/status', { key: 'status' }),
-  useFetch<{ daily: DailySeverity[], kevWeekly: WeeklyCount[] }>('/api/stats', { key: 'stats' }),
+  useFetch('/api/stats', { key: 'stats' }),
 ])
 
 // Ages are measured against a clock fixed at render time, so server and client agree.
@@ -29,20 +29,25 @@ const sources = computed(() => (data.value?.sources ?? []).map((s) => {
   const ageMinutes = s.lastSuccessAt ? (now.value - new Date(s.lastSuccessAt).getTime()) / 60000 : null
   const state: State = s.failing ? 'critical' : s.stale ? 'warning' : 'ok'
   const ratio = ageMinutes === null ? 1 : Math.min(1, ageMinutes / s.staleAfterMinutes)
-  return { ...s, ageMinutes, state, ratio }
+  const stateLabel = state === 'critical' ? t('status.failing') : state === 'warning' ? t('status.stale') : t('status.ok')
+  return { ...s, ageMinutes, state, ratio, stateLabel }
 }))
 
 const behind = computed(() => sources.value.filter(s => s.state !== 'ok'))
 const overall = computed<State>(() => behind.value.some(s => s.state === 'critical') ? 'critical' : behind.value.length ? 'warning' : 'ok')
 
-const stateLabel = (s: { state: State }) => s.state === 'critical' ? t('status.failing') : s.state === 'warning' ? t('status.stale') : t('status.ok')
-
-// The meter fill carries the state; the track is a lighter step of the same hue.
-const meterStyles: Record<State, { fill: string, track: string }> = {
-  ok: { fill: 'bg-green-600 dark:bg-green-500', track: 'bg-green-100 dark:bg-green-950' },
-  warning: { fill: 'bg-amber-500', track: 'bg-amber-100 dark:bg-amber-950' },
-  critical: { fill: 'bg-red-600 dark:bg-red-500', track: 'bg-red-100 dark:bg-red-950' },
+// A few counts from each source's own data, labelled per source.
+function factsFor(name: string) {
+  const facts = stats.value?.facts as Record<string, Record<string, number>> | undefined
+  return Object.entries(facts?.[name] ?? {}).map(([key, value]) => ({ key, label: t(`status.facts.${name}.${key}`), value: count(value) }))
 }
+
+const hourLegend = computed(() => [
+  { key: 'ok', label: t('status.legendOk'), cls: 'bg-green-600 dark:bg-green-500' },
+  { key: 'partial', label: t('status.legendPartial'), cls: 'bg-amber-500' },
+  { key: 'failed', label: t('status.legendFailed'), cls: 'bg-red-600 dark:bg-red-500' },
+  { key: 'none', label: t('status.legendNone'), cls: 'bg-(--ui-bg-accented)' },
+])
 
 const severitySeries = computed<ChartSeries[]>(() => severityKeys.map(k => ({
   key: k,
@@ -62,6 +67,29 @@ const kevItems = computed<ChartItem[]>(() => (stats.value?.kevWeekly ?? []).map(
   label: t('chart.weekOf', { date: date(w.week) }),
   tick: shortDate(w.week),
   values: { kev: w.count },
+})))
+
+// Ranked lists use one neutral hue: the rank is the message, not the identity.
+const topVendors = computed<BarListItem[]>(() => (stats.value?.topVendors ?? []).map(v => ({
+  key: v.vendor,
+  label: v.vendor,
+  value: v.count,
+  color: 'var(--chart-ink)',
+  to: { path: '/cve', query: { q: v.vendor } },
+})))
+
+const cweName = (id: string) => {
+  const key = `cwe.${id.slice(4)}`
+  return te(key) ? t(key) : id
+}
+
+const topCwes = computed<BarListItem[]>(() => (stats.value?.topCwes ?? []).map(w => ({
+  key: w.cwe,
+  label: cweName(w.cwe),
+  hint: cweName(w.cwe) === w.cwe ? undefined : w.cwe,
+  value: w.count,
+  color: 'var(--chart-ink)',
+  href: `https://cwe.mitre.org/data/definitions/${w.cwe.slice(4)}.html`,
 })))
 
 const published30 = computed(() => (stats.value?.daily ?? []).reduce((sum, d) => sum + severityKeys.reduce((s, k) => s + d.counts[k], 0), 0))
@@ -134,52 +162,31 @@ const severityMix = computed(() => severitySeries.value.map(s => ({
           id="sources-title"
           :title="t('status.sourcesTitle')"
         />
-        <ul class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated)">
+        <ul
+          class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--ui-text-muted)"
+          :aria-label="t('chart.legend')"
+        >
           <li
-            v-for="s in sources"
-            :key="s.name"
-            class="grid items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[14rem_1fr_7rem]"
+            v-for="l in hourLegend"
+            :key="l.key"
+            class="flex items-center gap-1.5"
           >
-            <div class="min-w-0">
-              <p class="font-medium text-(--ui-text-highlighted)">
-                {{ t(`status.sources.${s.name}`) }}
-              </p>
-              <p class="text-sm text-(--ui-text-muted)">
-                {{ t(`status.schedules.${s.name}`) }}
-              </p>
-            </div>
-            <div class="min-w-0">
-              <div
-                class="h-2 overflow-hidden rounded-full"
-                :class="meterStyles[s.state].track"
-                role="meter"
-                :aria-label="t('status.meterLabel', { source: t(`status.sources.${s.name}`) })"
-                :aria-valuenow="Math.round(s.ratio * 100)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                :aria-valuetext="s.ageMinutes === null ? t('status.never') : t('status.ageOfLimit', { age: duration(s.ageMinutes), limit: duration(s.staleAfterMinutes) })"
-              >
-                <div
-                  class="h-full rounded-full"
-                  :class="meterStyles[s.state].fill"
-                  :style="{ width: `${Math.max(2, s.ratio * 100)}%` }"
-                />
-              </div>
-              <p class="mt-1.5 flex flex-wrap justify-between gap-x-4 text-xs text-(--ui-text-muted)">
-                <span :title="s.lastSuccessAt ? dateTime(s.lastSuccessAt) : undefined">
-                  {{ s.ageMinutes === null ? t('status.never') : t('status.updatedAgo', { age: duration(s.ageMinutes) }) }}
-                </span>
-                <span>{{ t('status.staleAfter', { limit: duration(s.staleAfterMinutes) }) }}</span>
-              </p>
-            </div>
-            <div class="sm:justify-self-end">
-              <StatusTag
-                :state="s.state"
-                :label="stateLabel(s)"
-              />
-            </div>
+            <span
+              class="size-3 rounded-[2px]"
+              :class="l.cls"
+              aria-hidden="true"
+            />
+            {{ l.label }}
           </li>
         </ul>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <SourceCard
+            v-for="s in sources"
+            :key="s.name"
+            :source="s"
+            :facts="factsFor(s.name)"
+          />
+        </div>
       </section>
     </template>
 
@@ -215,6 +222,33 @@ const severityMix = computed(() => severitySeries.value.map(s => ({
           :items="severityMix"
           :title="t('status.mixTitle')"
           :subtitle="t('status.mixSubtitle')"
+        />
+      </div>
+    </section>
+
+    <section
+      v-if="stats && (topVendors.length || topCwes.length)"
+      aria-labelledby="stats-title"
+      class="mt-10"
+    >
+      <SectionHeader
+        id="stats-title"
+        :title="t('status.statsTitle')"
+      />
+      <div class="grid gap-6 lg:grid-cols-2">
+        <BarList
+          :items="topVendors"
+          :title="t('status.vendorsTitle')"
+          :subtitle="t('status.vendorsSubtitle')"
+          layout="stacked"
+          :share-of-total="false"
+        />
+        <BarList
+          :items="topCwes"
+          :title="t('status.cwesTitle')"
+          :subtitle="t('status.cwesSubtitle')"
+          layout="stacked"
+          :share-of-total="false"
         />
       </div>
     </section>

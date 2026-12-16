@@ -1,18 +1,34 @@
 <script setup lang="ts">
-// Horizontal bars, one per named row, on one baseline: name, bar, value. The share sits
-// in the bar's accessible text and the title, the bar end shows only the count.
+// Horizontal bars, one per named row, on one baseline. `inline` puts name, bar and value
+// on one line for short names; `stacked` puts the name and value above a full-width bar
+// for long ones. The share sits in the accessible text and the title, the bar end shows
+// only the count. A row links to `to` (in-app) or `href` (external) when given.
 export interface BarListItem {
   key: string
   label: string
   value: number
   color: string
+  hint?: string
+  to?: string | { path: string, query?: Record<string, string> }
+  href?: string
 }
 
-const props = defineProps<{ items: BarListItem[], title: string, subtitle?: string }>()
+const props = withDefaults(defineProps<{
+  items: BarListItem[]
+  title: string
+  subtitle?: string
+  layout?: 'inline' | 'stacked'
+  shareOfTotal?: boolean
+}>(), { layout: 'inline', subtitle: undefined, shareOfTotal: true })
+
 const { count, percent } = useFormat()
 
 const max = computed(() => Math.max(1, ...props.items.map(i => i.value)))
 const total = computed(() => props.items.reduce((s, i) => s + i.value, 0))
+
+function share(item: BarListItem) {
+  return props.shareOfTotal ? ` (${percent(total.value ? item.value / total.value : 0, 0)})` : ''
+}
 </script>
 
 <template>
@@ -28,12 +44,16 @@ const total = computed(() => props.items.reduce((s, i) => s + i.value, 0))
         {{ subtitle }}
       </p>
     </figcaption>
-    <dl class="mt-4 space-y-3">
+
+    <dl
+      v-if="layout === 'inline'"
+      class="mt-4 space-y-3"
+    >
       <div
         v-for="item in items"
         :key="item.key"
         class="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm"
-        :title="`${item.label}: ${count(item.value)} (${percent(total ? item.value / total : 0, 0)})`"
+        :title="`${item.label}: ${count(item.value)}${share(item)}`"
       >
         <dt class="truncate text-(--ui-text-muted)">
           {{ item.label }}
@@ -45,9 +65,61 @@ const total = computed(() => props.items.reduce((s, i) => s + i.value, 0))
             aria-hidden="true"
           />
           <span class="font-medium whitespace-nowrap text-(--ui-text-highlighted)">{{ count(item.value) }}</span>
-          <span class="sr-only">({{ percent(total ? item.value / total : 0, 0) }})</span>
+          <span
+            v-if="shareOfTotal"
+            class="sr-only"
+          >{{ share(item) }}</span>
         </dd>
       </div>
     </dl>
+
+    <ol
+      v-else
+      class="mt-4 space-y-3"
+    >
+      <li
+        v-for="item in items"
+        :key="item.key"
+        class="text-sm"
+        :title="`${item.label}: ${count(item.value)}${share(item)}`"
+      >
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="min-w-0 truncate">
+            <NuxtLinkLocale
+              v-if="item.to"
+              :to="item.to"
+              class="link"
+            >
+              {{ item.label }}
+            </NuxtLinkLocale>
+            <a
+              v-else-if="item.href"
+              :href="item.href"
+              class="link"
+              rel="noopener noreferrer"
+            >{{ item.label }}</a>
+            <span
+              v-else
+              class="text-(--ui-text-highlighted)"
+            >{{ item.label }}</span>
+            <span
+              v-if="item.hint"
+              class="ml-2 font-mono text-xs text-(--ui-text-muted)"
+            >{{ item.hint }}</span>
+          </span>
+          <span class="font-medium whitespace-nowrap text-(--ui-text-highlighted)">
+            {{ count(item.value) }}<span
+              v-if="shareOfTotal"
+              class="sr-only"
+            >{{ share(item) }}</span>
+          </span>
+        </div>
+        <div
+          class="mt-1 h-2 rounded-r-[4px]"
+          :style="{ width: `${(item.value / max) * 100}%`, background: item.color, minWidth: item.value ? '2px' : '0' }"
+          aria-hidden="true"
+        />
+      </li>
+    </ol>
   </figure>
 </template>

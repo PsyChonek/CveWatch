@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillDays, fillWeeks, severityKey, weekStart } from '../../shared/stats'
+import { fillDays, fillHours, fillWeeks, severityKey, weekStart } from '../../shared/stats'
 
 describe('severityKey', () => {
   it('maps NVD severities and folds the rest into unscored', () => {
@@ -49,5 +49,25 @@ describe('weeks', () => {
       { week: '2026-12-07', count: 5 },
       { week: '2026-12-14', count: 0 },
     ])
+  })
+})
+
+describe('fillHours', () => {
+  const now = new Date('2026-12-16T11:40:00Z')
+
+  it('returns one bucket per hour ending with the current hour', () => {
+    const hours = fillHours([], 3, now)
+    expect(hours.map(h => h.hour)).toEqual(['2026-12-16T09:00:00.000Z', '2026-12-16T10:00:00.000Z', '2026-12-16T11:00:00.000Z'])
+    expect(hours.every(h => h.state === 'none')).toBe(true)
+  })
+
+  it('marks hours by how many runs worked', () => {
+    const hours = fillHours([
+      { hour: '2026-12-16T09:00:00Z', runs: 12, ok: 12 },
+      { hour: '2026-12-16T10:00:00+00:00', runs: 12, ok: 7 },
+      { hour: '2026-12-16T11:00:00.000Z', runs: 8, ok: 0 },
+    ], 3, now)
+    expect(hours.map(h => h.state)).toEqual(['ok', 'partial', 'failed'])
+    expect(hours[1]).toMatchObject({ runs: 12, ok: 7 })
   })
 })

@@ -100,6 +100,16 @@ export async function getSource(name: SourceName) {
   return created ?? (await db.select().from(schema.sources).where(eq(schema.sources.name, name)))[0]!
 }
 
+// Run history is a nice-to-have: a failed insert must not fail the ingest itself.
+async function recordRun(source: SourceName, startedAt: Date, ok: boolean, items: number) {
+  try {
+    await useDb().insert(schema.sourceRuns).values({ source, startedAt, ok, items, durationMs: Date.now() - startedAt.getTime() })
+  }
+  catch (err) {
+    logger.warn('could not record source run', { source, error: errorMessage(err) })
+  }
+}
+
 // Runs one ingest pass and records its outcome for the status page and the
 // stale-feed check.
 export async function runSource(name: SourceName, fn: (cursor: string | null) => Promise<{ items: number, cursor?: string | null }>) {
@@ -116,11 +126,13 @@ export async function runSource(name: SourceName, fn: (cursor: string | null) =>
       lastError: null,
       staleAlertedAt: null,
     }).where(eq(schema.sources.name, name))
+    await recordRun(name, startedAt, true, out.items)
     logger.info('source run finished', { source: name, items: out.items, ms: Date.now() - startedAt.getTime() })
     return out
   }
   catch (err) {
     await db.update(schema.sources).set({ lastError: errorMessage(err).slice(0, 500), lastErrorAt: new Date() }).where(eq(schema.sources.name, name))
+    await recordRun(name, startedAt, false, 0)
     logger.error('source run failed', { source: name, error: errorMessage(err) })
     throw err
   }

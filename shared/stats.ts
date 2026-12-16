@@ -58,3 +58,26 @@ export function fillWeeks(rows: { week: string, count: number }[], weeks: number
     return { week, count: byWeek.get(week) ?? 0 }
   })
 }
+
+export type HourState = 'none' | 'ok' | 'partial' | 'failed'
+
+export interface HourBucket {
+  hour: string // ISO start of the UTC hour
+  runs: number
+  ok: number
+  state: HourState
+}
+
+// One bucket per UTC hour for the `hours` hours ending with the current one, oldest first.
+export function fillHours(rows: { hour: string, runs: number, ok: number }[], hours: number, now: Date): HourBucket[] {
+  const byHour = new Map(rows.map(r => [new Date(r.hour).toISOString(), r]))
+  const end = Math.floor(now.getTime() / 3600000) * 3600000
+  return Array.from({ length: hours }, (_, i) => {
+    const hour = new Date(end - (hours - 1 - i) * 3600000).toISOString()
+    const r = byHour.get(hour)
+    const runs = r?.runs ?? 0
+    const ok = r?.ok ?? 0
+    const state: HourState = runs === 0 ? 'none' : ok === runs ? 'ok' : ok === 0 ? 'failed' : 'partial'
+    return { hour, runs, ok, state }
+  })
+}

@@ -64,5 +64,14 @@ export function useFormat() {
     return unit('day', Math.round(minutes / 1440))
   }
 
-  return { date, dateTime, percent, score, count, relative, compact, shortDate, duration }
+  // "450 ms" / "1.2 s" / "3 min", for run times.
+  function elapsed(ms: number | null | undefined): string {
+    if (ms === null || ms === undefined) return '-'
+    const unit = (u: 'millisecond' | 'second', v: number, digits: number) => new Intl.NumberFormat(locale.value, { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits }).format(v)
+    if (ms < 1000) return unit('millisecond', Math.round(ms), 0)
+    if (ms < 60000) return unit('second', ms / 1000, ms < 10000 ? 1 : 0)
+    return duration(ms / 60000)
+  }
+
+  return { date, dateTime, percent, score, count, relative, compact, shortDate, duration, elapsed }
 }

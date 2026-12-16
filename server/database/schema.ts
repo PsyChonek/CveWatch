@@ -152,6 +152,17 @@ export const sources = pgTable('sources', {
   staleAlertedAt: timestamp('stale_alerted_at', { withTimezone: true }),
 })
 
+// One row per ingest run, for the per-source history on the status page. The error
+// text stays on `sources`; this table only says whether a run worked. Pruned after 30 days.
+export const sourceRuns = pgTable('source_runs', {
+  id: id(),
+  source: text('source').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  ok: boolean('ok').notNull(),
+  items: integer('items').notNull().default(0),
+  durationMs: integer('duration_ms').notNull(),
+}, t => [index('source_runs_source_started_idx').on(t.source, t.startedAt)])
+
 export const telegramLinks = pgTable('telegram_links', {
   code: text('code').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
