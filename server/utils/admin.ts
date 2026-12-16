@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { isAdmin, notFound, requireUserId } from './auth'
 import { useDb, schema } from './db'
+import { logger } from './logger'
 
 type H3Event = Parameters<typeof requireUserId>[0]
 
@@ -13,6 +14,9 @@ export async function requireAdmin(event: H3Event): Promise<string> {
     .select({ provider: schema.users.provider, providerId: schema.users.providerId })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
-  if (!user || !isAdmin(user.provider, user.providerId)) notFound()
+  if (!user || !isAdmin(user.provider, user.providerId)) {
+    logger.warn('admin access denied', { userId, path: event.path })
+    notFound()
+  }
   return userId
 }

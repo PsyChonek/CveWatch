@@ -5,6 +5,10 @@ allowBuilds:
 # '[unimport] failed to find "LazyIcon" imported from "#components"'. Drop once Nuxt pins a fixed release.
 overrides:
   unimport: 7.0.3
+  # Build-time only (nitropack's file tracer and archiver), never in .output, but the
+  # audit should stay clean so a real runtime advisory stands out.
+  tar@<8.0.2: ^8.0.2
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
 minimumReleaseAgeExclude:
   - '@vue/language-core@3.4.2'
   - vue-tsc@3.4.2

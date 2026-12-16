@@ -16,6 +16,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Node on port 3000 as the unprivileged node user needs no Linux capabilities.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     mem_limit: 768m
     logging:
       driver: json-file

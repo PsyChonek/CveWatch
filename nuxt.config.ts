@@ -67,6 +67,13 @@ export default defineNuxtConfig({
     '/cs/app/**': { headers: { 'X-Robots-Tag': 'noindex' } },
     '/auth/**': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
     '/api/telegram/webhook': { security: { rateLimiter: false } },
+    // Own per-IP buckets for routes that are expensive (public, uncached scans) or that
+    // send messages out, so they cannot be driven at the global rate.
+    '/api/watches/preview': { security: { rateLimiter: { tokensPerInterval: 60, interval: 300000 } } },
+    '/api/stats': { security: { rateLimiter: { tokensPerInterval: 60, interval: 300000 } } },
+    '/api/channels/*/test': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    '/api/telegram/link': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    '/api/account/export': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
   },
   compatibilityDate: '2026-12-01',
 

@@ -119,6 +119,7 @@ main() {
 server {
     listen 443 ssl http2;
     server_name $FQDN;
+    server_tokens off;
 
     ssl_certificate /etc/letsencrypt/live/$FQDN/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$FQDN/privkey.pem;
@@ -132,6 +133,8 @@ server {
         # Overwrite, never append: the rate limiter trusts the leftmost value, and nginx is the only proxy.
         proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
+        # Same for the host: never pass on a client-supplied value.
+        proxy_set_header X-Forwarded-Host \$host;
         proxy_read_timeout 60s;
     }
 }

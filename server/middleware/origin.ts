@@ -15,7 +15,9 @@ export default defineEventHandler((event) => {
   catch {
     throw createError({ statusCode: 403, statusMessage: 'Bad origin' })
   }
-  if (host !== getRequestHost(event, { xForwardedHost: true })) {
+  // The Host header, never X-Forwarded-Host: a client can send that one and nginx
+  // sets Host itself.
+  if (host !== getRequestHost(event)) {
     throw createError({ statusCode: 403, statusMessage: 'Cross-site request blocked' })
   }
 })

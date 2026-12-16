@@ -83,6 +83,9 @@ run('two-account authorization', () => {
   it('blocks cross-site mutations', async () => {
     const res = await api(alice, `/api/watches/${watchId}`, { method: 'DELETE', headers: { origin: 'https://evil.example' } })
     expect(res.status).toBe(403)
+    // A forwarded host from the client must not make a foreign origin look like ours.
+    const spoofed = await api(alice, `/api/watches/${watchId}`, { method: 'DELETE', headers: { 'origin': 'https://evil.example', 'x-forwarded-host': 'evil.example' } })
+    expect(spoofed.status).toBe(403)
   })
 
   it('never returns channel secrets', async () => {
