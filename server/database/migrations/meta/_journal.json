@@ -43,6 +43,13 @@
       "when": 1797427928691,
       "tag": "0005_user_suspension",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797448811760,
+      "tag": "0006_cvss_columns",
+      "breakpoints": true
     }
   ]
 }

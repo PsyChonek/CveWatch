@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildHaystack, containsTerm, matchCve, matchRelease, parseCpe } from '../../server/utils/matcher'
+import { buildHaystack, containsTerm, matchCve, matchRelease, parseCpe, passesFilters } from '../../server/utils/matcher'
+import { cvssColumns } from '../../shared/cvss'
 import { defaultFilters } from '../../shared/types'
-import type { MatchableCve, WatchFilters } from '../../shared/types'
+import type { AffectedEntry, MatchableCve, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
 function cve(partial: Partial<MatchableCve>): MatchableCve {
   const base = {
@@ -13,6 +14,8 @@ function cve(partial: Partial<MatchableCve>): MatchableCve {
     packages: [],
     references: [],
     cvssScore: null,
+    severity: null,
+    vector: { av: null, ac: null, at: null, pr: null, ui: null, scope: null },
     epss: null,
     kevAddedAt: null,
     ...partial,
@@ -96,6 +99,199 @@ describe('matchCve', () => {
     expect(matchCve(rules, { ...defaultFilters, kevOnly: true }, nemesiis).matched).toBe(true)
     expect(matchCve([{ type: 'keyword', value: 'keycloak' }], { ...defaultFilters, kevOnly: true }, keycloak).matched).toBe(false)
     expect(matchCve([{ type: 'keyword', value: 'keycloak' }], { ...defaultFilters, exclude: ['red hat'] }, keycloak).matched).toBe(false)
+  })
+})
+
+const vector = (v: string) => cvssColumns(v)
+const network = vector('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')
+const localAdmin = vector('CVSS:3.1/AV:L/AC:L/PR:H/UI:R/S:U/C:H/I:H/A:H')
+
+describe('vector filters', () => {
+  const rules: WatchRule[] = [{ type: 'keyword', value: 'widget' }]
+  const bug = (v: ReturnType<typeof cvssColumns>) => cve({ description: 'widget bug', cvssScore: 7.5, vector: v })
+  const f = (over: Partial<WatchFilters>): WatchFilters => ({ ...defaultFilters, ...over })
+
+  it('lets everything through when the filters are off', () => {
+    expect(matchCve(rules, defaultFilters, bug(localAdmin)).matched).toBe(true)
+  })
+
+  it('networkOnly drops anything not reachable over the network', () => {
+    expect(matchCve(rules, f({ networkOnly: true }), bug(network)).matched).toBe(true)
+    expect(matchCve(rules, f({ networkOnly: true }), bug(localAdmin)).matched).toBe(false)
+    expect(matchCve(rules, f({ networkOnly: true }), bug(vector('CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'))).matched).toBe(false)
+  })
+
+  it('noPrivileges and noUserInteraction check their own metric', () => {
+    const lowPrivilege = vector('CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H')
+    const clickNeeded = vector('CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H')
+    expect(matchCve(rules, f({ noPrivileges: true }), bug(lowPrivilege)).matched).toBe(false)
+    expect(matchCve(rules, f({ noPrivileges: true }), bug(clickNeeded)).matched).toBe(true)
+    expect(matchCve(rules, f({ noUserInteraction: true }), bug(clickNeeded)).matched).toBe(false)
+    expect(matchCve(rules, f({ noUserInteraction: true }), bug(lowPrivilege)).matched).toBe(true)
+  })
+
+  it('reads CVSS 4 user interaction: passive and active both need a user', () => {
+    const v4 = (ui: string) => vector(`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:${ui}/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N`)
+    expect(matchCve(rules, f({ noUserInteraction: true }), bug(v4('N'))).matched).toBe(true)
+    expect(matchCve(rules, f({ noUserInteraction: true }), bug(v4('P'))).matched).toBe(false)
+    expect(matchCve(rules, f({ noUserInteraction: true }), bug(v4('A'))).matched).toBe(false)
+  })
+
+  it('lets a CVE with no vector, or a vector without that metric, through every vector filter', () => {
+    const all = f({ networkOnly: true, noPrivileges: true, noUserInteraction: true })
+    expect(matchCve(rules, all, bug(vector(''))).matched).toBe(true)
+    expect(matchCve(rules, all, bug(vector('CVSS:3.1/AV:N'))).matched).toBe(true)
+    expect(matchCve(rules, all, bug(vector('AV:L/AC:L/Au:N/C:P/I:P/A:P'))).matched).toBe(true)
+    expect(matchCve(rules, f({ networkOnly: true }), bug(vector('CVSS:3.1/AC:L/PR:N/UI:N'))).matched).toBe(true)
+  })
+
+  it('combines with the score filters', () => {
+    expect(matchCve(rules, f({ networkOnly: true, minCvss: 9 }), bug(network)).matched).toBe(false)
+    expect(matchCve(rules, f({ networkOnly: true, minCvss: 7 }), bug(network)).matched).toBe(true)
+  })
+
+  it('works on a watch saved before the vector filters existed', () => {
+    const old = { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true } as WatchFilters
+    expect(matchCve(rules, old, bug(localAdmin)).matched).toBe(true)
+    expect(passesFilters(bug(localAdmin), old)).toBe(true)
+  })
+})
+
+describe('version-aware package rules', () => {
+  const lodash = (refs: PackageRef[], affected: AffectedEntry[] = []) => cve({ description: 'lodash prototype pollution', packages: refs, affected })
+  const range = (vulnerableRange?: string): PackageRef => ({ ecosystem: 'npm', name: 'lodash', vulnerableRange, patched: '4.17.21' })
+  const rule = (versions?: string[]): WatchRule[] => [{ type: 'package', ecosystem: 'npm', name: 'lodash', versions }]
+  const matched = (versions: string[] | undefined, c: MatchableCve) => matchCve(rule(versions), defaultFilters, c).matched
+
+  it('alerts when no versions are listed', () => {
+    expect(matched(undefined, lodash([range('< 4.17.21')]))).toBe(true)
+    expect(matched([], lodash([range('< 4.17.21')]))).toBe(true)
+  })
+
+  it('drops the CVE when the range excludes the listed version', () => {
+    expect(matched(['4.17.21'], lodash([range('< 4.17.21')]))).toBe(false)
+    expect(matched(['4.17.20'], lodash([range('< 4.17.21')]))).toBe(true)
+    expect(matched(['5.0.0'], lodash([range('>= 1.0.0, < 4.17.21')]))).toBe(false)
+  })
+
+  it('alerts when any one listed version is affected', () => {
+    expect(matched(['4.17.21', '4.17.20'], lodash([range('< 4.17.21')]))).toBe(true)
+    expect(matched(['4.17.21', '5.0.0'], lodash([range('< 4.17.21')]))).toBe(false)
+  })
+
+  it('treats a package listed twice as the union of its ranges', () => {
+    const refs = [range('>= 1.0.0, < 1.2.0'), range('>= 2.0.0, < 2.1.0')]
+    expect(matched(['1.5.0'], lodash(refs))).toBe(false)
+    expect(matched(['2.0.5'], lodash(refs))).toBe(true)
+    expect(matched(['1.1.0'], lodash(refs))).toBe(true)
+  })
+
+  it('alerts whenever the range data is missing, odd or unsupported', () => {
+    expect(matched(['9.9.9'], lodash([range(undefined)]))).toBe(true)
+    expect(matched(['9.9.9'], lodash([range('all versions')]))).toBe(true)
+    expect(matched(['latest'], lodash([range('< 4.17.21')]))).toBe(true)
+    expect(matched(['9.9.9'], lodash([range('< 4.17.21'), range(undefined)]))).toBe(true)
+    const action: WatchRule[] = [{ type: 'package', ecosystem: 'actions', name: 'actions/checkout', versions: ['3.0.0'] }]
+    const checkout = cve({ packages: [{ ecosystem: 'actions', name: 'actions/checkout', vulnerableRange: '< 2.0.0' }] })
+    expect(matchCve(action, defaultFilters, checkout).matched).toBe(true)
+  })
+
+  it('uses the ecosystem comparator, not semver for everything', () => {
+    const maven: WatchRule[] = [{ type: 'package', ecosystem: 'maven', name: 'org.apache.logging.log4j:log4j-core', versions: ['2.17.1'] }]
+    const log4j = (r: string) => cve({ packages: [{ ecosystem: 'maven', name: 'org.apache.logging.log4j:log4j-core', vulnerableRange: r }] })
+    expect(matchCve(maven, defaultFilters, log4j('>= 2.0-beta9, < 2.17.1')).matched).toBe(false)
+    expect(matchCve(maven, defaultFilters, log4j('>= 2.0-beta9, < 2.17.2')).matched).toBe(true)
+    const pip: WatchRule[] = [{ type: 'package', ecosystem: 'pip', name: 'requests', versions: ['2.31.0'] }]
+    const requests = (r: string) => cve({ packages: [{ ecosystem: 'pip', name: 'requests', vulnerableRange: r }] })
+    expect(matchCve(pip, defaultFilters, requests('< 2.32.0')).matched).toBe(true)
+    expect(matchCve(pip, defaultFilters, requests('< 2.31.0')).matched).toBe(false)
+  })
+
+  it('uses CVE List ranges only for semver versions of a record that says the rest is unaffected', () => {
+    const entry = (over: Partial<AffectedEntry>): AffectedEntry => ({
+      vendor: 'lodash', product: 'lodash', packageName: 'lodash',
+      ranges: [{ fixed: '4.17.21', versionType: 'semver', status: 'affected' }],
+      defaultStatus: 'unaffected',
+      ...over,
+    })
+    const withRef = (e: AffectedEntry) => lodash([{ ecosystem: 'npm', name: 'lodash' }], [e])
+    expect(matched(['4.17.21'], withRef(entry({})))).toBe(false)
+    expect(matched(['4.17.20'], withRef(entry({})))).toBe(true)
+    expect(matched(['4.17.21'], withRef(entry({ defaultStatus: 'unknown' })))).toBe(true)
+    expect(matched(['4.17.21'], withRef(entry({ ranges: [{ fixed: '4.17.21', versionType: 'custom', status: 'affected' }] })))).toBe(true)
+    expect(matched(['4.17.21'], withRef(entry({ ranges: undefined })))).toBe(true)
+  })
+
+  it('needs both sources to agree before it drops a CVE', () => {
+    const entry: AffectedEntry = {
+      vendor: 'lodash', product: 'lodash', packageName: 'lodash',
+      ranges: [{ fixed: '4.17.22', versionType: 'semver', status: 'affected' }],
+      defaultStatus: 'unaffected',
+    }
+    // GHSA says fixed in 4.17.21, the CVE record says 4.17.22: the version in between alerts.
+    expect(matched(['4.17.21'], lodash([range('< 4.17.21')], [entry]))).toBe(true)
+    expect(matched(['4.17.22'], lodash([range('< 4.17.21')], [entry]))).toBe(false)
+  })
+
+  it('falls through to another rule that still matches', () => {
+    const rules: WatchRule[] = [{ type: 'package', ecosystem: 'npm', name: 'lodash', versions: ['4.17.21'] }, { type: 'keyword', value: 'prototype pollution' }]
+    expect(matchCve(rules, defaultFilters, lodash([range('< 4.17.21')]))).toEqual({ matched: true, by: 'keyword "prototype pollution"' })
+  })
+})
+
+describe('version-aware product rules', () => {
+  const apache = (over: Partial<AffectedEntry> = {}) => cve({
+    affected: [{
+      vendor: 'Apache Software Foundation',
+      product: 'Apache HTTP Server',
+      ranges: [{ fixed: '2.4.58', versionType: 'semver', status: 'affected' }],
+      defaultStatus: 'unaffected',
+      ...over,
+    }],
+  })
+  const rule = (versions?: string[], vendor?: string): WatchRule[] => [{ type: 'product', vendor, product: 'http server', versions }]
+  const matched = (versions: string[] | undefined, c: MatchableCve, vendor?: string) => matchCve(rule(versions, vendor), defaultFilters, c).matched
+
+  it('drops the CVE only when the record clearly excludes the listed version', () => {
+    expect(matched(undefined, apache())).toBe(true)
+    expect(matched(['2.4.58'], apache())).toBe(false)
+    expect(matched(['2.4.50'], apache())).toBe(true)
+    expect(matched(['2.4.58', '2.4.50'], apache())).toBe(true)
+    expect(matched(['2.4.58'], apache(), 'apache')).toBe(false)
+  })
+
+  it('alerts when the record does not declare the rest unaffected, or has no ranges', () => {
+    expect(matched(['2.4.58'], apache({ defaultStatus: 'unknown' }))).toBe(true)
+    expect(matched(['2.4.58'], apache({ defaultStatus: undefined }))).toBe(true)
+    expect(matched(['2.4.58'], apache({ ranges: undefined }))).toBe(true)
+    expect(matched(['2.4.58'], apache({ ranges: [{ fixed: '2.4.58', versionType: 'custom', status: 'affected' }] }))).toBe(true)
+    expect(matched(['not a version'], apache())).toBe(true)
+  })
+
+  it('alerts when the product matched only through a CPE', () => {
+    const viaCpe = cve({ affected: [], cpes: ['cpe:2.3:a:apache:http_server:2.4.50:*:*:*:*:*:*:*'] })
+    expect(matched(['2.4.58'], viaCpe)).toBe(true)
+  })
+
+  it('does not let a second product entry hide behind the first', () => {
+    const two = cve({
+      affected: [
+        { vendor: 'Apache', product: 'Apache HTTP Server', ranges: [{ fixed: '2.4.58', versionType: 'semver', status: 'affected' }], defaultStatus: 'unaffected' },
+        { vendor: 'Apache', product: 'Apache HTTP Server Bundle' },
+      ],
+    })
+    expect(matched(['2.4.58'], two)).toBe(true)
+  })
+
+  it('drops the CVE when every matching entry excludes the version', () => {
+    const two = cve({
+      affected: [
+        { vendor: 'Apache', product: 'Apache HTTP Server', ranges: [{ fixed: '2.4.58', versionType: 'semver', status: 'affected' }], defaultStatus: 'unaffected' },
+        { vendor: 'Apache', product: 'Apache HTTP Server Bundle', ranges: [{ fixed: '2.4.57', versionType: 'semver', status: 'affected' }], defaultStatus: 'unaffected' },
+      ],
+    })
+    expect(matched(['2.4.58'], two)).toBe(false)
+    expect(matched(['2.4.57'], two)).toBe(true)
   })
 })
 

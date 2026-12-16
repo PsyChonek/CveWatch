@@ -1,4 +1,11 @@
+import { cveFacts, evaluateConditions, filtersToConditions } from '../../shared/conditions'
+import { containsTerm, normalizeText, parseCpe } from '../../shared/text'
 import type { AffectedEntry, MatchableCve, MatchableRelease, WatchFilters, WatchRule } from '../../shared/types'
+import { normalizeFilters } from '../../shared/types'
+import { allOut, entryContains, rangeContains } from '../../shared/versions'
+import type { Containment } from '../../shared/versions'
+
+export { containsTerm, normalizeText, parseCpe }
 
 export interface MatchResult {
   matched: boolean
@@ -6,36 +13,6 @@ export interface MatchResult {
 }
 
 const noMatch: MatchResult = { matched: false, by: '' }
-
-export function normalizeText(value: string): string {
-  return value.toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-const regexCache = new Map<string, RegExp>()
-
-// Whole-term match: "iis" matches "microsoft iis 10" but not "iiss" or "kiis".
-export function containsTerm(haystack: string, term: string): boolean {
-  const needle = normalizeText(term)
-  if (!needle) return false
-  let re = regexCache.get(needle)
-  if (!re) {
-    re = new RegExp(`(^|[^a-z0-9])${escapeRegex(needle)}($|[^a-z0-9])`)
-    if (regexCache.size > 5000) regexCache.clear()
-    regexCache.set(needle, re)
-  }
-  return re.test(haystack)
-}
-
-// cpe:2.3:a:vendor:product:... and cpe:/a:vendor:product:...
-export function parseCpe(cpe: string): { vendor: string, product: string } | null {
-  const parts = cpe.startsWith('cpe:2.3:') ? cpe.slice(8).split(':') : cpe.startsWith('cpe:/') ? cpe.slice(5).split(':') : null
-  if (!parts || parts.length < 3) return null
-  return { vendor: normalizeText(parts[1] ?? ''), product: normalizeText(parts[2] ?? '') }
-}
 
 export function buildHaystack(input: {
   title?: string | null
@@ -56,24 +33,58 @@ export function buildHaystack(input: {
   return normalizeText(parts.filter(Boolean).join(' \n '))
 }
 
+function nameMatches(c: { vendor: string, product: string }, vendor: string | undefined, product: string): boolean {
+  return containsTerm(c.product, product) && (!vendor || containsTerm(c.vendor, vendor))
+}
+
+function affectedEntriesFor(cve: MatchableCve, vendor: string | undefined, product: string): AffectedEntry[] {
+  return cve.affected.filter(a => nameMatches({ vendor: normalizeText(a.vendor), product: normalizeText(a.product) }, vendor, product))
+}
+
 function matchProduct(cve: MatchableCve, vendor: string | undefined, product: string): boolean {
-  const candidates: { vendor: string, product: string }[] = cve.affected.map(a => ({
-    vendor: normalizeText(a.vendor),
-    product: normalizeText(a.product),
-  }))
-  for (const cpe of cve.cpes) {
+  if (affectedEntriesFor(cve, vendor, product).length) return true
+  return cve.cpes.some((cpe) => {
     const parsed = parseCpe(cpe)
-    if (parsed) candidates.push(parsed)
-  }
-  return candidates.some(c =>
-    containsTerm(c.product, product) && (!vendor || containsTerm(c.vendor, vendor)),
-  )
+    return parsed !== null && nameMatches(parsed, vendor, product)
+  })
 }
 
 function matchPackage(cve: MatchableCve, ecosystem: string, name: string): boolean {
   const wanted = name.toLowerCase()
   if (cve.packages.some(p => p.ecosystem.toLowerCase() === ecosystem && p.name.toLowerCase() === wanted)) return true
   return cve.affected.some(a => a.packageName?.toLowerCase() === wanted)
+}
+
+// A rule's versions drop the CVE only when the record's version data clearly rules out
+// every one of them. `sourcesFor` lists what each source of version data says about
+// one version; no source, or any source that is unsure, keeps the alert.
+function versionsRuledOut(versions: string[] | undefined, sourcesFor: (version: string) => Containment[]): boolean {
+  const listed = (versions ?? []).map(v => v.trim()).filter(Boolean)
+  return listed.length > 0 && listed.every(v => allOut(sourcesFor(v)))
+}
+
+// Only entries that match the rule by name count. A product that matched through a CPE
+// alone has no version data we can read, so it stays "unknown" and alerts.
+function productRuledOut(cve: MatchableCve, rule: Extract<WatchRule, { type: 'product' }>): boolean {
+  const entries = affectedEntriesFor(cve, rule.vendor, rule.product)
+  return versionsRuledOut(rule.versions, version => entries.map(e => entryContains(e, version)))
+}
+
+// Two kinds of source: GitHub advisory ranges on the package refs, and CVE List ranges
+// on the affected entries that name the package.
+function packageRuledOut(cve: MatchableCve, rule: Extract<WatchRule, { type: 'package' }>): boolean {
+  const wanted = rule.name.toLowerCase()
+  const refs = cve.packages.filter(p => p.ecosystem.toLowerCase() === rule.ecosystem && p.name.toLowerCase() === wanted)
+  const entries = cve.affected.filter(a => a.packageName?.toLowerCase() === wanted)
+  return versionsRuledOut(rule.versions, (version) => {
+    const results = entries.map(e => entryContains(e, version))
+    for (const ref of refs) {
+      // A ref without a range is the CVE List's own package list; its entry answers for it.
+      if (ref.vulnerableRange) results.push(rangeContains(rule.ecosystem, ref.vulnerableRange, version))
+      else if (!entries.length) results.push('unknown')
+    }
+    return results
+  })
 }
 
 function matchRepo(cve: MatchableCve, repo: string): boolean {
@@ -96,26 +107,19 @@ export function describeRule(rule: WatchRule): string {
 export function ruleMatchesCve(rule: WatchRule, cve: MatchableCve): boolean {
   switch (rule.type) {
     case 'keyword': return containsTerm(cve.haystack, rule.value)
-    case 'product': return matchProduct(cve, rule.vendor, rule.product)
-    case 'package': return matchPackage(cve, rule.ecosystem, rule.name)
+    case 'product': return matchProduct(cve, rule.vendor, rule.product) && !productRuledOut(cve, rule)
+    case 'package': return matchPackage(cve, rule.ecosystem, rule.name) && !packageRuledOut(cve, rule)
     case 'repo': return matchRepo(cve, rule.value)
   }
 }
 
-export function passesFilters(cve: MatchableCve, filters: WatchFilters): boolean {
-  if (filters.kevOnly && !cve.kevAddedAt) return false
-  if (filters.minCvss !== null) {
-    if (cve.cvssScore === null) {
-      if (!filters.includeUnscored) return false
-    }
-    else if (cve.cvssScore < filters.minCvss) {
-      return false
-    }
-  }
-  // EPSS is published a day after the CVE, so a missing score passes.
-  if (filters.minEpss !== null && cve.epss !== null && cve.epss < filters.minEpss) return false
-  if (filters.exclude.some(term => containsTerm(cve.haystack, term))) return false
-  return true
+// The score, EPSS and vector filters run through the condition engine, where missing
+// data passes: EPSS arrives a day after the CVE, and many CVEs have no vector yet.
+export function passesFilters(cve: MatchableCve, rawFilters: WatchFilters): boolean {
+  const filters = normalizeFilters(rawFilters)
+  const conditions = filtersToConditions(filters)
+  if (conditions.length && !evaluateConditions(conditions, cveFacts(cve))) return false
+  return !filters.exclude.some(term => containsTerm(cve.haystack, term))
 }
 
 export function matchCve(rules: WatchRule[], filters: WatchFilters, cve: MatchableCve): MatchResult {

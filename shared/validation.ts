@@ -1,16 +1,32 @@
 import { z } from 'zod'
+import { conditionFields, conditionOps, conditionProblem } from './conditions'
 import { feedMaxPage } from './paging'
 import { cveSorts } from './cve-filters'
 import { channelTypes, ecosystems } from './types'
 
 const term = z.string().trim().min(2).max(100)
 
+// Versions the user runs, for example "4.17.20". Each one is compared in the rule's
+// ecosystem; text that is not a version of it never excludes an alert.
+const runningVersions = z.array(z.string().trim().min(1).max(64)).max(20).optional()
+
 export const ruleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('keyword'), value: term }),
-  z.object({ type: z.literal('product'), vendor: term.optional().or(z.literal('').transform(() => undefined)), product: term }),
-  z.object({ type: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214) }),
+  z.object({ type: z.literal('product'), vendor: term.optional().or(z.literal('').transform(() => undefined)), product: term, versions: runningVersions }),
+  z.object({ type: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214), versions: runningVersions }),
   z.object({ type: z.literal('repo'), value: z.string().trim().toLowerCase().regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name, for example keycloak/keycloak') }),
 ])
+
+// One check of the condition engine. The field decides which ops and values are valid.
+export const conditionSchema = z.object({
+  field: z.enum(conditionFields),
+  op: z.enum(conditionOps),
+  value: z.union([z.string().max(100), z.number(), z.boolean(), z.array(z.string().max(100)).max(20)]).optional(),
+}).superRefine((c, ctx) => {
+  const problem = conditionProblem(c)
+  if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['value'] })
+})
+export const conditionsSchema = z.array(conditionSchema).max(20)
 
 export const filtersSchema = z.object({
   minCvss: z.number().min(0).max(10).nullable(),
@@ -20,6 +36,10 @@ export const filtersSchema = z.object({
   exclude: z.array(term).max(50),
   notifyKev: z.boolean(),
   notifyReleases: z.boolean(),
+  // Added later than the rest: a client that does not know them sends none.
+  networkOnly: z.boolean().default(false),
+  noPrivileges: z.boolean().default(false),
+  noUserInteraction: z.boolean().default(false),
 })
 
 export const watchInputSchema = z.object({

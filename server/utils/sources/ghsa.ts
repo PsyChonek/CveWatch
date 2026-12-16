@@ -1,6 +1,7 @@
 import { inArray } from 'drizzle-orm'
 import type { PackageRef } from '../../../shared/types'
 import { useDb, schema } from '../db'
+import { cvssRowColumns } from '../cve-record'
 import { dispatchCveAlerts } from '../dispatch'
 import { fetchUpstream } from '../http'
 import { buildHaystack } from '../matcher'
@@ -96,6 +97,7 @@ export async function ingestGhsa(cursor: string | null, backfillDays: number, to
         cvssScore: a.cvss?.score ?? null,
         cvssSeverity: a.severity ? a.severity.toUpperCase().replace('MODERATE', 'MEDIUM') : null,
         cvssVector: a.cvss?.vector_string ?? null,
+        ...cvssRowColumns(a.cvss?.vector_string),
         cwes: (a.cwes ?? []).map(c => c.cwe_id),
         references: [{ url: a.html_url }, ...(a.references ?? []).map(url => ({ url }))].slice(0, 100),
         ghsaPackages: packages,

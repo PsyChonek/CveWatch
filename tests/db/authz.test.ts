@@ -29,7 +29,7 @@ const watchBody = (channelIds: string[]) => JSON.stringify({
   name: 'authz test',
   enabled: false,
   rules: [{ type: 'keyword', value: 'keycloak' }],
-  filters: { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true },
+  filters: { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true, networkOnly: false, noPrivileges: false, noUserInteraction: false },
   mode: 'instant',
   digestHour: 7,
   channelIds,

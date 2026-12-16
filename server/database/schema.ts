@@ -72,6 +72,15 @@ export const cves = pgTable('cves', {
   cvssScore: real('cvss_score'),
   cvssSeverity: text('cvss_severity'),
   cvssVector: text('cvss_vector'),
+  // Base metrics of cvss_vector, one letter each, for filters and routes. Null when
+  // the vector is missing or the metric does not exist in its version: `at` is v4
+  // only, `scope` is v3 only. See cvssColumns in shared/cvss.ts.
+  cvssAv: text('cvss_av'),
+  cvssAc: text('cvss_ac'),
+  cvssAt: text('cvss_at'),
+  cvssPr: text('cvss_pr'),
+  cvssUi: text('cvss_ui'),
+  cvssScope: text('cvss_scope'),
   cwes: text('cwes').array().notNull().default(sql`'{}'::text[]`),
   affected: jsonb('affected').$type<AffectedEntry[]>().notNull().default([]),
   cpes: text('cpes').array().notNull().default(sql`'{}'::text[]`),

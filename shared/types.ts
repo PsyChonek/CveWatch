@@ -1,14 +1,18 @@
+import type { CvssColumns } from './cvss'
+
 export const ecosystems = ['npm', 'nuget', 'maven', 'pip', 'go', 'rubygems', 'composer', 'rust', 'actions', 'pub', 'swift', 'erlang'] as const
 export type Ecosystem = typeof ecosystems[number]
 
 export const channelTypes = ['slack', 'discord', 'teams', 'telegram', 'webhook'] as const
 export type ChannelType = typeof channelTypes[number]
 
-// A watch matches when any rule matches and no exclude term matches.
+// A watch matches when any rule matches and no exclude term matches. `versions` are the
+// versions the user runs: a CVE is skipped only when its version data clearly rules
+// out every one of them, and an alert goes out whenever that data is missing or odd.
 export type WatchRule
   = | { type: 'keyword', value: string }
-    | { type: 'product', vendor?: string, product: string }
-    | { type: 'package', ecosystem: Ecosystem, name: string }
+    | { type: 'product', vendor?: string, product: string, versions?: string[] }
+    | { type: 'package', ecosystem: Ecosystem, name: string, versions?: string[] }
     | { type: 'repo', value: string }
 
 export interface WatchFilters {
@@ -22,6 +26,10 @@ export interface WatchFilters {
   exclude: string[]
   notifyKev: boolean
   notifyReleases: boolean
+  // CVSS vector filters. A CVE without a vector passes all three.
+  networkOnly: boolean
+  noPrivileges: boolean
+  noUserInteraction: boolean
 }
 
 export const defaultFilters: WatchFilters = {
@@ -32,13 +40,42 @@ export const defaultFilters: WatchFilters = {
   exclude: [],
   notifyKev: true,
   notifyReleases: true,
+  networkOnly: false,
+  noPrivileges: false,
+  noUserInteraction: false,
+}
+
+// Watches saved before a filter existed lack its key in the stored JSON.
+export function normalizeFilters(filters: Partial<WatchFilters> | null | undefined): WatchFilters {
+  return { ...defaultFilters, ...filters }
+}
+
+export type VersionStatus = 'affected' | 'unaffected' | 'unknown'
+
+// One entry of a CVE record's `versions`, kept structured so it can be compared.
+// The bounds are plain version strings in the scheme named by `versionType`:
+//   introduced    first affected version, inclusive; absent means from the start
+//   fixed         first fixed version, exclusive ("lessThan")
+//   lastAffected  last affected version, inclusive ("lessThanOrEqual")
+// Neither upper bound means open ended; both equal to `introduced` means one exact version.
+export interface AffectedRange {
+  introduced?: string
+  fixed?: string
+  lastAffected?: string
+  versionType?: string
+  status: VersionStatus
 }
 
 export interface AffectedEntry {
   vendor: string
   product: string
   packageName?: string
+  // Display strings, capped at 10 entries. Never compared; see `ranges`.
   versions?: string[]
+  // Absent when the record gave no versions or any of them could not be represented:
+  // a CVE with unknown versions always alerts.
+  ranges?: AffectedRange[]
+  defaultStatus?: VersionStatus
 }
 
 export interface PackageRef {
@@ -73,6 +110,9 @@ export interface MatchableCve {
   packages: PackageRef[]
   references: CveReference[]
   cvssScore: number | null
+  // Upper case band as stored: CRITICAL, HIGH, MEDIUM, LOW or NONE.
+  severity: string | null
+  vector: CvssColumns
   epss: number | null
   kevAddedAt: string | null
 }
