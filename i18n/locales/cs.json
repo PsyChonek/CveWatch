@@ -325,6 +325,7 @@
     "channels": "Kanály",
     "account": "Účet",
     "signOut": "Odhlásit",
+    "userMenu": "Nabídka účtu {name}",
     "watchesTitle": "Vaše sledování",
     "newWatch": "Nové sledování",
     "noChannelsTitle": "Nejdřív přidejte kanál",

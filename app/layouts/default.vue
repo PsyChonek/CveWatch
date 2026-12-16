@@ -88,6 +88,7 @@ const analyticsSrc = config.public.analytics.src
           >
             {{ t('nav.dashboard') }}
           </UButton>
+          <UserMenu v-if="loggedIn" />
           <UButton
             v-else
             :to="localePath('/login')"

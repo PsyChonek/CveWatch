@@ -325,6 +325,7 @@
     "channels": "Channels",
     "account": "Account",
     "signOut": "Sign out",
+    "userMenu": "Account menu for {name}",
     "watchesTitle": "Your watches",
     "newWatch": "New watch",
     "noChannelsTitle": "Add a channel first",
