@@ -98,6 +98,10 @@ The deploy key can only run `deploy/ci-deploy.sh`: `deploy <tag> <user>` (fetche
 
 Rollback: on the server, `cd ~/apps/cvewatch && IMAGE_TAG=v<previous> docker compose up -d`. Images for every tag stay in GHCR. Do not roll back across a destructive migration.
 
+## Error reporting
+
+Sentry (`@sentry/nuxt`), project `cvewatch` in org `daniel-vazac` on the EU region (de.sentry.io). Errors only: no tracing or replay, `sendDefaultPii` off, and the project drops IP addresses. The DSN is `NUXT_PUBLIC_SENTRY_DSN` (Bitwarden `CVEWATCH__NUXT_PUBLIC_SENTRY_DSN`), required by `prod-env.mjs check`; empty means off, which is the default in dev. The server config is preloaded with `node --import` in the Dockerfile, so it reads `process.env`, not runtime config. Scheduled jobs report once when they start failing, not on every retry. After the first deploy, confirm it end to end: signed in as admin, run `await $fetch('/api/admin/sentry-test', { method: 'POST' })` in the browser console and check the event arrives.
+
 ## Backups
 
 `deploy/backup.sh` writes a nightly `pg_dump -Fc` to `~/apps/cvewatch/backups` and keeps 14 days. A local restore drill of the dump format passed on 2026-12-16 (every table count matched). Production is not covered until the cron runs on the server, the dumps are copied off the host, and a restore from a production dump has been tested. Write the date here when that happens.
