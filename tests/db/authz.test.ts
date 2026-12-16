@@ -120,6 +120,7 @@ const userActions = (id: string): [string, RequestInit][] => [
   [`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true }) }],
   [`/api/admin/users/${id}`, { method: 'DELETE' }],
   ['/api/admin/tasks/health:check', { method: 'POST' }],
+  ['/api/admin/sentry-test', { method: 'POST' }],
 ]
 
 async function sessionUserId(cookie: string): Promise<string> {

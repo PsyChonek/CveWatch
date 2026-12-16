@@ -6,6 +6,7 @@ export default defineNuxtConfig({
     '@nuxtjs/i18n',
     'nuxt-auth-utils',
     'nuxt-security',
+    '@sentry/nuxt/module',
   ],
   devtools: { enabled: true },
 
@@ -31,7 +32,6 @@ export default defineNuxtConfig({
     adminAlertWebhook: '',
     // Comma-separated "provider:providerId" list of admins, e.g. "github:123456".
     adminUsers: '',
-    sentryDsn: '',
     logLevel: 'info',
     backfillDays: 14,
     // Set to false to run the web app without the ingest/dispatch jobs.
@@ -54,6 +54,8 @@ export default defineNuxtConfig({
       siteUrl: 'http://localhost:3000',
       devLogin: false,
       telegramBotUsername: '',
+      // Error reporting (Sentry, EU region). Public by design: the browser needs it. Empty means off.
+      sentryDsn: '',
       analytics: {
         // Cookieless analytics script (Plausible/Umami). Empty means off.
         src: '',
@@ -140,5 +142,12 @@ export default defineNuxtConfig({
       maxRequestSizeInBytes: 64000,
       maxUploadFileRequestInBytes: 64000,
     },
+  },
+
+  // The server config is preloaded with `node --import` (Dockerfile). No source map
+  // upload: the server build is not minified and the sources are public.
+  sentry: {
+    sourcemaps: { disable: true },
+    telemetry: false,
   },
 })

@@ -470,7 +470,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging."
+        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. No name, IP address or cookies. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
@@ -482,7 +482,7 @@
       },
       {
         "title": "Who else sees it",
-        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
+        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
       },
       {
         "title": "How long",

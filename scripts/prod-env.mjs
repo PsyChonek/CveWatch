@@ -23,7 +23,8 @@ const GENERATED = {
   NUXT_APP_SECRET: () => randomBytes(32).toString('base64'),
   NUXT_ENCRYPTION_KEY: () => randomBytes(32).toString('base64'),
 }
-const REQUIRED = [...Object.keys(GENERATED), 'NUXT_ADMIN_USERS']
+// Error reporting is not optional in production: users do not report bugs, they leave.
+const REQUIRED = [...Object.keys(GENERATED), 'NUXT_ADMIN_USERS', 'NUXT_PUBLIC_SENTRY_DSN']
 const LOGIN_PAIRS = [
   ['NUXT_OAUTH_GITHUB_CLIENT_ID', 'NUXT_OAUTH_GITHUB_CLIENT_SECRET'],
   ['NUXT_OAUTH_GOOGLE_CLIENT_ID', 'NUXT_OAUTH_GOOGLE_CLIENT_SECRET'],

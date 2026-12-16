@@ -23,4 +23,5 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1
-CMD ["node", ".output/server/index.mjs"]
+# Sentry is loaded before the app so it can hook into Node; it stays off without a DSN.
+CMD ["node", "--import", "./.output/server/sentry.server.config.mjs", ".output/server/index.mjs"]
