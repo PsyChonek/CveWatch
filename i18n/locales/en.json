@@ -1,0 +1,352 @@
+{
+  "a11y": {
+    "skip": "Skip to content"
+  },
+  "nav": {
+    "main": "Main",
+    "feed": "CVE feed",
+    "kev": "Exploited",
+    "status": "Status",
+    "dashboard": "Dashboard",
+    "signIn": "Sign in"
+  },
+  "footer": {
+    "sources": "Data: CVE Program, CISA KEV, GitHub Advisory Database (CC BY 4.0), FIRST EPSS",
+    "privacy": "Privacy",
+    "terms": "Terms"
+  },
+  "consent": {
+    "title": "Analytics",
+    "body": "We would like to count page views with cookieless analytics. Nothing is loaded unless you agree.",
+    "reject": "Reject",
+    "accept": "Accept",
+    "change": "Analytics settings"
+  },
+  "severity": {
+    "unscored": "Not scored",
+    "critical": "Critical",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "none": "None"
+  },
+  "kev": {
+    "short": "Exploited",
+    "addedOn": "Added to CISA KEV on {date}"
+  },
+  "cve": {
+    "published": "Published",
+    "updated": "Updated",
+    "assigner": "Assigned by",
+    "notFound": "We do not have this vulnerability",
+    "breadcrumb": "Breadcrumb",
+    "rejected": "Rejected",
+    "description": "Description",
+    "kevTitle": "Exploited in the wild",
+    "kevBody": "CISA added this to its Known Exploited Vulnerabilities catalog on {added}. Remediation deadline for US federal agencies: {due}.",
+    "kevRansomware": "It is known to be used in ransomware campaigns.",
+    "affected": "Affected products",
+    "packages": "Affected packages",
+    "fixedIn": "fixed in",
+    "references": "References",
+    "percentile": "higher than {value} of CVEs",
+    "allVersions": "all versions",
+    "watchTitle": "Alerts for this product",
+    "watchBody": "Watch this product and get new CVEs for it in Slack, Discord, Telegram or Teams.",
+    "watchButton": "Watch this product"
+  },
+  "home": {
+    "metaTitle": "CveWatch: CVE alerts for your stack in Slack, Discord, Telegram and Teams",
+    "metaDescription": "Free CVE alerts for the products, packages and GitHub repos you run. New CVEs within minutes of publication, CISA KEV, GitHub advisories and release feeds.",
+    "title": "CVE alerts for the software you run",
+    "lead": "Tell CveWatch what is in your stack. It reads the official CVE List every five minutes, plus CISA KEV, GitHub advisories and release feeds, and posts what matches to Slack, Discord, Telegram, Teams or a webhook. Free.",
+    "cta": "Start watching",
+    "browse": "Browse the CVE feed",
+    "tryTitle": "Try it on your stack",
+    "tryHint": "No account needed. Shows CVEs with CVSS 7.0 or more from the last 30 days.",
+    "stackLabel": "Your stack",
+    "stackHelp": "Comma separated, for example: Keycloak, IIS, nginx, PostgreSQL",
+    "tryButton": "Show matches",
+    "tryResult": "Matches in the last 30 days: {count}",
+    "tryCta": "Sign in to get these alerts as they happen",
+    "whyTitle": "Why we built it",
+    "why1": "Vendors name products differently from how you do. The December 2026 IIS bug (CVE-2026-142748) is filed under .NET Framework, not IIS. CveWatch suggests those aliases when you add a product.",
+    "why2": "NVD often takes days to tag a CVE with product data, and tools that filter on that data stay silent until then. CveWatch matches the CVE record itself and also watches release feeds, so a Keycloak fix shows up when the release does.",
+    "why3": "A quiet alert feed can mean nothing happened or that the feed is broken. Every source is listed on a public status page, and each channel can get a weekly check-in message.",
+    "kevTitle": "Recently exploited (CISA KEV)",
+    "latestTitle": "Latest critical CVEs"
+  },
+  "common": {
+    "error": "Something went wrong. Try again in a moment.",
+    "seeAll": "See all",
+    "loading": "Loading..."
+  },
+  "feed": {
+    "metaTitle": "CVE feed: new vulnerabilities as they are published",
+    "metaDescription": "New and updated CVEs from the official CVE List, with CVSS, CISA KEV status and EPSS scores. Updated every five minutes.",
+    "title": "CVE feed",
+    "lead": "New vulnerabilities from the CVE List and GitHub advisories, newest first.",
+    "search": "Search",
+    "searchPlaceholder": "Product, keyword or CVE ID",
+    "severity": "Severity",
+    "anySeverity": "Any severity",
+    "apply": "Search",
+    "empty": "Nothing matches these filters.",
+    "pagination": "Pages",
+    "newer": "Newer",
+    "older": "Older"
+  },
+  "kevPage": {
+    "metaTitle": "Known exploited vulnerabilities (CISA KEV)",
+    "metaDescription": "Vulnerabilities CISA has confirmed as exploited in the wild, newest additions first.",
+    "title": "Exploited in the wild",
+    "lead": "CVEs from the CISA Known Exploited Vulnerabilities catalog, sorted by the date CISA added them. If something here affects you, patch it first."
+  },
+  "status": {
+    "metaTitle": "CveWatch status: data source health",
+    "metaDescription": "When each CveWatch data source last updated successfully.",
+    "title": "Source status",
+    "lead": "When each data source last updated. A source is marked stale when it misses its expected update window.",
+    "allGood": "All sources are up to date.",
+    "problem": "At least one source is behind. Alerts from it may be delayed.",
+    "tableCaption": "Data sources and their last successful update",
+    "source": "Source",
+    "lastSuccess": "Last successful update",
+    "state": "State",
+    "sources": {
+      "cvelist": "CVE List (every 5 minutes)",
+      "kev": "CISA KEV (hourly)",
+      "ghsa": "GitHub advisories (every 10 minutes)",
+      "releases": "GitHub release feeds (every 10 minutes)",
+      "epss": "FIRST EPSS (daily)"
+    },
+    "never": "Never",
+    "stale": "Stale",
+    "failing": "Failing",
+    "ok": "OK",
+    "counts": "Stored records: {total}. Updated in the last 24 hours: {day}. In CISA KEV: {kev}."
+  },
+  "login": {
+    "metaTitle": "Sign in",
+    "title": "Sign in",
+    "lead": "We only use your sign-in to keep your watches and channels. No email, no newsletter.",
+    "failed": "Sign-in did not work. Try again.",
+    "github": "Continue with GitHub",
+    "google": "Continue with Google",
+    "none": "Sign-in is not configured on this server yet.",
+    "legalPrefix": "By signing in you agree to the",
+    "and": "and the"
+  },
+  "app": {
+    "nav": "Account",
+    "watches": "Watches",
+    "channels": "Channels",
+    "account": "Account",
+    "signOut": "Sign out",
+    "watchesTitle": "Your watches",
+    "newWatch": "New watch",
+    "noChannelsTitle": "Add a channel first",
+    "noChannelsBody": "Alerts need somewhere to go: a Slack, Discord or Teams webhook, a Telegram chat or your own endpoint.",
+    "addChannel": "Add a channel",
+    "noWatches": "No watches yet. A watch is a list of products, packages or repos plus filters.",
+    "channelCount": "Channels: {count}",
+    "alertCount": "Alerts in 30 days: {count}"
+  },
+  "watch": {
+    "matchedBy": "Matched by",
+    "modeInstant": "Instant",
+    "modeDaily": "Daily digest",
+    "paused": "Paused",
+    "needRule": "Add at least one rule.",
+    "saved": "Watch saved",
+    "saveFailed": "Could not save the watch",
+    "deleted": "Watch deleted",
+    "notFound": "Watch not found",
+    "name": "Name",
+    "nameHelp": "For example: Production web stack",
+    "enabled": "Active",
+    "rulesTitle": "What to watch",
+    "rulesHelp": "A CVE matches when any rule matches. Keywords search the title, description and affected products.",
+    "quickAdd": "Add a product or keyword",
+    "quickHelp": "Press Enter to add. We suggest the names vendors use for it.",
+    "add": "Add",
+    "suggestTitle": "Vendors also file this under other names",
+    "suggestBody": "Add these too, or CVEs filed under them will not reach you.",
+    "addRow": "Add rule",
+    "filtersTitle": "Filters",
+    "deliveryTitle": "Delivery",
+    "mode": "When to send",
+    "digestHour": "Digest time",
+    "channels": "Send to",
+    "noChannels": "You have no channels yet.",
+    "save": "Save watch",
+    "delete": "Delete watch",
+    "confirmDelete": "Yes, delete it",
+    "previewTitle": "What this watch would have caught",
+    "previewCount": "Matches in the last 30 days: {count}",
+    "previewEmpty": "Add a rule to see matches from the last 30 days.",
+    "historyTitle": "Alert history",
+    "historyEmpty": "No alerts yet. New matches appear here."
+  },
+  "rule": {
+    "type": "Rule type",
+    "keyword": "Keyword",
+    "product": "Product",
+    "package": "Package",
+    "repo": "GitHub repo",
+    "keywordPlaceholder": "keycloak",
+    "vendor": "Vendor",
+    "vendorPlaceholder": "Vendor (optional)",
+    "productPlaceholder": "Product, for example .net framework",
+    "ecosystem": "Ecosystem",
+    "packageName": "Package name",
+    "remove": "Remove rule"
+  },
+  "filter": {
+    "minCvss": "Minimum CVSS",
+    "anyScore": "Any score",
+    "minEpss": "Minimum EPSS",
+    "anyEpss": "Any",
+    "minEpssHelp": "Chance of exploitation in the next 30 days. New CVEs have no EPSS yet and always pass.",
+    "exclude": "Exclude terms",
+    "excludeHelp": "Comma separated. A match is dropped if any of these appear.",
+    "includeUnscored": "Include CVEs that are not scored yet",
+    "includeUnscoredHelp": "Fresh CVEs often arrive before anyone scores them.",
+    "kevOnly": "Only CVEs known to be exploited",
+    "notifyKev": "Alert when CISA marks a match as exploited",
+    "notifyKevHelp": "Also for older CVEs you have already seen.",
+    "notifyReleases": "Alert on new releases of watched repos",
+    "notifyReleasesHelp": "Security fixes often ship before the CVE is published."
+  },
+  "channel": {
+    "title": "Channels",
+    "lead": "Where alerts go. Webhook URLs are stored encrypted.",
+    "types": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "teams": "Microsoft Teams",
+      "telegram": "Telegram",
+      "webhook": "Webhook"
+    },
+    "disabled": "disabled",
+    "added": "Channel added",
+    "addFailed": "Could not add the channel",
+    "testOk": "Test message sent",
+    "testFailed": "Test message failed",
+    "removed": "Channel removed",
+    "disabledBecause": "Disabled after repeated errors: {error}",
+    "lastSuccess": "Last delivered {when}",
+    "heartbeat": "Weekly check-in",
+    "heartbeatHelp": "A short message every Monday so you know alerts still work.",
+    "enable": "Enable again",
+    "test": "Send test",
+    "remove": "Remove",
+    "addTitle": "Add a webhook channel",
+    "type": "Type",
+    "name": "Name",
+    "url": "Webhook URL",
+    "urlHelp": {
+      "slack": "Slack: Apps > Incoming Webhooks > Add to channel. Starts with https://hooks.slack.com/",
+      "discord": "Discord: Channel settings > Integrations > Webhooks > New webhook > Copy URL.",
+      "teams": "Teams: channel > Workflows > \"Post to a channel when a webhook request is received\".",
+      "webhook": "Any public https endpoint. We sign each request with HMAC-SHA256 in the X-CveWatch-Signature header."
+    },
+    "add": "Add channel",
+    "secretTitle": "Signing secret",
+    "secretBody": "Copy it now, because it is shown only once. Use it to verify the X-CveWatch-Signature header.",
+    "telegramTitle": "Telegram",
+    "telegramBody": "Connect a private chat or a group. Open the link, press Start, and the chat appears in your channels.",
+    "telegramGroup": "Add to a group",
+    "telegramConnect": "Create link",
+    "telegramOpen": "Open this link within 15 minutes:"
+  },
+  "alertKind": {
+    "cve": "New CVE",
+    "kev": "Exploited",
+    "release": "Release"
+  },
+  "account": {
+    "title": "Account",
+    "exportTitle": "Export your data",
+    "exportBody": "Download your profile, watches, channels (without secrets) and alert history as JSON.",
+    "export": "Download export",
+    "deleteTitle": "Delete account",
+    "deleteBody": "Deletes your profile, watches, channels and alert history right away. This cannot be undone.",
+    "confirmWord": "delete",
+    "confirmLabel": "Type \"{word}\" to confirm",
+    "delete": "Delete account"
+  },
+  "privacy": {
+    "metaTitle": "Privacy policy",
+    "metaDescription": "What personal data CveWatch processes, why, and for how long.",
+    "title": "Privacy policy",
+    "updated": "Last updated 16 December 2026",
+    "sections": [
+      {
+        "title": "Who we are",
+        "body": "CveWatch is run by Daniel Vazac, Czech Republic, who is the data controller. Questions and requests: open an issue at github.com/PsyChonek/CveWatch or use the contact listed there."
+      },
+      {
+        "title": "What we process",
+        "body": "Sign-in data from GitHub or Google: the account id, display name and avatar URL. We do not ask for or store your email address.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging."
+      },
+      {
+        "title": "Why",
+        "body": "To provide the service you asked for (performance of a contract) and to keep it secure (legitimate interest). We do not sell data, show ads or build profiles."
+      },
+      {
+        "title": "Cookies",
+        "body": "One session cookie keeps you signed in, and one cookie remembers your language. Both are needed for the site to work. If cookieless analytics is ever enabled, it runs only after you accept it in the banner."
+      },
+      {
+        "title": "Who else sees it",
+        "body": "The server runs on Oracle Cloud Infrastructure. GitHub or Google handle your sign-in. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
+      },
+      {
+        "title": "How long",
+        "body": "Until you delete your account. Alert history older than 12 months is deleted automatically. Deleting your account removes everything right away; database backups roll over within 30 days."
+      },
+      {
+        "title": "Your rights",
+        "body": "You can download all your data and delete your account on the Account page. You also have the right to access, rectification, restriction and objection, and the right to lodge a complaint with the Czech Office for Personal Data Protection (uoou.gov.cz)."
+      }
+    ]
+  },
+  "terms": {
+    "metaTitle": "Terms of use",
+    "metaDescription": "The rules for using CveWatch.",
+    "title": "Terms of use",
+    "updated": "Last updated 16 December 2026",
+    "sections": [
+      {
+        "title": "The service",
+        "body": "CveWatch is a free service that matches public vulnerability data to the watches you define and sends alerts to channels you connect. It is provided as is, without warranty."
+      },
+      {
+        "title": "Do not rely on it alone",
+        "body": "Alerts can be late or missing: upstream sources change, names do not match, delivery fails. Use CveWatch alongside your vendors' own security advisories and your patch process, not instead of them."
+      },
+      {
+        "title": "Fair use",
+        "body": "Do not use the service to attack anyone, overload it, or point webhooks at systems you do not control. We may limit or suspend accounts that do."
+      },
+      {
+        "title": "Data sources",
+        "body": "Vulnerability data comes from the CVE Program (CVE List), CISA (Known Exploited Vulnerabilities), the GitHub Advisory Database (CC BY 4.0) and FIRST (EPSS). Their terms apply to that data."
+      },
+      {
+        "title": "Liability",
+        "body": "To the extent the law allows, we are not liable for damage caused by a missed, late or wrong alert. Czech law applies."
+      },
+      {
+        "title": "Changes",
+        "body": "We may change these terms. The date above shows the current version. Continuing to use the service means you accept the changes."
+      }
+    ]
+  },
+  "errorPage": {
+    "notFound": "This page does not exist",
+    "generic": "Something went wrong",
+    "home": "Back to the start"
+  }
+}

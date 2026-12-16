@@ -29,6 +29,26 @@
   --ui-primary: #ece8dc;
 }
 
+/* Thin ink-on-paper scrollbars everywhere (page, menus, code blocks). The gutter stays
+   reserved so pages with and without a scrollbar do not shift sideways. */
+/* About 3:1 against the paper, enough to find the thumb without shouting. */
+:root {
+  --scroll-thumb: #8f8877;
+}
+
+.dark {
+  --scroll-thumb: #6b6656;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
 .sev-critical { --sev: #a3241b; }
 .sev-high { --sev: #9c4614; }
 .sev-medium { --sev: #8a6a0b; }
