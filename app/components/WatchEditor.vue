@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { suggestionsFor } from '~~/shared/aliases'
+import { completeConditions } from '~~/shared/routes'
+import type { ChannelRoute } from '~~/shared/routes'
+import { unknownPlaceholders } from '~~/shared/template'
 import { defaultFilters, ecosystems } from '~~/shared/types'
 import type { Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
+import type { RouteDraft } from '~/components/ChannelRouteEditor.vue'
 import type { CveListItem } from '~/components/CveTable.vue'
 
 interface EditableRule {
@@ -25,6 +29,7 @@ export interface WatchModel {
   mode: 'instant' | 'daily'
   digestHour: number
   channelIds: string[]
+  routes?: ChannelRoute[]
 }
 
 const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
@@ -72,6 +77,10 @@ const excludeText = ref(filters.exclude.join(', '))
 const mode = ref<'instant' | 'daily'>(props.initial?.mode ?? 'instant')
 const digestHour = ref(props.initial?.digestHour ?? 7)
 const channelIds = ref<string[]>(props.initial?.channelIds ?? [])
+// One draft per channel, so unticking and ticking a channel again keeps what was typed.
+const routes = reactive<Record<string, RouteDraft>>({})
+for (const route of props.initial?.routes ?? []) routes[route.channelId] = { conditions: route.conditions, template: route.template ?? '' }
+for (const c of channels.value ?? []) routes[c.id] ??= { conditions: [], template: '' }
 const quickTerm = ref('')
 const suggestions = ref<WatchRule[]>([])
 const saving = ref(false)
@@ -168,9 +177,23 @@ watch([cleanRules, cleanFilters], () => {
   }, 500)
 }, { deep: true, immediate: import.meta.client })
 
+// Only channels that are linked and have a condition or a text get a route.
+const cleanRoutes = computed(() => channelIds.value.flatMap((channelId) => {
+  const draft = routes[channelId]
+  if (!draft) return []
+  const conditions = completeConditions(draft.conditions)
+  const template = draft.template.trim()
+  return conditions.length || template ? [{ channelId, conditions, template: template || null }] : []
+}))
+const badRoute = computed(() => channelIds.value.some(channelId => unknownPlaceholders(routes[channelId]?.template ?? '').length > 0))
+
 async function save() {
   if (!cleanRules.value.length) {
     toast.add({ title: t('watch.needRule'), color: 'error' })
+    return
+  }
+  if (badRoute.value) {
+    toast.add({ title: t('route.fixTemplate'), color: 'error' })
     return
   }
   saving.value = true
@@ -182,6 +205,7 @@ async function save() {
     mode: mode.value,
     digestHour: digestHour.value,
     channelIds: channelIds.value,
+    routes: cleanRoutes.value,
   }
   try {
     const saved = props.initial?.id
@@ -504,16 +528,25 @@ async function remove() {
             class="underline"
           >{{ t('app.addChannel') }}</NuxtLink>
         </p>
-        <div class="mt-2 grid gap-2 sm:grid-cols-2">
-          <UCheckbox
+        <ul class="mt-2 space-y-3">
+          <li
             v-for="c in channels ?? []"
             :key="c.id"
-            :model-value="channelIds.includes(c.id)"
-            :label="c.name"
-            :description="`${t(`channel.types.${c.type}`)}${c.disabledAt ? ` - ${t('channel.disabled')}` : ''}`"
-            @update:model-value="(v) => channelIds = v ? [...channelIds, c.id] : channelIds.filter(id => id !== c.id)"
-          />
-        </div>
+          >
+            <UCheckbox
+              :model-value="channelIds.includes(c.id)"
+              :label="c.name"
+              :description="`${t(`channel.types.${c.type}`)}${c.disabledAt ? ` - ${t('channel.disabled')}` : ''}`"
+              @update:model-value="(v) => channelIds = v ? [...channelIds, c.id] : channelIds.filter(id => id !== c.id)"
+            />
+            <ChannelRouteEditor
+              v-if="channelIds.includes(c.id) && routes[c.id]"
+              v-model="routes[c.id]!"
+              :channel-type="c.type"
+              class="mt-2 sm:ml-7"
+            />
+          </li>
+        </ul>
       </fieldset>
     </section>
 

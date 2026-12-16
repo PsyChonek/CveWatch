@@ -1,0 +1,130 @@
+<script setup lang="ts">
+import type { Condition } from '~~/shared/conditions'
+import { completeConditions } from '~~/shared/routes'
+import { maxTemplateLength, renderTemplate, sampleTemplateItem, templateVariableNames, unknownPlaceholders } from '~~/shared/template'
+import type { ChannelType } from '~~/shared/types'
+
+// The optional part of a watch's channel link: which alerts go to this channel and how
+// its message reads. Closed by default, so a simple watch stays simple.
+export interface RouteDraft {
+  conditions: Condition[]
+  template: string
+}
+
+const draft = defineModel<RouteDraft>({ required: true })
+const props = defineProps<{ channelType: ChannelType }>()
+const { t } = useI18n()
+const id = useId()
+
+const area = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>('area')
+
+const summary = computed(() => {
+  const parts: string[] = []
+  const count = completeConditions(draft.value.conditions).length
+  if (count) parts.push(t('route.summaryConditions', { count }))
+  if (draft.value.template.trim()) parts.push(t('route.summaryText'))
+  return parts.length ? parts.join(', ') : t('route.summaryAll')
+})
+
+const unknown = computed(() => unknownPlaceholders(draft.value.template))
+const unknownText = computed(() => (unknown.value.length ? t('route.unknownPlaceholder', { names: unknown.value.map(n => `{{${n}}}`).join(', ') }) : undefined))
+const preview = computed(() => renderTemplate(draft.value.template.trim(), sampleTemplateItem))
+
+function setTemplate(template: string) {
+  draft.value = { ...draft.value, template }
+}
+
+// At the cursor when the textarea is reachable, at the end otherwise.
+function insert(name: string) {
+  const text = `{{${name}}}`
+  const current = draft.value.template
+  const el = area.value?.textareaRef
+  const start = el?.selectionStart ?? current.length
+  const end = el?.selectionEnd ?? start
+  setTemplate((current.slice(0, start) + text + current.slice(end)).slice(0, maxTemplateLength))
+  nextTick(() => {
+    el?.focus()
+    el?.setSelectionRange(start + text.length, start + text.length)
+  })
+}
+</script>
+
+<template>
+  <details class="border border-(--ui-border) bg-(--ui-bg-elevated)">
+    <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+      <span class="font-medium">{{ t('route.summary') }}</span>
+      <span class="text-(--ui-text-muted)">{{ summary }}</span>
+    </summary>
+    <div class="space-y-6 border-t border-(--ui-border) p-3">
+      <div>
+        <h3 class="text-sm font-medium">
+          {{ t('route.conditionsTitle') }}
+        </h3>
+        <ConditionRows
+          v-model="draft.conditions"
+          class="mt-2"
+          :label="t('route.conditionsTitle')"
+        />
+        <p class="mt-2 text-sm text-(--ui-text-muted)">
+          {{ t('route.conditionsHelp') }}
+        </p>
+      </div>
+
+      <div>
+        <UFormField
+          :label="t('route.textTitle')"
+          :name="`${id}-template`"
+          :help="props.channelType === 'webhook' ? t('route.textHelpWebhook') : t('route.textHelp')"
+          :error="unknownText"
+        >
+          <UTextarea
+            ref="area"
+            :model-value="draft.template"
+            class="w-full"
+            :rows="3"
+            :maxlength="maxTemplateLength"
+            autoresize
+            @update:model-value="(v: string) => setTemplate(v)"
+          />
+        </UFormField>
+        <div
+          class="mt-2 flex flex-wrap items-center gap-2"
+          role="group"
+          :aria-label="t('route.variables')"
+        >
+          <span class="text-sm text-(--ui-text-muted)">{{ t('route.variables') }}:</span>
+          <UButton
+            v-for="name in templateVariableNames"
+            :key="name"
+            size="xs"
+            color="neutral"
+            variant="outline"
+            class="font-mono"
+            :aria-label="t('route.insertVariable', { name })"
+            @click="insert(name)"
+          >
+            {{ name }}
+          </UButton>
+        </div>
+        <div
+          class="mt-3"
+          aria-live="polite"
+        >
+          <p class="text-sm font-medium">
+            {{ t('route.preview') }}
+          </p>
+          <pre
+            v-if="preview"
+            class="mt-1 whitespace-pre-wrap break-words border border-(--ui-border) bg-(--ui-bg) p-3 font-sans text-sm"
+          >{{ preview }}</pre>
+          <p
+            v-else
+            class="mt-1 text-sm text-(--ui-text-muted)"
+          >
+            {{ t('route.previewDefault') }}
+          </p>
+        </div>
+      </div>
+    </div>
+  </details>
+</template>

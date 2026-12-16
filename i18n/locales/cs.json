@@ -417,6 +417,91 @@
     "historyTitle": "Historie upozornění",
     "historyEmpty": "Zatím žádná upozornění. Nové shody se objeví tady."
   },
+  "route": {
+    "summary": "Směrování a text zprávy",
+    "summaryAll": "Všechna upozornění, výchozí text",
+    "summaryConditions": "Podmínky: {count}",
+    "summaryText": "Vlastní text",
+    "conditionsTitle": "Posílat jen upozornění, která splňují",
+    "conditionsHelp": "Nechte prázdné a dorazí vše, co sledování najde. Musí platit všechny podmínky. CVE bez daného údaje projde. U vydání se posuzuje jen druh upozornění.",
+    "addCondition": "Přidat podmínku",
+    "removeCondition": "Odebrat podmínku",
+    "incomplete": "Neúplná podmínka, ignoruje se.",
+    "textTitle": "Text zprávy",
+    "textHelp": "Nahradí tělo upozornění v tomto kanálu. Nadpis a odkaz zůstávají. Když pole nevyplníte, použije se výchozí text.",
+    "textHelpWebhook": "Přidá se ke každé položce jako pole text. Zbytek obsahu se nemění. Prázdné pole nic nepřidá.",
+    "variables": "Vložit proměnnou",
+    "insertVariable": "Vložit {name}",
+    "preview": "Náhled na ukázkovém CVE",
+    "previewDefault": "Výchozí text: název, shrnutí a údaje.",
+    "unknownPlaceholder": "Neznámá proměnná: {names}",
+    "fixTemplate": "Před uložením opravte text zprávy."
+  },
+  "condition": {
+    "fieldLabel": "Údaj",
+    "opLabel": "Porovnání",
+    "valueLabel": "Hodnota",
+    "productPlaceholder": "Výrobce nebo produkt, například keycloak",
+    "yes": "Ano",
+    "no": "Ne",
+    "field": {
+      "severity": "Závažnost",
+      "cvss": "Skóre CVSS",
+      "epss": "EPSS, %",
+      "kev": "Zneužívané (KEV)",
+      "attackVector": "Vektor útoku",
+      "attackComplexity": "Složitost útoku",
+      "attackRequirements": "Podmínky útoku",
+      "privilegesRequired": "Potřebná oprávnění",
+      "userInteraction": "Zásah uživatele",
+      "kind": "Druh upozornění",
+      "product": "Dotčený produkt"
+    },
+    "op": {
+      "eq": "je",
+      "neq": "není",
+      "in": "je jedno z",
+      "notIn": "není žádné z",
+      "gte": "alespoň",
+      "lte": "nejvýše",
+      "contains": "obsahuje",
+      "notContains": "neobsahuje",
+      "present": "je známé",
+      "missing": "není známé"
+    },
+    "value": {
+      "severity": {
+        "none": "Žádná",
+        "low": "Nízká",
+        "medium": "Střední",
+        "high": "Vysoká",
+        "critical": "Kritická"
+      },
+      "attackVector": {
+        "network": "Síť",
+        "adjacent": "Sousední síť",
+        "local": "Lokální",
+        "physical": "Fyzický"
+      },
+      "attackComplexity": {
+        "low": "Nízká",
+        "high": "Vysoká"
+      },
+      "attackRequirements": {
+        "none": "Žádné",
+        "present": "Nutné"
+      },
+      "privilegesRequired": {
+        "none": "Žádná",
+        "low": "Nízká",
+        "high": "Vysoká"
+      },
+      "userInteraction": {
+        "none": "Žádný",
+        "required": "Vyžadován"
+      }
+    }
+  },
   "rule": {
     "type": "Typ pravidla",
     "keyword": "Klíčové slovo",

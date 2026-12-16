@@ -1,4 +1,4 @@
-import { cveFacts, evaluateConditions, noFacts } from './conditions'
+import { conditionProblem, cveFacts, evaluateConditions, noFacts } from './conditions'
 import type { Condition } from './conditions'
 import type { MatchableCve } from './types'
 import { conditionsSchema } from './validation'
@@ -17,6 +17,12 @@ export interface ChannelRoute {
 export function storedConditions(raw: unknown): Condition[] {
   const parsed = conditionsSchema.safeParse(raw)
   return parsed.success ? parsed.data : []
+}
+
+// The rows of an editor that the server would accept. A row still being filled in is
+// left out when the form is saved.
+export function completeConditions(conditions: readonly Condition[]): Condition[] {
+  return conditions.filter(c => conditionProblem(c) === null)
 }
 
 // What a route is checked against: a CVE (a new one, or one added to KEV) or a release.

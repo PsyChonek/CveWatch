@@ -88,7 +88,7 @@ export const noFacts: ConditionFacts = {
   product: [],
 }
 
-function opsFor(spec: FieldSpec): readonly ConditionOp[] {
+export function opsFor(spec: FieldSpec): readonly ConditionOp[] {
   switch (spec.type) {
     case 'enum': return spec.ordered
       ? ['eq', 'neq', 'in', 'notIn', 'gte', 'lte', 'present', 'missing']

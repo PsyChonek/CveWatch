@@ -417,6 +417,91 @@
     "historyTitle": "Alert history",
     "historyEmpty": "No alerts yet. New matches appear here."
   },
+  "route": {
+    "summary": "Route and message",
+    "summaryAll": "All alerts, default text",
+    "summaryConditions": "Conditions: {count}",
+    "summaryText": "Custom text",
+    "conditionsTitle": "Only send alerts that match",
+    "conditionsHelp": "Leave empty to send everything this watch finds. All conditions must hold. A CVE that lacks the data passes. Release alerts follow only the alert kind.",
+    "addCondition": "Add condition",
+    "removeCondition": "Remove condition",
+    "incomplete": "Incomplete, this condition is ignored.",
+    "textTitle": "Message text",
+    "textHelp": "Replaces the body of the alert in this channel. The headline and the link stay. Empty keeps the default text.",
+    "textHelpWebhook": "Added to each item as a text field. The rest of the payload stays the same. Empty adds nothing.",
+    "variables": "Insert a variable",
+    "insertVariable": "Insert {name}",
+    "preview": "Preview with a sample CVE",
+    "previewDefault": "Default text: title, summary and facts.",
+    "unknownPlaceholder": "Unknown variable: {names}",
+    "fixTemplate": "Fix the message text before saving."
+  },
+  "condition": {
+    "fieldLabel": "Field",
+    "opLabel": "Comparison",
+    "valueLabel": "Value",
+    "productPlaceholder": "Vendor or product, for example keycloak",
+    "yes": "Yes",
+    "no": "No",
+    "field": {
+      "severity": "Severity",
+      "cvss": "CVSS score",
+      "epss": "EPSS, %",
+      "kev": "Known exploited (KEV)",
+      "attackVector": "Attack vector",
+      "attackComplexity": "Attack complexity",
+      "attackRequirements": "Attack requirements",
+      "privilegesRequired": "Privileges required",
+      "userInteraction": "User interaction",
+      "kind": "Alert kind",
+      "product": "Affected product"
+    },
+    "op": {
+      "eq": "is",
+      "neq": "is not",
+      "in": "is one of",
+      "notIn": "is none of",
+      "gte": "at least",
+      "lte": "at most",
+      "contains": "contains",
+      "notContains": "does not contain",
+      "present": "is known",
+      "missing": "is unknown"
+    },
+    "value": {
+      "severity": {
+        "none": "None",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "attackVector": {
+        "network": "Network",
+        "adjacent": "Adjacent network",
+        "local": "Local",
+        "physical": "Physical"
+      },
+      "attackComplexity": {
+        "low": "Low",
+        "high": "High"
+      },
+      "attackRequirements": {
+        "none": "None",
+        "present": "Present"
+      },
+      "privilegesRequired": {
+        "none": "None",
+        "low": "Low",
+        "high": "High"
+      },
+      "userInteraction": {
+        "none": "None",
+        "required": "Required"
+      }
+    }
+  },
   "rule": {
     "type": "Rule type",
     "keyword": "Keyword",
