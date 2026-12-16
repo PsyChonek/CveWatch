@@ -315,7 +315,8 @@
     "google": "Continue with Google",
     "none": "Sign-in is not configured on this server yet.",
     "legalPrefix": "By signing in you agree to the",
-    "and": "and the"
+    "and": "and the",
+    "suspended": "This account is suspended. Contact the operator if you think this is a mistake."
   },
   "app": {
     "nav": "Account",
@@ -671,16 +672,17 @@
       "runs24h": "Runs, 24 h",
       "failed24h": "Failed, 24 h",
       "avg": "Avg time",
-      "actions": "Actions",
       "ok": "OK",
       "failed": "Failed",
-      "never": "never",
       "runNow": "Run now",
       "runNowLabel": "Run {task} now",
       "errorLog": "Error log",
       "noErrors": "No failed runs in the last 30 days.",
       "when": "When",
-      "error": "Error"
+      "error": "Error",
+      "allTasks": "All tasks",
+      "filterTask": "Task",
+      "duration": "Took"
     },
     "sources": {
       "title": "Sources",
@@ -719,21 +721,13 @@
       "rows": "Rows",
       "size": "Total size",
       "indexes": "Indexes",
-      "estimate": "Row counts come from Postgres statistics and can lag a few seconds behind."
+      "estimate": "Row counts come from Postgres statistics and can lag a few seconds behind.",
+      "totalTitle": "Tables ({size} in total)"
     },
     "users": {
       "title": "Users",
       "search": "Search by name",
-      "sortBy": "Sort by",
-      "sort": {
-        "login": "Last sign-in",
-        "created": "Newest",
-        "api": "API calls",
-        "alerts": "Alerts",
-        "watches": "Watches"
-      },
       "name": "Name",
-      "provider": "Sign-in",
       "lastLogin": "Last sign-in",
       "created": "Joined",
       "watches": "Watches",
@@ -742,8 +736,80 @@
       "failed30d": "Failed, 30 d",
       "api7d": "API calls, 7 d",
       "apiErrors": "({count} errors)",
-      "empty": "No users match.",
-      "total": "{count} users"
+      "empty": "No users match these filters.",
+      "statusLabel": "Status",
+      "status": {
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "suspendedBadge": "Suspended",
+      "adminBadge": "Admin"
+    },
+    "never": "never",
+    "nav": {
+      "label": "Admin sections",
+      "overview": "Overview",
+      "users": "Users",
+      "traffic": "API calls",
+      "tasks": "Tasks",
+      "database": "Database"
+    },
+    "table": {
+      "sortBy": "Sort by {column}",
+      "range": "{from}-{to} of {total}",
+      "actions": "Actions"
+    },
+    "userActions": {
+      "menu": "Actions for {name}",
+      "view": "Open",
+      "export": "Export data",
+      "suspend": "Suspend",
+      "restore": "Restore",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "suspendTitle": "Suspend {name}?",
+      "suspendBody": "They are signed out, cannot sign in or use the API, and get no alerts. Their watches and channels stay and come back when you restore the account.",
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "This deletes the account with all watches, channels, alerts and usage history. It cannot be undone. Export the data first if the user asked for it.",
+      "confirmLabel": "Type {name} to confirm",
+      "deleteConfirm": "Delete account",
+      "suspendedToast": "{name} is suspended",
+      "restoredToast": "{name} is restored",
+      "deletedToast": "{name} was deleted",
+      "failed": "That did not work. Refresh and try again."
+    },
+    "user": {
+      "back": "All users",
+      "notFound": "This user does not exist or was deleted.",
+      "meta": "Signs in with {provider}. Joined {joined}, last sign-in {login}.",
+      "suspendedNote": "Suspended since {when}. No sign-in, no API access and no alerts until restored.",
+      "adminNote": "Admins are set in NUXT_ADMIN_USERS on the server, so they cannot be suspended or deleted here.",
+      "watchesTitle": "Watches ({count})",
+      "noWatches": "No watches.",
+      "watch": "Watch",
+      "mode": "Delivery",
+      "modes": {
+        "instant": "Instant",
+        "daily": "Daily digest"
+      },
+      "rules": "Rules",
+      "lastAlert": "Last alert",
+      "paused": "(paused)",
+      "channelsTitle": "Channels ({count})",
+      "noChannels": "No channels.",
+      "channel": "Channel",
+      "state": "State",
+      "channelOk": "OK",
+      "channelFailing": "{count} failures",
+      "channelDisabled": "Disabled",
+      "sent30d": "Sent, 30 d",
+      "lastError": "Last error",
+      "apiTitle": "API calls",
+      "apiChart": "Requests per day",
+      "apiSubtitle": "Last 30 days, UTC",
+      "apiOk": "Answered",
+      "apiErrors": "Errors"
     }
   },
   "coverage": {

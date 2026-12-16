@@ -8,6 +8,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
   const { name } = await getValidatedQuery(event, z.object({ name: z.string().regex(/^[a-z0-9-]{1,32}$/).default('dev') }).parse)
-  await signIn(event, { provider: 'dev', providerId: name, name: `Dev ${name}`, avatarUrl: null })
-  return sendRedirect(event, '/app')
+  const user = await signIn(event, { provider: 'dev', providerId: name, name: `Dev ${name}`, avatarUrl: null })
+  return sendRedirect(event, user.suspendedAt ? '/login?error=suspended' : '/app')
 })

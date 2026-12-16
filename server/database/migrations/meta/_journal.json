@@ -36,6 +36,13 @@
       "when": 1797425521833,
       "tag": "0004_cve_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797427928691,
+      "tag": "0005_user_suspension",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ if (loggedIn.value) await navigateTo(localePath('/app'))
 
 const { data: providers } = await useFetch('/api/auth/providers')
 const failed = computed(() => Boolean(route.query.error))
+const suspended = computed(() => route.query.error === 'suspended')
 </script>
 
 <template>
@@ -24,7 +25,7 @@ const failed = computed(() => Boolean(route.query.error))
       role="alert"
       class="mt-4 text-sm text-red-700"
     >
-      {{ t('login.failed') }}
+      {{ suspended ? t('login.suspended') : t('login.failed') }}
     </p>
     <div class="mt-6 flex flex-col gap-3">
       <UButton

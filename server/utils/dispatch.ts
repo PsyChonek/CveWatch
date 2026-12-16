@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { ChannelType } from '../../shared/types'
 import type { AlertItem, ChannelSecret } from './channels'
 import { sendToChannel } from './channels'
@@ -18,13 +18,19 @@ const disableAfterFailures = 20
 type WatchRow = typeof schema.watches.$inferSelect
 type ChannelRow = typeof schema.channels.$inferSelect
 
+// Suspended accounts get no new alerts, digests or heartbeats.
+function notSuspended(userId: typeof schema.watches.userId | typeof schema.channels.userId) {
+  const db = useDb()
+  return notInArray(userId, db.select({ id: schema.users.id }).from(schema.users).where(isNotNull(schema.users.suspendedAt)))
+}
+
 function siteUrl(): string {
   return (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 }
 
 async function enabledWatchesWithChannels() {
   const db = useDb()
-  const watches = await db.select().from(schema.watches).where(eq(schema.watches.enabled, true))
+  const watches = await db.select().from(schema.watches).where(and(eq(schema.watches.enabled, true), notSuspended(schema.watches.userId)))
   if (!watches.length) return []
   const links = await db
     .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId })
@@ -196,9 +202,10 @@ export async function sendToChannelRow(channel: ChannelRow, items: AlertItem[], 
 export async function processDeliveries() {
   const db = useDb()
   const due = await db
-    .select({ delivery: schema.deliveries, channel: schema.channels })
+    .select({ delivery: schema.deliveries, channel: schema.channels, suspendedAt: schema.users.suspendedAt })
     .from(schema.deliveries)
     .innerJoin(schema.channels, eq(schema.channels.id, schema.deliveries.channelId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.channels.userId))
     .where(and(eq(schema.deliveries.status, 'pending'), lte(schema.deliveries.nextAttemptAt, new Date())))
     .orderBy(schema.deliveries.createdAt)
     .limit(500)
@@ -215,8 +222,8 @@ export async function processDeliveries() {
   let sent = 0
   for (const group of byChannel.values()) {
     const channel = group[0]!.channel
-    if (channel.disabledAt) {
-      await db.update(schema.deliveries).set({ status: 'failed', lastError: 'channel disabled' })
+    if (channel.disabledAt || group[0]!.suspendedAt) {
+      await db.update(schema.deliveries).set({ status: 'failed', lastError: channel.disabledAt ? 'channel disabled' : 'account suspended' })
         .where(inArray(schema.deliveries.id, group.map(g => g.delivery.id)))
       continue
     }
@@ -261,7 +268,9 @@ export async function processDigests(now = new Date()) {
   const watches = await db.select().from(schema.watches).where(and(
     eq(schema.watches.mode, 'daily'),
     eq(schema.watches.digestHour, hour),
-    sql`(${schema.watches.lastDigestAt} is null or ${schema.watches.lastDigestAt} < ${dayStart})`,
+    notSuspended(schema.watches.userId),
+    // Typed operators, not a raw sql template: postgres.js cannot send a bare Date.
+    or(isNull(schema.watches.lastDigestAt), lt(schema.watches.lastDigestAt, dayStart)),
   ))
   for (const watch of watches) {
     const pending = await db.select({ id: schema.alerts.id }).from(schema.alerts).where(and(
@@ -285,7 +294,7 @@ export async function processDigests(now = new Date()) {
 export async function processHeartbeats() {
   const db = useDb()
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000)
-  const channels = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt)))
+  const channels = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.userId)))
   if (!channels.length) return
   const [ingested] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.ingestedAt, weekAgo))
   const stale = await staleSources()

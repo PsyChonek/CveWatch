@@ -104,28 +104,103 @@ run('two-account authorization', () => {
 
 // The admin API answers 404 to everyone not listed in NUXT_ADMIN_USERS. Set
 // CVEWATCH_TEST_ADMIN=admin when the server runs with NUXT_ADMIN_USERS=dev:admin
-// to also check that the listed admin gets in.
-const adminPaths = ['/api/admin/overview', '/api/admin/jobs', '/api/admin/api', '/api/admin/users']
+// to also check that the listed admin gets in and that the user actions work.
+const adminPaths = [
+  '/api/admin/overview',
+  '/api/admin/jobs',
+  '/api/admin/jobs/errors',
+  '/api/admin/traffic',
+  '/api/admin/traffic/routes',
+  '/api/admin/users',
+]
+const someUserId = '00000000-0000-4000-8000-000000000000'
+const userActions = (id: string): [string, RequestInit][] => [
+  [`/api/admin/users/${id}`, {}],
+  [`/api/admin/users/${id}/export`, {}],
+  [`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true }) }],
+  [`/api/admin/users/${id}`, { method: 'DELETE' }],
+  ['/api/admin/tasks/health:check', { method: 'POST' }],
+]
+
+async function sessionUserId(cookie: string): Promise<string> {
+  const session = await (await api(cookie, '/api/_auth/session')).json() as { user?: { id: string } }
+  return session.user!.id
+}
 
 run('admin access', () => {
   it('rejects anonymous callers', async () => {
     for (const path of adminPaths) expect((await api(null, path)).status, path).toBe(401)
-    expect((await api(null, '/api/admin/tasks/health:check', { method: 'POST' })).status).toBe(401)
+    for (const [path, init] of userActions(someUserId)) expect((await api(null, path, init)).status, path).toBe(401)
   })
 
-  it('hides the admin API from regular users', async () => {
+  it('hides the admin API from regular users, also for their own account', async () => {
     const dave = await login(`dave-${Date.now()}`)
+    const daveId = await sessionUserId(dave)
     for (const path of adminPaths) expect((await api(dave, path)).status, path).toBe(404)
-    expect((await api(dave, '/api/admin/tasks/health:check', { method: 'POST' })).status).toBe(404)
+    for (const [path, init] of userActions(daveId)) expect((await api(dave, path, init)).status, path).toBe(404)
+    expect((await api(dave, '/api/watches')).status).toBe(200)
     await api(dave, '/api/account', { method: 'DELETE' })
   })
 
   it.runIf(process.env.CVEWATCH_TEST_ADMIN)('lets a listed admin in and only runs known tasks', async () => {
     const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
     for (const path of adminPaths) expect((await api(admin, path)).status, path).toBe(200)
+    const users = await (await api(admin, '/api/admin/users?sort=name&dir=asc&status=active')).json() as { items: unknown[], total: number, page: number, pageSize: number }
+    expect(users.page).toBe(1)
+    expect(users.items.length).toBeLessThanOrEqual(users.pageSize)
+    expect((await api(admin, '/api/admin/users?sort=nonsense')).status).toBe(400)
     expect((await api(admin, '/api/admin/tasks/not:a-task', { method: 'POST' })).status).toBe(404)
     const cross = await api(admin, '/api/admin/tasks/health:check', { method: 'POST', headers: { origin: 'https://evil.example' } })
     expect(cross.status).toBe(403)
+  })
+
+  // Tasks that only touch the database. dispatch:digest failed on every run until
+  // 2026-12-16 (a bare Date in a raw sql template), unnoticed because jobs only log.
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('runs the database-only tasks without errors', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    for (const task of ['dispatch:digest', 'health:check', 'maintenance:prune']) {
+      const res = await api(admin, `/api/admin/tasks/${task}`, { method: 'POST' })
+      expect(await res.json(), task).toEqual({ result: 'ok' })
+    }
+  })
+
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('refuses to suspend or delete an admin, including yourself', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    const adminId = await sessionUserId(admin)
+    expect((await api(admin, `/api/admin/users/${adminId}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true }) })).status).toBe(422)
+    expect((await api(admin, `/api/admin/users/${adminId}`, { method: 'DELETE' })).status).toBe(422)
+    expect((await api(admin, `/api/admin/users/${someUserId}`)).status).toBe(404)
+    expect((await api(admin, '/api/admin/users/not-a-uuid')).status).toBe(404)
+  })
+
+  it.runIf(process.env.CVEWATCH_TEST_ADMIN)('suspends, restores, exports and deletes a user', async () => {
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    const name = `erin-${Date.now()}`
+    const erin = await login(name)
+    const erinId = await sessionUserId(erin)
+    const suspend = (suspended: boolean) => api(admin, `/api/admin/users/${erinId}/suspend`, { method: 'POST', body: JSON.stringify({ suspended }) })
+
+    expect((await suspend(true)).status).toBe(200)
+    expect((await api(erin, '/api/watches')).status).toBe(403)
+    // The session check signs them out: what comes back is an empty session without a user.
+    expect((await (await api(erin, '/api/_auth/session')).json() as { user?: unknown }).user).toBeUndefined()
+    const blocked = await fetch(`${base}/auth/dev?name=${name}`, { redirect: 'manual' })
+    expect(blocked.headers.get('location')).toContain('/login?error=suspended')
+    expect(blocked.headers.getSetCookie().some(c => c.startsWith('cvewatch-session=') && !c.startsWith('cvewatch-session=;'))).toBe(false)
+    const detail = await (await api(admin, `/api/admin/users/${erinId}`)).json() as { user: { suspendedAt: string | null } }
+    expect(detail.user.suspendedAt).not.toBeNull()
+
+    expect((await suspend(false)).status).toBe(200)
+    const back = await login(name)
+    expect((await api(back, '/api/watches')).status).toBe(200)
+
+    const exported = await api(admin, `/api/admin/users/${erinId}/export`)
+    expect(exported.status).toBe(200)
+    expect(await exported.text()).toContain(name)
+
+    expect((await api(admin, `/api/admin/users/${erinId}`, { method: 'DELETE' })).status).toBe(204)
+    expect((await api(back, '/api/watches')).status).toBe(401)
+    expect((await api(admin, `/api/admin/users/${erinId}`)).status).toBe(404)
   })
 })
 

@@ -315,7 +315,8 @@
     "google": "Pokračovat přes Google",
     "none": "Přihlášení na tomto serveru zatím není nastavené.",
     "legalPrefix": "Přihlášením souhlasíte s dokumenty",
-    "and": "a"
+    "and": "a",
+    "suspended": "Tento účet je pozastavený. Pokud jde podle vás o omyl, napište provozovateli."
   },
   "app": {
     "nav": "Účet",
@@ -671,16 +672,17 @@
       "runs24h": "Běhy za 24 h",
       "failed24h": "Chyby za 24 h",
       "avg": "Průměrná doba",
-      "actions": "Akce",
       "ok": "OK",
       "failed": "Chyba",
-      "never": "nikdy",
       "runNow": "Spustit",
       "runNowLabel": "Spustit {task} hned",
       "errorLog": "Log chyb",
       "noErrors": "Za posledních 30 dní žádný běh neselhal.",
       "when": "Kdy",
-      "error": "Chyba"
+      "error": "Chyba",
+      "allTasks": "Všechny úlohy",
+      "filterTask": "Úloha",
+      "duration": "Trvání"
     },
     "sources": {
       "title": "Zdroje",
@@ -719,21 +721,13 @@
       "rows": "Řádky",
       "size": "Celkem",
       "indexes": "Indexy",
-      "estimate": "Počty řádků pocházejí ze statistik Postgresu a mohou o pár sekund zaostávat."
+      "estimate": "Počty řádků pocházejí ze statistik Postgresu a mohou o pár sekund zaostávat.",
+      "totalTitle": "Tabulky (celkem {size})"
     },
     "users": {
       "title": "Uživatelé",
       "search": "Hledat podle jména",
-      "sortBy": "Řadit podle",
-      "sort": {
-        "login": "Poslední přihlášení",
-        "created": "Nejnovější",
-        "api": "Volání API",
-        "alerts": "Upozornění",
-        "watches": "Sledování"
-      },
       "name": "Jméno",
-      "provider": "Přihlášení přes",
       "lastLogin": "Poslední přihlášení",
       "created": "Registrace",
       "watches": "Sledování",
@@ -742,8 +736,80 @@
       "failed30d": "Selhalo, 30 d",
       "api7d": "API, 7 d",
       "apiErrors": "(chyby: {count})",
-      "empty": "Nikdo neodpovídá hledání.",
-      "total": "Uživatelů: {count}"
+      "empty": "Těmto filtrům nikdo neodpovídá.",
+      "statusLabel": "Stav",
+      "status": {
+        "all": "Všichni",
+        "active": "Aktivní",
+        "suspended": "Pozastavení"
+      },
+      "suspendedBadge": "Pozastaveno",
+      "adminBadge": "Admin"
+    },
+    "never": "nikdy",
+    "nav": {
+      "label": "Části administrace",
+      "overview": "Přehled",
+      "users": "Uživatelé",
+      "traffic": "Volání API",
+      "tasks": "Úlohy",
+      "database": "Databáze"
+    },
+    "table": {
+      "sortBy": "Řadit podle: {column}",
+      "range": "{from}-{to} z {total}",
+      "actions": "Akce"
+    },
+    "userActions": {
+      "menu": "Akce pro {name}",
+      "view": "Otevřít",
+      "export": "Export dat",
+      "suspend": "Pozastavit",
+      "restore": "Obnovit",
+      "delete": "Smazat",
+      "cancel": "Zrušit",
+      "suspendTitle": "Pozastavit účet {name}?",
+      "suspendBody": "Uživatel bude odhlášen, nepřihlásí se, nepoužije API a nedostane žádná upozornění. Sledování a kanály zůstanou a po obnovení účtu znovu fungují.",
+      "deleteTitle": "Smazat účet {name}?",
+      "deleteBody": "Smaže účet se všemi sledováními, kanály, upozorněními a historií využití. Vrátit to nejde. Pokud o data uživatel požádal, nejdřív je exportujte.",
+      "confirmLabel": "Pro potvrzení napište {name}",
+      "deleteConfirm": "Smazat účet",
+      "suspendedToast": "Účet {name} je pozastavený",
+      "restoredToast": "Účet {name} je obnovený",
+      "deletedToast": "Účet {name} byl smazán",
+      "failed": "Nepovedlo se. Obnovte stránku a zkuste to znovu."
+    },
+    "user": {
+      "back": "Všichni uživatelé",
+      "notFound": "Tento uživatel neexistuje nebo byl smazán.",
+      "meta": "Přihlašuje se přes {provider}. Registrace {joined}, poslední přihlášení {login}.",
+      "suspendedNote": "Pozastaveno od {when}. Do obnovení se nepřihlásí, nepoužije API a nedostane upozornění.",
+      "adminNote": "Admini se nastavují v NUXT_ADMIN_USERS na serveru, proto je tady nejde pozastavit ani smazat.",
+      "watchesTitle": "Sledování ({count})",
+      "noWatches": "Žádná sledování.",
+      "watch": "Sledování",
+      "mode": "Doručení",
+      "modes": {
+        "instant": "Hned",
+        "daily": "Denní souhrn"
+      },
+      "rules": "Pravidla",
+      "lastAlert": "Poslední upozornění",
+      "paused": "(vypnuté)",
+      "channelsTitle": "Kanály ({count})",
+      "noChannels": "Žádné kanály.",
+      "channel": "Kanál",
+      "state": "Stav",
+      "channelOk": "OK",
+      "channelFailing": "Chyby: {count}",
+      "channelDisabled": "Vypnutý",
+      "sent30d": "Odesláno, 30 d",
+      "lastError": "Poslední chyba",
+      "apiTitle": "Volání API",
+      "apiChart": "Požadavky za den",
+      "apiSubtitle": "Posledních 30 dní, UTC",
+      "apiOk": "Vyřízené",
+      "apiErrors": "Chyby"
     }
   },
   "coverage": {

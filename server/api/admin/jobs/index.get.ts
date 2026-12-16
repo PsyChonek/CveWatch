@@ -1,16 +1,16 @@
-import { desc, eq, gte, sql } from 'drizzle-orm'
-import { adminTasks } from '../../../shared/admin'
-import { requireAdmin } from '../../utils/admin'
-import { useDb, schema } from '../../utils/db'
+import { gte, sql } from 'drizzle-orm'
+import { adminTasks } from '../../../../shared/admin'
+import { requireAdmin } from '../../../utils/admin'
+import { useDb, schema } from '../../../utils/db'
 
-// Per-task summary for the last 24 hours plus the latest failed runs with their error.
+// Per-task summary for the last 24 hours. The failed runs are paged in jobs/errors.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const db = useDb()
   const { jobRuns } = schema
   const since = new Date(Date.now() - 24 * 3600 * 1000)
 
-  const [summary, latest, errors] = await Promise.all([
+  const [summary, latest] = await Promise.all([
     db.select({
       job: jobRuns.job,
       runs: sql<number>`count(*)::int`,
@@ -23,13 +23,6 @@ export default defineEventHandler(async (event) => {
       lastRunAt: sql<Date>`max(${jobRuns.startedAt})`,
       lastOkAt: sql<Date | null>`max(${jobRuns.startedAt}) filter (where ${jobRuns.ok})`,
     }).from(jobRuns).groupBy(jobRuns.job),
-    db.select({
-      id: jobRuns.id,
-      job: jobRuns.job,
-      startedAt: jobRuns.startedAt,
-      durationMs: jobRuns.durationMs,
-      error: jobRuns.error,
-    }).from(jobRuns).where(eq(jobRuns.ok, false)).orderBy(desc(jobRuns.startedAt)).limit(50),
   ])
 
   const iso = (v: Date | string | null | undefined) => v ? new Date(v).toISOString() : null
@@ -50,6 +43,5 @@ export default defineEventHandler(async (event) => {
         lastFailed: Boolean(lastRunAt && lastRunAt !== lastOkAt),
       }
     }),
-    errors,
   }
 })

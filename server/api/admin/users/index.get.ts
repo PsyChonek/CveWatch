@@ -1,13 +1,14 @@
-import { sql } from 'drizzle-orm'
+import { and, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { requireAdmin } from '../../utils/admin'
-import { useDb, schema } from '../../utils/db'
-
-const pageSize = 50
+import { adminPageSize, userSorts, userStatuses } from '../../../../shared/admin'
+import { pageQuery, pageWindow, requireAdmin } from '../../../utils/admin'
+import { isAdmin } from '../../../utils/auth'
+import { useDb, schema } from '../../../utils/db'
 
 const query = z.object({
-  page: z.coerce.number().int().min(1).max(10000).default(1),
-  sort: z.enum(['login', 'created', 'api', 'alerts', 'watches']).default('login'),
+  ...pageQuery,
+  sort: z.enum(userSorts).default('login'),
+  status: z.enum(userStatuses).default('all'),
   q: z.string().trim().max(100).default(''),
 })
 
@@ -15,7 +16,7 @@ const query = z.object({
 // which stays cheap at this app's size and keeps one row per user.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
-  const { page, sort, q } = await getValidatedQuery(event, query.parse)
+  const { page, sort, dir, status, q } = await getValidatedQuery(event, query.parse)
   const db = useDb()
   const { users, watches, channels, alerts, deliveries, userApiUsage } = schema
 
@@ -29,32 +30,50 @@ export default defineEventHandler(async (event) => {
   const api7d = sql<number>`(select coalesce(sum(u.requests), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.day > current_date - 7)::int`
   const apiErrors7d = sql<number>`(select coalesce(sum(u.errors), 0) from ${userApiUsage} u where u.user_id = ${outerId} and u.day > current_date - 7)::int`
 
-  const order = {
-    login: sql`${users.lastLoginAt} desc`,
-    created: sql`${users.createdAt} desc`,
-    api: sql`${api7d} desc, ${users.lastLoginAt} desc`,
-    alerts: sql`${alerts30d} desc, ${users.lastLoginAt} desc`,
-    watches: sql`${watchCount} desc, ${users.lastLoginAt} desc`,
+  const column = {
+    name: sql`lower(${users.name})`,
+    login: sql`${users.lastLoginAt}`,
+    created: sql`${users.createdAt}`,
+    watches: watchCount,
+    channels: channelCount,
+    alerts: alerts30d,
+    failed: failed30d,
+    api: api7d,
   }[sort]
+  // Inlined, not bound: it is one of two fixed words.
+  const order = sql`${column} ${sql.raw(dir)}, ${users.lastLoginAt} desc, ${users.id}`
 
-  const where = q ? sql`${users.name} ilike ${`%${q.replace(/[\\%_]/g, m => `\\${m}`)}%`}` : sql`true`
+  const filters = [
+    q ? sql`${users.name} ilike ${`%${q.replace(/[\\%_]/g, m => `\\${m}`)}%`}` : undefined,
+    status === 'active' ? sql`${users.suspendedAt} is null` : undefined,
+    status === 'suspended' ? sql`${users.suspendedAt} is not null` : undefined,
+  ].filter(Boolean)
+  const where = filters.length ? and(...filters) : undefined
 
   const [rows, [total]] = await Promise.all([
     db.select({
       id: users.id,
       name: users.name,
       provider: users.provider,
+      providerId: users.providerId,
       createdAt: users.createdAt,
       lastLoginAt: users.lastLoginAt,
+      suspendedAt: users.suspendedAt,
       watches: watchCount,
       channels: channelCount,
       alerts30d,
       failed30d,
       api7d,
       apiErrors7d,
-    }).from(users).where(where).orderBy(order).limit(pageSize).offset((page - 1) * pageSize),
+    }).from(users).where(where).orderBy(order).limit(pageWindow(page).limit).offset(pageWindow(page).offset),
     db.select({ count: sql<number>`count(*)::int` }).from(users).where(where),
   ])
 
-  return { users: rows, total: total?.count ?? 0, page, pageSize }
+  return {
+    // The provider id is only used to work out the admin flag; it does not leave the server.
+    items: rows.map(({ providerId, ...r }) => ({ ...r, admin: isAdmin(r.provider, providerId) })),
+    total: total?.count ?? 0,
+    page,
+    pageSize: adminPageSize,
+  }
 })

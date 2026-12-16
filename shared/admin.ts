@@ -42,3 +42,27 @@ export function normalizeRoute(path: string): string {
 export function parseAdminList(value: string | undefined): Set<string> {
   return new Set((value ?? '').split(',').map(s => s.trim()).filter(s => /^[a-z]+:.+$/.test(s)))
 }
+
+// Admin tables page on the server with one page size and one response shape.
+export const adminPageSize = 25
+
+export interface AdminPage<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export type SortDir = 'asc' | 'desc'
+
+export const userSorts = ['name', 'login', 'created', 'watches', 'channels', 'alerts', 'failed', 'api'] as const
+export type UserSort = typeof userSorts[number]
+
+export const userStatuses = ['all', 'active', 'suspended'] as const
+export type UserStatus = typeof userStatuses[number]
+
+export const routeSorts = ['route', 'requests', 'clientErrors', 'serverErrors', 'avgMs', 'maxMs'] as const
+export type RouteSort = typeof routeSorts[number]
+
+export const trafficRanges = ['24h', '7d', '30d'] as const
+export type TrafficRange = typeof trafficRanges[number]

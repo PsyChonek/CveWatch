@@ -21,8 +21,11 @@ export const logger = {
   error: (msg: string, fields?: Record<string, unknown>) => write('error', msg, fields),
 }
 
-// Capped, because a failed bulk query embeds its whole SQL in the message.
+// Capped, because a failed bulk query embeds its whole SQL in the message. Drizzle
+// wraps the driver error, so the cause (what Postgres actually said) goes first.
 export function errorMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err)
-  return message.length > 1000 ? `${message.slice(0, 1000)}...` : message
+  const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : ''
+  const full = cause ? `${cause} (${message})` : message
+  return full.length > 1000 ? `${full.slice(0, 1000)}...` : full
 }

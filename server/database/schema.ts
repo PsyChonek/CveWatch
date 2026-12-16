@@ -15,6 +15,8 @@ export const users = pgTable('users', {
   avatarUrl: text('avatar_url'),
   createdAt: createdAt(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
+  // Set by an admin: no sign-in, no API, no alerts until cleared. Data is kept.
+  suspendedAt: timestamp('suspended_at', { withTimezone: true }),
 }, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId)])
 
 export const channelType = pgEnum('channel_type', ['slack', 'discord', 'teams', 'telegram', 'webhook'])
