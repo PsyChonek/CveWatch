@@ -19,7 +19,8 @@
     "contact": "Contact",
     "madeWith": "Built with {clusto}",
     "namesDataset": "Named Vulnerabilities Dataset, PenTestIT.com",
-    "adapted": "adapted"
+    "adapted": "adapted",
+    "nav": "Site links"
   },
   "consent": {
     "title": "Analytics",

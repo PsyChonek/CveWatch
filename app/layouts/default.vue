@@ -106,12 +106,54 @@ const analyticsSrc = config.public.analytics.src
     </main>
 
     <footer class="border-t border-(--ui-border) text-sm text-(--ui-text-muted)">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6">
+      <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6">
+        <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap gap-x-5 gap-y-2">
+            <span>{{ t('footer.author', { name: 'Daniel Vazač' }) }}</span>
+            <a
+              href="mailto:daniel.vazac@email.cz"
+              class="hover:text-(--ui-text-highlighted)"
+            >{{ t('footer.contact') }}: daniel.vazac@email.cz</a>
+            <i18n-t
+              keypath="footer.madeWith"
+              tag="span"
+              scope="global"
+            >
+              <template #clusto>
+                <a
+                  href="https://clusto.app"
+                  class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
+                >Clusto</a>
+              </template>
+            </i18n-t>
+          </div>
+          <nav
+            :aria-label="t('footer.nav')"
+            class="flex flex-wrap gap-x-5 gap-y-2"
+          >
+            <NuxtLink
+              :to="localePath('/status')"
+              class="hover:text-(--ui-text-highlighted)"
+            >{{ t('nav.status') }}</NuxtLink>
+            <NuxtLink
+              :to="localePath('/privacy')"
+              class="hover:text-(--ui-text-highlighted)"
+            >{{ t('footer.privacy') }}</NuxtLink>
+            <NuxtLink
+              :to="localePath('/terms')"
+              class="hover:text-(--ui-text-highlighted)"
+            >{{ t('footer.terms') }}</NuxtLink>
+            <a
+              href="https://github.com/PsyChonek/CveWatch"
+              class="hover:text-(--ui-text-highlighted)"
+            >GitHub</a>
+          </nav>
+        </div>
         <i18n-t
           keypath="footer.sources"
-          tag="span"
+          tag="p"
           scope="global"
-          class="text-(--ui-text-dimmed)"
+          class="text-xs"
         >
           <template #names>
             <a
@@ -124,43 +166,6 @@ const analyticsSrc = config.public.analytics.src
             >CC BY-SA 4.0</a>, {{ t('footer.adapted') }})
           </template>
         </i18n-t>
-        <span class="flex flex-wrap gap-x-5 gap-y-2 sm:ml-auto">
-          <NuxtLink
-            :to="localePath('/status')"
-            class="hover:text-(--ui-text-highlighted)"
-          >{{ t('nav.status') }}</NuxtLink>
-          <NuxtLink
-            :to="localePath('/privacy')"
-            class="hover:text-(--ui-text-highlighted)"
-          >{{ t('footer.privacy') }}</NuxtLink>
-          <NuxtLink
-            :to="localePath('/terms')"
-            class="hover:text-(--ui-text-highlighted)"
-          >{{ t('footer.terms') }}</NuxtLink>
-          <a
-            href="https://github.com/PsyChonek/CveWatch"
-            class="hover:text-(--ui-text-highlighted)"
-          >GitHub</a>
-        </span>
-        <span class="flex w-full flex-wrap gap-x-5 gap-y-2 text-(--ui-text-dimmed)">
-          <span>{{ t('footer.author', { name: 'Daniel Vazač' }) }}</span>
-          <a
-            href="mailto:daniel.vazac@email.cz"
-            class="hover:text-(--ui-text-highlighted)"
-          >{{ t('footer.contact') }}: daniel.vazac@email.cz</a>
-          <i18n-t
-            keypath="footer.madeWith"
-            tag="span"
-            scope="global"
-          >
-            <template #clusto>
-              <a
-                href="https://clusto.app"
-                class="hover:text-(--ui-text-highlighted) underline underline-offset-2"
-              >Clusto</a>
-            </template>
-          </i18n-t>
-        </span>
       </div>
     </footer>
     <ConsentBanner v-if="analyticsSrc" />

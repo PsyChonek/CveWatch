@@ -19,7 +19,8 @@
     "contact": "Kontakt",
     "madeWith": "Vytvořeno pomocí {clusto}",
     "namesDataset": "Named Vulnerabilities Dataset, PenTestIT.com",
-    "adapted": "upraveno"
+    "adapted": "upraveno",
+    "nav": "Odkazy webu"
   },
   "consent": {
     "title": "Analytika",
