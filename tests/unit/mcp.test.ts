@@ -1,0 +1,264 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { describe, expect, it } from 'vitest'
+import { tokenScopes } from '../../shared/api-auth'
+import { alertView, channelsToLinks, clip, compact, cveListItem, cveRecordView, cveSearchFromInput, mcpToolNames, mcpTools, untrustedNotice, watchView } from '../../shared/mcp'
+import { defaultFilters } from '../../shared/types'
+import { filtersPatchSchema, filtersSchema, watchInputSchema, watchKeyPattern, watchKeySchema } from '../../shared/validation'
+import { buildMcpServer } from '../../server/utils/mcp'
+import type { AuthContext } from '../../server/utils/auth'
+
+const channelA = '3f2b1c1e-1111-4111-8111-111111111111'
+const channelB = '3f2b1c1e-2222-4222-8222-222222222222'
+
+describe('watch key', () => {
+  it.each(['stack:api-prod', 'a', '0day', 'team.web_app-2', 'a'.repeat(64)])('accepts %s', (key) => {
+    expect(watchKeySchema.safeParse(key).success).toBe(true)
+  })
+
+  it.each(['', ':api', '-api', '_api', '.api', 'Stack:api', 'api prod', 'api/prod', 'api\nprod', 'a'.repeat(65), 'stack:api-prod\n', 'ctrl\u0000'])('rejects %j', (key) => {
+    expect(watchKeySchema.safeParse(key).success).toBe(false)
+    expect(watchKeyPattern.test(key)).toBe(false)
+  })
+
+  it('is optional on a watch, nullable to remove it, and untouched when left out', () => {
+    const base = { name: 'API', rules: [{ type: 'keyword', value: 'keycloak' }], filters: defaultFilters, mode: 'instant', digestHour: 7, channelIds: [] }
+    expect(watchInputSchema.parse(base).key).toBeUndefined()
+    expect(watchInputSchema.parse({ ...base, key: null }).key).toBeNull()
+    expect(watchInputSchema.parse({ ...base, key: 'stack:api' }).key).toBe('stack:api')
+    expect(watchInputSchema.safeParse({ ...base, key: 'Not Valid' }).success).toBe(false)
+  })
+})
+
+describe('filter patch', () => {
+  it('has a field for every watch filter, so a new filter cannot be forgotten', () => {
+    const patch = filtersPatchSchema as unknown as { shape: Record<string, unknown> }
+    expect(Object.keys(patch.shape).sort()).toEqual(Object.keys(filtersSchema.shape).sort())
+  })
+
+  it('does not bring back a default for a key that was left out', () => {
+    expect(filtersPatchSchema.parse({ minCvss: 7 })).toEqual({ minCvss: 7 })
+    expect(filtersPatchSchema.parse({})).toEqual({})
+    // A partial of the plain schema would answer { networkOnly: false } and undo a stored true.
+    expect(filtersSchema.partial().parse({})).toEqual({ networkOnly: false, noPrivileges: false, noUserInteraction: false })
+  })
+
+  it('still checks the values that are sent', () => {
+    expect(filtersPatchSchema.safeParse({ minCvss: 11 }).success).toBe(false)
+    expect(filtersPatchSchema.safeParse({ networkOnly: 'yes' }).success).toBe(false)
+  })
+})
+
+describe('channelsToLinks', () => {
+  it('derives the channel ids and the routes from one array', () => {
+    const channels = [
+      { channelId: channelA, conditions: [{ field: 'kev' as const, op: 'eq' as const, value: true }], template: '{{id}} is exploited' },
+      { channelId: channelB, conditions: [], template: null },
+    ]
+    expect(channelsToLinks(channels)).toEqual({ channelIds: [channelA, channelB], routes: channels })
+    expect(channelsToLinks([])).toEqual({ channelIds: [], routes: [] })
+  })
+
+  it('fits the watch schema, which refuses a channel listed twice like the REST API does', () => {
+    const base = { name: 'API', rules: [{ type: 'keyword', value: 'keycloak' }], filters: defaultFilters, mode: 'instant', digestHour: 7 }
+    const once = [{ channelId: channelA, conditions: [], template: null }]
+    expect(watchInputSchema.safeParse({ ...base, ...channelsToLinks(once) }).success).toBe(true)
+    expect(watchInputSchema.safeParse({ ...base, ...channelsToLinks([...once, ...once]) }).success).toBe(false)
+  })
+
+  it('takes the route conditions and template through the same validation as the REST body', () => {
+    const upsert = mcpTools.upsert_watch.input
+    const ok = upsert.safeParse({ key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }], channels: [{ channelId: channelA, conditions: [{ field: 'severity', op: 'gte', value: 'high' }], template: '{{id}}' }] })
+    expect(ok.success).toBe(true)
+    expect(upsert.safeParse({ key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }], channels: [{ channelId: channelA, template: '{{nope}}' }] }).success).toBe(false)
+    expect(upsert.safeParse({ key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }], channels: [{ channelId: 'not-a-uuid' }] }).success).toBe(false)
+    expect(upsert.safeParse({ key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }], channels: [{ channelId: channelA, conditions: [{ field: 'severity', op: 'gte', value: 'enormous' }] }] }).success).toBe(false)
+  })
+})
+
+describe('tool table', () => {
+  it('lists exactly the planned tools', () => {
+    expect([...mcpToolNames].sort()).toEqual([
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'search_cves', 'upsert_watch',
+    ])
+    // Exposure profiles belong to a later phase.
+    expect(mcpToolNames).not.toContain('profile_schema')
+  })
+
+  it.each(mcpToolNames)('%s has a description, a title, a schema, a scope and a class', (name) => {
+    const tool = mcpTools[name]
+    expect(tool.title.length).toBeGreaterThan(5)
+    expect(tool.description.length).toBeGreaterThan(80)
+    expect(tool.input.shape).toBeDefined()
+    expect(tokenScopes).toContain(tool.scope)
+    expect(['reads', 'heavy', 'writes', 'meta']).toContain(tool.cls)
+    expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/)
+  })
+
+  it('describes every argument, so an agent knows what to send', () => {
+    for (const name of mcpToolNames) {
+      const shape = mcpTools[name].input.shape as Record<string, { description?: string }>
+      for (const [field, schema] of Object.entries(shape)) {
+        expect(schema.description, `${name}.${field}`).toBeTruthy()
+      }
+    }
+  })
+
+  it('keeps writes on the write scope and the writes class, and everything else readable', () => {
+    for (const name of mcpToolNames) {
+      const tool = mcpTools[name]
+      if (tool.annotations.readOnlyHint) expect(tool.scope, name).toBe('read')
+      else expect([tool.scope, tool.cls], name).toEqual(['write', 'writes'])
+    }
+    expect(mcpTools.preview_watch.cls).toBe('heavy')
+    expect(mcpTools.get_usage.cls).toBe('meta')
+    expect(mcpTools.delete_watch.annotations).toMatchObject({ destructiveHint: true })
+  })
+
+  it('never uses dashes or emoji in what an agent reads', () => {
+    for (const name of mcpToolNames) {
+      const text = JSON.stringify(mcpTools[name])
+      // By code point: 0x2013 and 0x2014 are the en and em dash.
+      const bad = [...text].filter(ch => ch.codePointAt(0) === 0x2013 || ch.codePointAt(0) === 0x2014 || /\p{Extended_Pictographic}/u.test(ch))
+      expect(bad, name).toEqual([])
+    }
+  })
+})
+
+describe('the server', () => {
+  const auth: AuthContext = { userId: '00000000-0000-4000-8000-000000000001', kind: 'token', plan: 'free', scopes: ['read'], tokenId: null }
+
+  async function connected() {
+    const server = buildMcpServer(auth)
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverSide)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientSide)
+    return client
+  }
+
+  it('registers every tool with a description and a JSON schema for its input', async () => {
+    const client = await connected()
+    const { tools } = await client.listTools()
+    expect(tools.map(t => t.name).sort()).toEqual([...mcpToolNames].sort())
+    for (const tool of tools) {
+      expect(tool.description, tool.name).toBeTruthy()
+      expect(tool.inputSchema.type, tool.name).toBe('object')
+      expect(tool.annotations, tool.name).toBeDefined()
+    }
+    const upsert = tools.find(t => t.name === 'upsert_watch')!
+    expect(upsert.inputSchema.required).toEqual(expect.arrayContaining(['key', 'name', 'rules']))
+    expect(Object.keys(upsert.inputSchema.properties!)).toEqual(expect.arrayContaining(['filters', 'channels', 'mode', 'digestHour', 'enabled']))
+    expect(client.getServerVersion()).toMatchObject({ name: 'cvewatch', version: expect.stringMatching(/^\d+\.\d+\.\d+/) })
+    await client.close()
+  })
+
+  it('answers a bad argument with a tool error before anything is counted', async () => {
+    const client = await connected()
+    const res = await client.callTool({ name: 'get_watch', arguments: {} })
+    expect(res.isError).toBe(true)
+    expect((res.content as { text: string }[])[0]!.text).toContain('exactly one of id or key')
+    const bad = await client.callTool({ name: 'upsert_watch', arguments: { key: 'No Good', name: 'x', rules: [{ type: 'keyword', value: 'keycloak' }] } })
+    expect(bad.isError).toBe(true)
+    await client.close()
+  })
+
+  it('refuses a write on a read token without touching the database', async () => {
+    const client = await connected()
+    const res = await client.callTool({ name: 'delete_watch', arguments: { key: 'stack:x' } })
+    expect(res.isError).toBe(true)
+    expect((res.content as { text: string }[])[0]!.text).toContain('no write access')
+    await client.close()
+  })
+})
+
+describe('cveSearchFromInput', () => {
+  it('turns the agent friendly flags into the feed\'s own query values', () => {
+    const parsed = cveSearchFromInput({ q: 'keycloak', minCvss: 7, includeUnscored: true, ransomware: true, vendor: ['red hat'], page: 2 })
+    expect(parsed).toMatchObject({ q: 'keycloak', minCvss: 7, unscored: '1', ransomware: '1', vendor: ['red hat'], page: 2 })
+    expect(cveSearchFromInput({ page: 1 })).toMatchObject({ page: 1 })
+    expect(cveSearchFromInput({ page: 1, includeUnscored: false })).not.toHaveProperty('unscored')
+  })
+})
+
+describe('compact output', () => {
+  it('leaves out what is empty', () => {
+    expect(compact({ a: 1, b: null, c: undefined, d: [], e: [0], f: '', g: false })).toEqual({ a: 1, e: [0], f: '', g: false })
+  })
+
+  it('clips long text with an ellipsis and leaves short text alone', () => {
+    expect(clip('short', 10)).toBe('short')
+    expect(clip('a'.repeat(50), 20)).toHaveLength(20)
+    expect(clip('a'.repeat(50), 20).endsWith('...')).toBe(true)
+  })
+
+  const listed = {
+    id: 'CVE-2026-0001',
+    title: 'Keycloak: something',
+    description: 'x'.repeat(500),
+    publishedAt: '2026-12-01T00:00:00.000Z',
+    cvssScore: 9.8,
+    cvssSeverity: 'CRITICAL',
+    kevAddedAt: null,
+    epss: null,
+    affected: [{ vendor: 'Red Hat', product: 'Keycloak' }, { vendor: 'Red Hat', product: 'Keycloak' }, { vendor: 'Red Hat', product: 'RHSSO' }],
+    names: [],
+  }
+
+  it('shortens a listed CVE, drops its nulls and repeated products', () => {
+    const item = cveListItem(listed)
+    expect(item.description).toHaveLength(160)
+    expect(item.affected).toEqual(['Red Hat/Keycloak', 'Red Hat/RHSSO'])
+    expect(item).not.toHaveProperty('kevAddedAt')
+    expect(item).not.toHaveProperty('names')
+    expect(cveListItem({ ...listed, matchedBy: 'keyword "keycloak"' })).toMatchObject({ matchedBy: 'keyword "keycloak"' })
+  })
+
+  it('shows a full record with its lists capped and the third-party warning', () => {
+    const view = cveRecordView({
+      ...listed,
+      state: 'PUBLISHED',
+      updatedAt: null,
+      cvssVector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+      cvssAv: 'N',
+      cvssAc: 'L',
+      cvssAt: null,
+      cvssPr: 'N',
+      cvssUi: 'N',
+      cvssScope: 'U',
+      cwes: ['CWE-287'],
+      affected: Array.from({ length: 30 }, (_, i) => ({ vendor: 'v', product: `p${i}` })),
+      packages: [{ ecosystem: 'maven', name: 'a:b' }],
+      ghsaPackages: [{ ecosystem: 'npm', name: 'lodash', patched: '4.17.21' }],
+      references: Array.from({ length: 20 }, (_, i) => ({ url: `https://example.org/${i}` })),
+      epssPercentile: 0.5,
+      ghsaIds: [],
+    })
+    expect(view.notice).toBe(untrustedNotice)
+    expect(view.affected).toHaveLength(20)
+    expect(view.affectedOmitted).toBe(10)
+    expect(view.references).toHaveLength(15)
+    expect(view.referencesOmitted).toBe(5)
+    expect(view.packages).toEqual([{ ecosystem: 'npm', name: 'lodash', patched: '4.17.21' }, { ecosystem: 'maven', name: 'a:b' }])
+    expect(view.cvss).toEqual({ score: 9.8, severity: 'CRITICAL', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', attackVector: 'N', attackComplexity: 'L', privilegesRequired: 'N', userInteraction: 'N', scope: 'U' })
+    expect(view.description).toHaveLength(500)
+  })
+
+  it('shows a watch with its channels in the shape upsert_watch takes', () => {
+    const route = { channelId: channelA, conditions: [], template: null }
+    const view = watchView({
+      id: 'w1', key: null, name: 'API', enabled: true, mode: 'instant', digestHour: 7,
+      rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: 7 }, routes: [route],
+      createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+    })
+    expect(view).not.toHaveProperty('key')
+    expect(view.channels).toEqual([route])
+    expect(view.filters).toEqual({ ...defaultFilters, minCvss: 7 })
+    expect(watchView({ ...view, key: 'stack:api', routes: [], createdAt: '', updatedAt: '', id: 'w1', name: 'API', enabled: true, mode: 'instant', digestHour: 7, rules: [], filters: {} })).toMatchObject({ key: 'stack:api' })
+  })
+
+  it('renames the alert subject and keeps only what is set', () => {
+    expect(alertView({ id: 'a', kind: 'cve', subjectKey: 'CVE-1', matchedBy: 'keyword "x"', createdAt: '2026-12-01', cveTitle: null, cvssScore: null, cvssSeverity: null, releaseUrl: null }))
+      .toEqual({ id: 'a', kind: 'cve', subject: 'CVE-1', matchedBy: 'keyword "x"', createdAt: '2026-12-01' })
+  })
+})

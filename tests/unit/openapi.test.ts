@@ -73,4 +73,13 @@ describe('OpenAPI document', () => {
     expect(Object.keys(body.properties ?? {})).toEqual(expect.arrayContaining(['name', 'rules', 'filters', 'mode', 'digestHour', 'channelIds', 'routes']))
     expect(body.required).toEqual(expect.arrayContaining(['name', 'rules', 'filters', 'mode']))
   })
+
+  it('shows the watch key in the body and in the stored watch, optional on input', () => {
+    const schemas = doc.components.schemas as Record<string, { properties?: Record<string, unknown>, required?: string[] }>
+    expect(Object.keys(schemas.WatchInput!.properties ?? {})).toContain('key')
+    expect(schemas.WatchInput!.required).not.toContain('key')
+    expect(Object.keys(schemas.Watch!.properties ?? {})).toContain('key')
+    const create = (doc.paths['/api/v1/watches'] as Record<string, { responses: Record<string, unknown> }>).post!
+    expect(Object.keys(create.responses)).toContain('409')
+  })
 })

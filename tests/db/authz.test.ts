@@ -249,6 +249,28 @@ run('API tokens and /api/v1', () => {
     expect((await api(alice, `/api/watches/${watchId}`)).status).toBe(200)
   })
 
+  it('takes a token on /mcp, never the cookie, and keeps each user\'s tools to their own data', async () => {
+    const call = (credential: { token?: string, cookie?: string }, name: string, args: unknown = {}) => fetch(`${base}/mcp`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json, text/event-stream',
+        ...(credential.token ? { authorization: `Bearer ${credential.token}` } : {}),
+        ...(credential.cookie ? { cookie: credential.cookie, origin: base! } : {}),
+        ...addressOf(credential.token ?? credential.cookie ?? null),
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    })
+    expect((await call({}, 'list_watches')).status).toBe(401)
+    expect((await call({ cookie: alice }, 'list_watches')).status).toBe(401)
+    const own = await (await call({ token: aliceRead.token }, 'get_watch', { id: watchId })).json() as { result: { isError?: boolean, content: { text: string }[] } }
+    expect(own.result.isError).toBeUndefined()
+    const foreign = await (await call({ token: bobWrite.token }, 'get_watch', { id: watchId })).json() as { result: { isError?: boolean, content: { text: string }[] } }
+    expect(foreign.result.isError).toBe(true)
+    expect(foreign.result.content[0]!.text).toContain('Not found')
+  })
+
   it('serves reads to a read token, with the RateLimit headers', async () => {
     for (const path of ['/api/v1/cves?q=keycloak', '/api/v1/kev', '/api/v1/watches', `/api/v1/watches/${watchId}`, `/api/v1/watches/${watchId}/alerts`, '/api/v1/channels', '/api/v1/account/usage']) {
       expect((await v1(aliceRead.token, path)).status, path).toBe(200)
