@@ -3,7 +3,7 @@ import type { SQL } from 'drizzle-orm'
 import { resolveCveFilters } from '../../../shared/cve-filters'
 import { feedPageSize as pageSize } from '../../../shared/paging'
 import { cveSearchSchema } from '../../../shared/validation'
-import { cveConditions, namesByCve } from '../../utils/cve-query'
+import { cveConditions, cveRank, namesByCve } from '../../utils/cve-query'
 import { useDb, schema } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
@@ -13,7 +13,10 @@ export default defineEventHandler(async (event) => {
   const conditions = cveConditions(input.q, f)
 
   const byDate = desc(c.publishedAt)
+  const rank = cveRank(input.q)
   const orderBy: SQL[] = {
+    // Ties go to what matters more: exploited first, then by score.
+    relevance: rank ? [sql`${rank} desc`, sql`${c.kevAddedAt} is not null desc`, sql`${c.cvssScore} desc nulls last`, byDate] : [byDate],
     published: [byDate],
     cvss: [sql`${c.cvssScore} desc nulls last`, byDate],
     epss: [sql`${c.epss} desc nulls last`, byDate],

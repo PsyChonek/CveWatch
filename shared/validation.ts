@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { feedMaxPage } from './paging'
+import { cveSorts } from './cve-filters'
 import { channelTypes, ecosystems } from './types'
 
 const term = z.string().trim().min(2).max(100)
@@ -73,11 +74,19 @@ export const cveSearchSchema = z.object({
   from: queryDate,
   to: queryDate,
   vendor: queryText(100),
+  product: queryText(100),
   cwe: z.preprocess(blank, z.string().trim().regex(/^(cwe-)?\d{1,5}$/i).optional()),
   kev: z.enum(['1']).optional(),
   ransomware: z.enum(['1']).optional(),
-  sort: z.enum(['published', 'cvss', 'epss', 'kev']).optional(),
+  sort: z.enum(cveSorts).optional(),
   page: z.coerce.number().int().min(1).max(feedMaxPage).default(1),
+})
+
+// Suggestions for the vendor and product filter fields.
+export const productSuggestSchema = z.object({
+  field: z.enum(['vendor', 'product']).default('product'),
+  q: z.string().trim().min(2).max(100),
+  vendor: queryText(100),
 })
 
 // The statistics page takes the feed's filters, but its period is one of a fixed set

@@ -104,6 +104,34 @@ function versionText(versions: string[]): string {
   return versions.map(v => (v === '*' || v === '< *' || v === '<= *') ? t('cve.allVersions') : v).join(', ')
 }
 
+// Affected entries grouped by vendor: one advisory can list a hundred products of one
+// vendor (Siemens re-publishing a PHP bug), which would bury the original product.
+const known = (v?: string | null) => (v && v.toLowerCase() !== 'n/a' ? v.trim() : '')
+const vendorGroups = computed(() => {
+  const groups = new Map<string, { vendor: string, items: AffectedEntry[] }>()
+  for (const a of cve.value?.affected ?? []) {
+    const vendor = known(a.vendor)
+    const group = groups.get(vendor.toLowerCase()) ?? { vendor, items: [] }
+    group.items.push(a)
+    groups.set(vendor.toLowerCase(), group)
+  }
+  return [...groups.values()]
+})
+const shownPerVendor = 6
+const productName = (a: AffectedEntry) => known(a.product) || a.packageName || productLine(a)
+const productLink = (a: AffectedEntry) => localePath({
+  path: '/cve',
+  query: { vendor: known(a.vendor) || undefined, product: known(a.product) || undefined },
+})
+// One line under the title, so the product is visible without scrolling.
+const productSummary = computed(() => {
+  const parts = vendorGroups.value.map(g => (g.items.length === 1
+    ? productLine(g.items[0]!)
+    : t('cve.vendorProducts', { vendor: g.vendor || t('cve.unknownVendor'), count: g.items.length })))
+  const shown = parts.slice(0, 3).join(', ')
+  return parts.length > 3 ? t('cve.andMore', { list: shown, count: parts.length - 3 }) : shown
+})
+
 const watchLink = computed(() => {
   const first = cve.value?.affected[0]
   const term = first ? (first.product && first.product.toLowerCase() !== 'n/a' ? first.product : first.vendor) : ''
@@ -143,6 +171,17 @@ const watchLink = computed(() => {
         rel="noopener"
         target="_blank"
       >{{ t('cve.namesSource') }}</a>
+    </p>
+
+    <p
+      v-if="productSummary"
+      class="mt-1 text-(--ui-text-muted)"
+    >
+      {{ t('cve.affects') }}
+      <a
+        href="#affected-title"
+        class="link text-(--ui-text)"
+      >{{ productSummary }}</a>
     </p>
 
     <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -203,33 +242,75 @@ const watchLink = computed(() => {
           </p>
         </section>
 
+        <section
+          v-if="vendorGroups.length"
+          aria-labelledby="affected-title"
+        >
+          <h2
+            id="affected-title"
+            class="mb-2 scroll-mt-28 text-lg font-semibold"
+          >
+            {{ t('cve.affected') }}
+          </h2>
+          <div class="space-y-4">
+            <div
+              v-for="g in vendorGroups"
+              :key="g.vendor"
+            >
+              <h3 class="text-sm font-medium text-(--ui-text-muted)">
+                {{ g.vendor || t('cve.unknownVendor') }}
+              </h3>
+              <ul class="mt-1 divide-y divide-(--ui-border) border-y border-(--ui-border) text-sm">
+                <li
+                  v-for="(a, i) in g.items.slice(0, shownPerVendor)"
+                  :key="i"
+                  class="py-2"
+                >
+                  <NuxtLink
+                    :to="productLink(a)"
+                    class="link font-medium"
+                  >{{ productName(a) }}</NuxtLink>
+                  <span
+                    v-if="a.packageName && a.packageName !== productName(a)"
+                    class="ml-2 font-mono text-xs text-(--ui-text-muted)"
+                  >{{ a.packageName }}</span>
+                  <span
+                    v-if="a.versions?.length"
+                    class="block font-mono text-xs text-(--ui-text-muted)"
+                  >{{ versionText(a.versions) }}</span>
+                </li>
+              </ul>
+              <details
+                v-if="g.items.length > shownPerVendor"
+              >
+                <summary class="mt-2 cursor-pointer text-sm text-(--ui-text-muted) hover:text-(--ui-text-highlighted)">
+                  {{ t('cve.showAllProducts', { count: g.items.length }) }}
+                </summary>
+                <ul class="divide-y divide-(--ui-border) border-b border-(--ui-border) text-sm">
+                  <li
+                    v-for="(a, i) in g.items.slice(shownPerVendor)"
+                    :key="i"
+                    class="py-2"
+                  >
+                    <NuxtLink
+                      :to="productLink(a)"
+                      class="link font-medium"
+                    >{{ productName(a) }}</NuxtLink>
+                    <span
+                      v-if="a.versions?.length"
+                      class="block font-mono text-xs text-(--ui-text-muted)"
+                    >{{ versionText(a.versions) }}</span>
+                  </li>
+                </ul>
+              </details>
+            </div>
+          </div>
+        </section>
+
         <CvssBreakdown
           v-if="cve.cvssVector"
           :vector="cve.cvssVector"
         />
-
-        <section v-if="cve.affected.length">
-          <h2 class="mb-2 text-lg font-semibold">
-            {{ t('cve.affected') }}
-          </h2>
-          <ul class="divide-y divide-(--ui-border) border-y border-(--ui-border) text-sm">
-            <li
-              v-for="(a, i) in cve.affected"
-              :key="i"
-              class="py-2"
-            >
-              <span class="font-medium">{{ productLine(a) }}</span>
-              <span
-                v-if="a.packageName"
-                class="ml-2 font-mono text-xs text-(--ui-text-muted)"
-              >{{ a.packageName }}</span>
-              <span
-                v-if="a.versions?.length"
-                class="block font-mono text-xs text-(--ui-text-muted)"
-              >{{ versionText(a.versions) }}</span>
-            </li>
-          </ul>
-        </section>
 
         <section v-if="packages.length">
           <h2 class="mb-2 text-lg font-semibold">

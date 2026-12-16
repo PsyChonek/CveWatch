@@ -2,7 +2,7 @@ import type { LocationQuery } from 'vue-router'
 
 // The CVE feed and the statistics page keep every filter in the URL, so a filtered
 // view can be shared and survives reload. These helpers read and write that query.
-export const cveFilterKeys = ['severity', 'minCvss', 'maxCvss', 'unscored', 'minEpss', 'within', 'from', 'to', 'vendor', 'cwe', 'kev', 'ransomware', 'sort'] as const
+export const cveFilterKeys = ['severity', 'minCvss', 'maxCvss', 'unscored', 'minEpss', 'within', 'from', 'to', 'vendor', 'product', 'cwe', 'kev', 'ransomware', 'sort'] as const
 export type CveQueryKey = typeof cveFilterKeys[number] | 'q' | 'page'
 export type CveQueryPatch = Partial<Record<CveQueryKey, string | number | undefined>>
 

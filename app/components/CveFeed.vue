@@ -41,14 +41,20 @@ watch(() => route.query, (next, prev) => {
 })
 
 const kevView = computed(() => props.kevOnly || Boolean(route.query.kev || route.query.ransomware))
+const searching = computed(() => Boolean(queryString(route.query.q).trim()))
 const sortOptions = computed(() => [
+  ...(searching.value ? [{ label: t('feed.sortRelevance'), value: 'relevance' }] : []),
   { label: t('feed.sortPublished'), value: 'published' },
   { label: t('feed.sortCvss'), value: 'cvss' },
   { label: t('feed.sortEpss'), value: 'epss' },
   ...(kevView.value ? [{ label: t('feed.sortKev'), value: 'kev' }] : []),
 ])
 const sort = computed({
-  get: () => queryString(route.query.sort) || (kevView.value ? 'kev' : 'published'),
+  get: () => {
+    const chosen = queryString(route.query.sort)
+    if (chosen && (chosen !== 'relevance' || searching.value)) return chosen
+    return searching.value ? 'relevance' : kevView.value ? 'kev' : 'published'
+  },
   set: (value: string) => push({ sort: value }),
 })
 </script>

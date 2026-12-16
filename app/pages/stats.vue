@@ -80,7 +80,7 @@ const topProducts = computed<BarListItem[]>(() => (data.value?.topProducts ?? []
   hint: p.vendor && p.vendor.toLowerCase() !== 'n/a' ? p.vendor : undefined,
   value: p.count,
   color: 'var(--chart-ink)',
-  to: feedTo({ q: p.product, ...(p.vendor && p.vendor.toLowerCase() !== 'n/a' ? { vendor: p.vendor } : {}) }),
+  to: feedTo({ product: p.product, ...(p.vendor && p.vendor.toLowerCase() !== 'n/a' ? { vendor: p.vendor } : {}) }),
 })))
 
 const cweName = (id: string) => {

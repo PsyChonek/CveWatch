@@ -1,0 +1,26 @@
+import { sql } from 'drizzle-orm'
+import { likeEscape } from '../../shared/cve-search'
+import { productSuggestSchema } from '../../shared/validation'
+import { useDb, schema } from '../utils/db'
+
+// Vendor and product names as CVE records spell them, for the feed's filter fields.
+// The trigram index narrows the records first, so this stays cheap per keystroke.
+export default defineEventHandler(async (event) => {
+  const input = await getValidatedQuery(event, productSuggestSchema.parse)
+  const c = schema.cves
+  const like = (v: string) => `%${likeEscape(v.toLowerCase())}%`
+  const field = input.field === 'vendor' ? sql`a->>'vendor'` : sql`a->>'product'`
+  const vendor = input.vendor ? sql`and a->>'vendor' ilike ${like(input.vendor)}` : sql``
+  const rows = await useDb().execute<{ value: string, vendor: string, count: number }>(sql`
+    select mode() within group (order by ${field}) as value, mode() within group (order by a->>'vendor') as vendor,
+      count(distinct ${c.id})::int as count
+    from ${c}, jsonb_array_elements(${c.affected}) a
+    where ${c.state} = 'PUBLISHED' and ${c.haystack} ilike ${like(input.q)}
+      and ${field} ilike ${like(input.q)} ${vendor}
+      and coalesce(trim(${field}), '') not in ('', 'n/a', 'unknown')
+    group by lower(trim(${field}))
+    order by lower(trim(${field})) like ${`${likeEscape(input.q.toLowerCase())}%`} desc, count desc
+    limit 12`)
+  setHeader(event, 'cache-control', 'public, max-age=300')
+  return rows.map(r => ({ value: r.value, vendor: r.vendor, count: Number(r.count) }))
+})
