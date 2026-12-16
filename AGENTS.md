@@ -2,6 +2,32 @@
 
 Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with Docker Compose on the Oracle VM at https://cve.vazac.dev.
 
+This file is the single instruction file for people and coding agents. `CLAUDE.md` only imports it, so put new rules here, never in `CLAUDE.md`. `README.md` is the public overview, `CONTRIBUTING.md` the contributor workflow; keep facts in one place and link to it.
+
+## Stack
+
+Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default, cs), `nuxt-auth-utils` (GitHub and Google OAuth, sealed cookie sessions), `nuxt-security` (CSP, headers, rate limits). Postgres 17 through Drizzle ORM and the `postgres` driver. zod 4 for every input. Vitest for tests. Node 24, pnpm 11.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `app/pages/` | Public pages (`/`, `/cve`, `/cve/[id]`, `/kev`, `/stats`, `/status`, `/guide`, legal) and the signed-in app under `/app/**` |
+| `app/components/`, `app/composables/` | UI building blocks; `WatchEditor.vue` is the watch form |
+| `server/api/` | JSON API. Owned resources: `watches`, `channels`, `account`; admin under `admin/` |
+| `server/routes/` | OAuth and dev login, `/health`, `sitemap.xml`, `robots.txt` |
+| `server/tasks/` | Nitro scheduled tasks: `ingest/*`, `dispatch/*`, `health/check`, `maintenance/prune` |
+| `server/utils/sources/` | One module per upstream feed (CVE List, GHSA, KEV, EPSS, releases, names) |
+| `server/utils/matcher.ts` | Watch rules against a CVE: whole-term keywords, CPE vendor and product, packages |
+| `server/utils/dispatch.ts`, `channels.ts` | Turning matches into deliveries and sending them per channel type |
+| `server/utils/crypto.ts` | AES-256-GCM for channel secrets at rest (`NUXT_ENCRYPTION_KEY`) |
+| `server/database/` | `schema.ts` and generated SQL migrations |
+| `shared/` | Code used by app and server: types, zod schemas (`validation.ts`), CVSS, search and filter parsing, vendor aliases |
+| `i18n/locales/` | `en.json`, `cs.json` |
+| `tests/unit/`, `tests/db/` | Unit tests; the two-account authorization test against a running dev server |
+| `deploy/`, `scripts/` | Production compose, server setup, backups; release and prod env scripts |
+| `docs/screenshots/` | Images used by the README |
+
 ## Rules
 
 - Public repo: CI and deploy run on GitHub-hosted runners only. Never add a self-hosted runner label to a workflow here.
@@ -18,6 +44,21 @@ Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with 
 - All user-facing text comes from `i18n/locales/en.json` and `cs.json`; add keys to both.
 - Schema changes: edit `server/database/schema.ts`, run `pnpm db:generate`, review the SQL, commit it. Migrations apply on boot. Destructive changes go expand then contract across two releases.
 - `unimport` is pinned to 7.0.3 in `pnpm-workspace.yaml`: 7.1/7.2 break Nuxt 4.7.1 global components (`failed to find "LazyIcon"`). Remove the override once Nuxt ships a compatible pin and `pnpm build` passes without it.
+
+## Conventions
+
+- Server code logs through `server/utils/logger.ts` (structured JSON, level from `NUXT_LOG_LEVEL`), never `console.log`.
+- Fetches to the fixed upstream sources use `server/utils/http.ts` (timeouts, retries); user URLs use `safe-http.ts` (see Rules).
+- Validate request bodies and queries with schemas from `shared/validation.ts`, shared with the forms that send them.
+- Comments say why, not what. Match the surrounding code; `pnpm lint:fix` applies the ESLint stylistic config.
+- Commit messages: `type: short description` (`feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`). No emojis, no AI attribution trailers.
+- Missing art gets a marked stand-in plus an entry in `art-source/asset-requests.json` in the same change.
+
+## License and contributions
+
+- Code is AGPL-3.0-only with additional terms in `NOTICE` (section 7). The footer credit in `app/layouts/default.vue` ("CveWatch by Daniel Vazač", linking to the repository) and the "Source code" link are what the attribution term protects. Never remove or reword them, and keep `NOTICE` and `LICENSE` unchanged unless the maintainer asks.
+- Outside contributions need a signed `CLA.md`. `.github/workflows/cla.yml` asks for it and stores signatures on the `cla-signatures` branch. That workflow runs on `pull_request_target` with a write token: it must never check out or run pull request code.
+- Do not copy code under a license incompatible with AGPL-3.0 (for example proprietary snippets, or CC BY-NC). A new data source gets its license credited in the README data table, in `NOTICE` and, if the license asks for it, in the footer.
 
 ## Checks
 

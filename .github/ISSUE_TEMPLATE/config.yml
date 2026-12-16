@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/PsyChonek/CveWatch/security/advisories/new
+    about: Report it privately. Never in a public issue.
+  - name: How matching works
+    url: https://cve.vazac.dev/guide
+    about: Vendor aliases, rule types, filters and example watches.
+  - name: Is a data source behind?
+    url: https://cve.vazac.dev/status
+    about: When each source last updated, before you report a late alert.

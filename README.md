@@ -1,8 +1,64 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="72" height="72" alt="CveWatch logo">
+
 # CveWatch
 
-CVE alerts for the software you run, delivered to Slack, Discord, Microsoft Teams, Telegram or any HTTPS webhook. Live at https://cve.vazac.dev.
+**CVE alerts for the software you run.**
 
-You describe your stack as rules (keywords, vendor and product, package and ecosystem, GitHub repository) and add filters (minimum CVSS, EPSS, known-exploited only, exclusions). CveWatch checks new and updated CVE records every five minutes and sends a message when one matches. When CISA adds a CVE you match to the Known Exploited Vulnerabilities catalog, you get a second alert. For watched GitHub repositories it also posts new releases, since a fix often ships before its CVE is published.
+New CVEs, CISA KEV entries and GitHub advisories, matched to your stack and posted to Slack, Discord, Microsoft Teams, Telegram or any HTTPS webhook.
+
+[![CI](https://github.com/PsyChonek/CveWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/PsyChonek/CveWatch/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Live at cve.vazac.dev](https://img.shields.io/badge/live-cve.vazac.dev-181c23)](https://cve.vazac.dev)
+[![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white)](https://nuxt.com)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+
+[Open the app](https://cve.vazac.dev) | [Browse CVEs](https://cve.vazac.dev/cve) | [Guide](https://cve.vazac.dev/guide) | [Run your own](#run-your-own) | [Contribute](CONTRIBUTING.md)
+
+<br>
+
+<img src="docs/screenshots/home.png" width="900" alt="CveWatch home page with a stack preview, source freshness, recently exploited and latest critical CVEs">
+
+</div>
+
+## What it does
+
+You describe your stack as rules, add filters, and pick where alerts go. CveWatch checks new and updated CVE records every five minutes and sends a message when one matches. When CISA adds a CVE you match to the Known Exploited Vulnerabilities catalog, you get a second alert, even if the CVE is old.
+
+- **Rules that match how CVE records name things.** Keywords, vendor and product, package and ecosystem (npm, NuGet, Maven, pip, Go, RubyGems, Composer, Rust and more) and GitHub repositories. Add "IIS" and the editor suggests ".NET Framework", because that is where the December 2026 IIS bug (CVE-2026-142748) was filed.
+- **Filters against noise.** Minimum CVSS, minimum EPSS, known-exploited only, exclusion terms, and a switch for CVEs nobody has scored yet.
+- **No waiting for NVD.** Matching runs on the CVE record as soon as it is published, before NVD has enriched it.
+- **Fixes before the CVE.** For watched GitHub repositories CveWatch also posts new releases, since a fix often ships before its CVE is published.
+- **Instant or daily.** Each watch alerts right away or once a day at the hour you choose. A burst of matches becomes one message per channel.
+- **Signed webhooks.** Generic webhooks can carry an `x-cvewatch-signature` HMAC-SHA256 header. Channel URLs and chat ids are encrypted at rest.
+- **Source freshness in the open.** Every CVE has its own page, and [/status](https://cve.vazac.dev/status) shows when each source last updated. Each channel can get a weekly check-in, so silence means "nothing matched", not "something broke".
+
+<div align="center">
+<img src="docs/screenshots/cve.png" width="900" alt="CVE detail page with CVSS, EPSS, KEV status and affected products">
+</div>
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph sources [Sources]
+    cvelist[CVE List V5<br>every 5 min]
+    ghsa[GitHub Advisory DB<br>every 10 min]
+    kev[CISA KEV<br>hourly]
+    epss[FIRST EPSS<br>daily]
+    rel[GitHub releases<br>every 10 min]
+  end
+  sources --> ingest[Ingest tasks] --> db[(Postgres)]
+  db --> match[Matcher<br>your watches] --> dispatch[Dispatch<br>group, retry, digest]
+  dispatch --> slack[Slack]
+  dispatch --> discord[Discord]
+  dispatch --> teams[Teams]
+  dispatch --> telegram[Telegram]
+  dispatch --> webhook[Webhook]
+```
+
+Everything runs in one Nuxt app: Nitro scheduled tasks ingest the feeds, store normalized records in Postgres, match the ones that changed against every active watch and deliver the results. There is no queue or worker fleet to run.
 
 ## Data sources
 
@@ -14,6 +70,16 @@ You describe your stack as rules (keywords, vendor and product, package and ecos
 | [FIRST EPSS](https://www.first.org/epss/) | Exploit probability | daily |
 | GitHub release feeds | New releases of watched repositories | 10 min |
 | [Named Vulnerabilities Dataset](https://github.com/mayur-esh/named-vulnerabilities), PenTestIT.com (CC BY-SA 4.0) | Names like Log4Shell or NemesIIS for search and titles; aliases listed together are split into separate names | hourly |
+
+## Run your own
+
+Every release is published as a multi-arch image (`linux/amd64`, `linux/arm64`) at `ghcr.io/psychonek/cvewatch`.
+
+1. Copy [`deploy/compose.yaml`](deploy/compose.yaml) to a folder, and [`deploy/.env.example`](deploy/.env.example) next to it as `.env`.
+2. Fill in `POSTGRES_PASSWORD`, `NUXT_PUBLIC_SITE_URL`, `NUXT_APP_URL`, `NUXT_APP_SECRET`, `NUXT_ENCRYPTION_KEY` and at least one OAuth pair (GitHub or Google). The file explains each value.
+3. `docker compose up -d` and put a TLS reverse proxy in front of `127.0.0.1:3092`.
+
+The first boot runs the migrations and backfills `NUXT_BACKFILL_DAYS` days of CVE records. `/health` reports the running version. Keep the footer credit: the [license](#license) requires it on public instances.
 
 ## Development
 
@@ -38,10 +104,29 @@ The admin page at `/app/admin` (system facts, usage per user, API calls, task ru
 | `pnpm db:generate` | new SQL migration from `server/database/schema.ts` |
 | `pnpm deploy:patch` | release: gate, tag, push, follow the deploy |
 
-## Deployment
+Rules for the codebase, for people and coding agents alike, are in [AGENTS.md](AGENTS.md).
 
-A `v*` tag builds a multi-arch image (`ghcr.io/psychonek/cvewatch`), publishes `deploy/` to the server over SSH and restarts the Compose stack, then waits until `/health` reports the new version. See [AGENTS.md](AGENTS.md) for server setup, secrets and rollback.
+### Deployment
+
+A `v*` tag builds the multi-arch image, publishes `deploy/` to the server over SSH and restarts the Compose stack, then waits until `/health` reports the new version. See [AGENTS.md](AGENTS.md) for server setup, secrets and rollback.
+
+## Contributing
+
+Bug reports, [wrong or missed alerts](https://github.com/PsyChonek/CveWatch/issues/new/choose), translations and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; your first pull request asks you to sign the [CLA](CLA.md).
+
+Found a vulnerability? Report it privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Code: MIT. Advisory data keeps its upstream license; GitHub Advisory Database content is CC BY 4.0.
+CveWatch is free software under the [GNU Affero General Public License v3.0](LICENSE), with additional terms in [NOTICE](NOTICE). In short:
+
+- You can use, study, change and self-host it, also commercially.
+- If you run a modified version for others over a network, you must offer them its source code under the same license.
+- Every public instance shows the credit "Based on CveWatch by Daniel Vazač", linking to this repository, and does not present itself as the original service.
+
+Advisory data keeps its upstream license: GitHub Advisory Database content is CC BY 4.0, the Named Vulnerabilities Dataset is CC BY-SA 4.0.
+
+<div align="center">
+<br>
+Built and run by <a href="https://github.com/PsyChonek">Daniel Vazač</a>
+</div>

@@ -1,0 +1,55 @@
+name: Wrong or missed alert
+description: A CVE matched a watch it should not have, or a CVE you expected never arrived.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Matching is the core of CveWatch, so these reports help a lot. Before you file, the [guide](https://cve.vazac.dev/guide) explains vendor aliases and how keyword, product and package rules differ.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - Missed alert (a CVE I expected never arrived)
+        - False alert (a CVE matched that has nothing to do with my stack)
+        - Late alert (it arrived much later than the CVE was published)
+        - Duplicate alert
+    validations:
+      required: true
+
+  - type: input
+    id: cve
+    attributes:
+      label: CVE or GHSA id
+      placeholder: CVE-2026-142748
+    validations:
+      required: true
+
+  - type: textarea
+    id: rules
+    attributes:
+      label: Watch rules and filters
+      description: The rules and filters of the watch, as text. Do not paste channel webhook URLs.
+      placeholder: |
+        Product: Microsoft / IIS
+        Keyword: nginx
+        Package: npm / next
+        Minimum CVSS: 7.0, include unscored: yes
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it should or should not match
+      description: For example "the CVE lists .NET Framework, which is what IIS runs on" or "the word nginx only appears in a reference URL".
+    validations:
+      required: true
+
+  - type: input
+    id: when
+    attributes:
+      label: When
+      description: When you expected the alert, or when the wrong one arrived (with time zone).

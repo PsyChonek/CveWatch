@@ -2,6 +2,11 @@
   "name": "cvewatch",
   "version": "0.0.0",
   "private": true,
+  "description": "CVE alerts for the software you run, delivered to Slack, Discord, Teams, Telegram or a webhook.",
+  "license": "AGPL-3.0-only",
+  "author": "Daniel Vazač (https://github.com/PsyChonek)",
+  "homepage": "https://cve.vazac.dev",
+  "repository": "github:PsyChonek/CveWatch",
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",

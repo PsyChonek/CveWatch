@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in CveWatch is broken or behaves wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. For a security problem, do not open an issue: follow [SECURITY.md](https://github.com/PsyChonek/CveWatch/blob/main/SECURITY.md) instead. For an alert that should or should not have fired, use the "Wrong or missed alert" form.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw. Paste the error message if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open /cve?q=nginx
+        2. Pick the "Exploited" filter
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - cve.vazac.dev
+        - My own instance
+        - Local development
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown by /health. Skip for cve.vazac.dev.
+      placeholder: v0.4.2
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or channel
+      description: Browser and OS for a UI problem, or the channel type (Slack, Discord, Teams, Telegram, webhook) for a delivery problem.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove webhook URLs, tokens and anything personal before you paste.
