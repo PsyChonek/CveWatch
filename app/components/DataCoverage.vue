@@ -5,11 +5,19 @@ const { count, date } = useFormat()
 
 const { data } = await useFetch('/api/coverage', { key: 'coverage' })
 
+function cveNote(complete: string | null, oldest: string | null) {
+  if (!complete) return ''
+  if (!oldest || oldest >= complete) return t('coverage.cvesNoteComplete')
+  return t('coverage.cvesNote', { oldest: date(oldest) })
+}
+
 const rows = computed(() => {
   const c = data.value
   if (!c) return []
   return [
-    { key: 'cves', label: t('coverage.cves'), count: c.cves.count, from: c.cves.from, to: c.cves.to, note: c.completeFrom ? t('coverage.cvesNote', { date: date(c.completeFrom) }) : '' },
+    // From is where the complete range starts: older CVEs that changed later are stored
+    // too, and their much older publish dates would read as full coverage.
+    { key: 'cves', label: t('coverage.cves'), count: c.cves.count, from: c.completeFrom ?? c.cves.from, to: c.cves.to, note: cveNote(c.completeFrom, c.cves.from) },
     { key: 'kev', label: t('coverage.kev'), count: c.kev.count, from: c.kev.from, to: c.kev.to, note: t('coverage.kevNote') },
     { key: 'ghsa', label: t('coverage.ghsa'), count: c.ghsa.count, from: c.ghsa.from, to: c.ghsa.to, note: t('coverage.ghsaNote') },
     { key: 'epss', label: t('coverage.epss'), count: c.epss.count, from: null, to: c.epss.updated, note: t('coverage.epssNote') },
