@@ -417,6 +417,14 @@
     "suggestTitle": "Výrobci to vedou i pod jinými názvy",
     "suggestBody": "Přidejte je také, jinak vám CVE vedené pod nimi nepřijdou.",
     "addRow": "Přidat pravidlo",
+    "rulesColType": "Typ",
+    "rulesColScope": "Výrobce nebo ekosystém",
+    "rulesColName": "Název",
+    "rulesColVersions": "Verze, které provozujete",
+    "rulesFilter": "Filtrovat pravidla",
+    "rulesCount": "Pravidel: {count}",
+    "rulesShown": "Zobrazeno {shown} z {count}",
+    "rulesNoMatch": "Filtru neodpovídá žádné pravidlo.",
     "versionsHelp": "Verze, které provozujete, jsou nepovinné a oddělují se čárkou. CVE se přeskočí, jen když z jeho údajů jasně vyplývá, že se vás žádná z nich netýká. Když údaje chybí nebo jsou nejasné, upozornění dostanete. Pište celé vydání, třeba 4.17.20: zkrácená verze jako 4 nikdy nic nevylučuje a štítek jako latest se odmítne.",
     "filtersTitle": "Filtry",
     "deliveryTitle": "Doručení",
@@ -576,7 +584,7 @@
     "ecosystem": "Ekosystém",
     "packageName": "Název balíčku",
     "versions": "Verze, které provozujete",
-    "versionsPlaceholder": "Vaše verze, nepovinné (4.17.20, 4.17.21)",
+    "versionsPlaceholder": "Nepovinné: 4.17.20, 4.17.21",
     "remove": "Odebrat pravidlo"
   },
   "filter": {

@@ -185,6 +185,22 @@ html {
   vertical-align: middle;
 }
 
+/* Tables of form rows (the watch rules): tighter cells, the inputs carry the spacing. */
+.data-table-dense .data-table tbody td {
+  padding: 0.375rem 0.5rem;
+}
+
+/* Below sm the rows stack into small cards, so the line goes under the row, not each cell. */
+@media (width < 40rem) {
+  .data-table-dense .data-table tbody td {
+    border-bottom: 0;
+  }
+
+  .data-table-dense .data-table tbody tr:not(:last-child) {
+    border-bottom: 1px solid var(--ui-border-muted);
+  }
+}
+
 .data-table tbody tr:last-child td,
 .data-table tbody tr:last-child th {
   border-bottom: 0;

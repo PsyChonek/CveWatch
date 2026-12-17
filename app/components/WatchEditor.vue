@@ -205,10 +205,41 @@ const cleanProfile = computed<WatchProfile>(() => {
 })
 const profileCount = computed(() => profileSize(cleanProfile.value))
 
+// The filter box shows up only once the list is long enough to need it.
+const filterFrom = 8
+const ruleFilter = ref('')
+const visibleRules = computed(() => {
+  const needle = ruleFilter.value.trim().toLowerCase()
+  if (!needle) return rules.value
+  return rules.value.filter(r => [t(`rule.${r.type}`), r.value, r.vendor, r.product, r.name, r.versions, r.type === 'package' ? r.ecosystem : '']
+    .some(text => text.toLowerCase().includes(needle)))
+})
+
+// A new rule lands at the end of a table that scrolls on its own, so bring it into view.
+async function reveal(key: number, focus: boolean) {
+  ruleFilter.value = ''
+  await nextTick()
+  const row = document.querySelector<HTMLElement>(`[data-rule-key="${key}"]`)
+  row?.scrollIntoView({ block: 'nearest' })
+  if (focus) row?.querySelector('input')?.focus()
+}
+
 function addRule(rule: WatchRule) {
   const key = JSON.stringify(rule)
   if (cleanRules.value.some(r => JSON.stringify(r) === key)) return
-  rules.value.push(toEditable(rule))
+  const editable = toEditable(rule)
+  rules.value.push(editable)
+  void reveal(editable.key, false)
+}
+
+function addEmptyRule() {
+  const editable = toEditable({ type: 'keyword', value: '' })
+  rules.value.push(editable)
+  void reveal(editable.key, true)
+}
+
+function removeRule(key: number) {
+  rules.value = rules.value.filter(r => r.key !== key)
 }
 
 function addQuick() {
@@ -417,74 +448,164 @@ async function remove() {
           </div>
         </div>
 
-        <ul class="mt-4 space-y-3">
-          <li
-            v-for="(r, index) in rules"
-            :key="r.key"
-            class="grid items-start gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]"
-          >
-            <USelect
-              v-model="r.type"
-              :items="typeOptions"
-              :aria-label="t('rule.type')"
-            />
-            <template v-if="r.type === 'keyword'">
-              <UInput
-                v-model="r.value"
-                class="sm:col-span-2"
-                :aria-label="t('rule.keyword')"
-                :placeholder="t('rule.keywordPlaceholder')"
-              />
-            </template>
-            <template v-else-if="r.type === 'repo'">
-              <UInput
-                v-model="r.value"
-                class="sm:col-span-2"
-                :aria-label="t('rule.repo')"
-                placeholder="keycloak/keycloak"
-              />
-            </template>
-            <template v-else-if="r.type === 'product'">
-              <UInput
-                v-model="r.vendor"
-                :aria-label="t('rule.vendor')"
-                :placeholder="t('rule.vendorPlaceholder')"
-              />
-              <UInput
-                v-model="r.product"
-                :aria-label="t('rule.product')"
-                :placeholder="t('rule.productPlaceholder')"
-              />
-            </template>
-            <template v-else>
-              <USelect
-                v-model="r.ecosystem"
-                :items="ecosystemOptions"
-                :aria-label="t('rule.ecosystem')"
-              />
-              <UInput
-                v-model="r.name"
-                :aria-label="t('rule.packageName')"
-                placeholder="lodash"
-              />
-            </template>
-            <UInput
-              v-if="r.type === 'product' || r.type === 'package'"
-              v-model="r.versions"
-              class="sm:col-span-2 sm:col-start-2 sm:row-start-2"
-              :aria-label="t('rule.versions')"
-              :placeholder="t('rule.versionsPlaceholder')"
-            />
-            <UButton
-              class="sm:col-start-4 sm:row-start-1"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-x"
-              :aria-label="t('rule.remove')"
-              @click="rules.splice(index, 1)"
-            />
-          </li>
-        </ul>
+        <div
+          v-if="rules.length > filterFrom"
+          class="mt-4 flex flex-wrap items-center gap-3"
+        >
+          <UInput
+            v-model="ruleFilter"
+            class="w-full sm:w-72"
+            size="sm"
+            icon="i-lucide-search"
+            autocomplete="off"
+            :aria-label="t('watch.rulesFilter')"
+            :placeholder="t('watch.rulesFilter')"
+          />
+          <span class="text-sm text-(--ui-text-muted)">
+            {{ ruleFilter.trim() ? t('watch.rulesShown', { shown: visibleRules.length, count: rules.length }) : t('watch.rulesCount', { count: rules.length }) }}
+          </span>
+        </div>
+
+        <!-- One line per rule and a capped height, so a watch with dozens of rules stays one screen tall. -->
+        <DataTable
+          v-if="rules.length"
+          class="data-table-dense mt-4 max-h-[32rem] overflow-y-auto"
+          :caption="t('watch.rulesTitle')"
+        >
+          <thead class="max-sm:hidden">
+            <tr>
+              <th
+                scope="col"
+                class="w-36"
+              >
+                {{ t('watch.rulesColType') }}
+              </th>
+              <th
+                scope="col"
+                class="w-44"
+              >
+                {{ t('watch.rulesColScope') }}
+              </th>
+              <th scope="col">
+                {{ t('watch.rulesColName') }}
+              </th>
+              <th
+                scope="col"
+                class="w-56"
+              >
+                {{ t('watch.rulesColVersions') }}
+              </th>
+              <th
+                scope="col"
+                class="w-10"
+              >
+                <span class="sr-only">{{ t('rule.remove') }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="r in visibleRules"
+              :key="r.key"
+              :data-rule-key="r.key"
+              class="max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-center"
+            >
+              <td>
+                <USelect
+                  v-model="r.type"
+                  size="sm"
+                  class="w-full"
+                  :items="typeOptions"
+                  :aria-label="t('rule.type')"
+                />
+              </td>
+              <td
+                v-if="r.type === 'keyword' || r.type === 'repo'"
+                colspan="2"
+                class="max-sm:col-span-2"
+              >
+                <UInput
+                  v-model="r.value"
+                  size="sm"
+                  class="w-full"
+                  :aria-label="t(r.type === 'keyword' ? 'rule.keyword' : 'rule.repo')"
+                  :placeholder="r.type === 'keyword' ? t('rule.keywordPlaceholder') : 'keycloak/keycloak'"
+                />
+              </td>
+              <template v-else-if="r.type === 'product'">
+                <td class="max-sm:col-span-2">
+                  <UInput
+                    v-model="r.vendor"
+                    size="sm"
+                    class="w-full"
+                    :aria-label="t('rule.vendor')"
+                    :placeholder="t('rule.vendorPlaceholder')"
+                  />
+                </td>
+                <td class="max-sm:col-span-2">
+                  <UInput
+                    v-model="r.product"
+                    size="sm"
+                    class="w-full"
+                    :aria-label="t('rule.product')"
+                    :placeholder="t('rule.productPlaceholder')"
+                  />
+                </td>
+              </template>
+              <template v-else>
+                <td class="max-sm:col-span-2">
+                  <USelect
+                    v-model="r.ecosystem"
+                    size="sm"
+                    class="w-full"
+                    :items="ecosystemOptions"
+                    :aria-label="t('rule.ecosystem')"
+                  />
+                </td>
+                <td class="max-sm:col-span-2">
+                  <UInput
+                    v-model="r.name"
+                    size="sm"
+                    class="w-full"
+                    :aria-label="t('rule.packageName')"
+                    placeholder="lodash"
+                  />
+                </td>
+              </template>
+              <td
+                class="max-sm:col-span-2"
+                :class="{ 'max-sm:hidden': r.type === 'keyword' || r.type === 'repo' }"
+              >
+                <UInput
+                  v-if="r.type === 'product' || r.type === 'package'"
+                  v-model="r.versions"
+                  size="sm"
+                  class="w-full"
+                  :aria-label="t('rule.versions')"
+                  :placeholder="t('rule.versionsPlaceholder')"
+                />
+              </td>
+              <td class="max-sm:col-start-2 max-sm:row-start-1">
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-x"
+                  :aria-label="t('rule.remove')"
+                  @click="removeRule(r.key)"
+                />
+              </td>
+            </tr>
+            <tr v-if="!visibleRules.length">
+              <td
+                colspan="5"
+                class="text-(--ui-text-muted)"
+              >
+                {{ t('watch.rulesNoMatch') }}
+              </td>
+            </tr>
+          </tbody>
+        </DataTable>
         <p
           v-if="hasVersionRules"
           class="mt-2 text-sm text-(--ui-text-muted)"
@@ -496,7 +617,7 @@ async function remove() {
           size="sm"
           color="neutral"
           variant="outline"
-          @click="rules.push(toEditable({ type: 'keyword', value: '' }))"
+          @click="addEmptyRule"
         >
           {{ t('watch.addRow') }}
         </UButton>
