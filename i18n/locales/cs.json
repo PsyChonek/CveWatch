@@ -449,7 +449,29 @@
     "preview": "Náhled na ukázkovém CVE",
     "previewDefault": "Výchozí text: název, shrnutí a údaje.",
     "unknownPlaceholder": "Neznámá proměnná: {names}",
-    "fixTemplate": "Před uložením opravte text zprávy."
+    "fixTemplate": "Před uložením opravte text zprávy.",
+    "presetLabel": "Začít ze šablony",
+    "presetPlaceholder": "Vyberte šablonu",
+    "presetHelp": "Vyplní text zprávy níže. Před uložením ho můžete libovolně upravit.",
+    "presetUndo": "Vrátit můj předchozí text",
+    "preset": {
+      "compact": {
+        "name": "Stručná",
+        "description": "Závažnost, skóre a název na dvou řádcích"
+      },
+      "detailed": {
+        "name": "Podrobná",
+        "description": "Název, popis, skóre, produkty a sledování"
+      },
+      "triage": {
+        "name": "Nejdřív relevance",
+        "description": "Verdikt, jeho důvod a shrnutí od AI, pro sledování s kontrolou relevance"
+      },
+      "action": {
+        "name": "Úkol pro tým",
+        "description": "Čeho se to týká a co má tým udělat dál"
+      }
+    }
   },
   "condition": {
     "fieldLabel": "Údaj",

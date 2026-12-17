@@ -2,6 +2,8 @@
 import type { Condition } from '~~/shared/conditions'
 import { completeConditions } from '~~/shared/routes'
 import { maxTemplateLength, renderTemplate, sampleTemplateItem, templateVariableNames, unknownPlaceholders } from '~~/shared/template'
+import { presetTemplate, templatePresetIds } from '~~/shared/template-presets'
+import type { TemplatePresetId } from '~~/shared/template-presets'
 import type { ChannelType } from '~~/shared/types'
 
 // The optional part of a watch's channel link: which alerts go to this channel and how
@@ -34,6 +36,39 @@ function setTemplate(template: string) {
   draft.value = { ...draft.value, template }
 }
 
+// The preset the text was filled from, until the user edits it. Clearing it on edit lets
+// the same preset be picked again to start over.
+const preset = ref<TemplatePresetId>()
+// The text a preset replaced, so picking one never loses the user's own text for good.
+const replaced = ref<string | null>(null)
+
+const presetItems = computed(() => templatePresetIds.map(value => ({
+  value,
+  label: t(`route.preset.${value}.name`),
+  description: t(`route.preset.${value}.description`),
+})))
+
+function applyPreset(id: TemplatePresetId) {
+  const current = draft.value.template
+  replaced.value = current.trim() && !templatePresetIds.some(p => presetTemplate(p, props.channelType) === current) ? current : null
+  preset.value = id
+  setTemplate(presetTemplate(id, props.channelType))
+}
+
+function editTemplate(template: string) {
+  preset.value = undefined
+  replaced.value = null
+  setTemplate(template)
+}
+
+function restoreReplaced() {
+  if (replaced.value === null) return
+  preset.value = undefined
+  setTemplate(replaced.value)
+  replaced.value = null
+  nextTick(() => area.value?.textareaRef?.focus())
+}
+
 // At the cursor when the textarea is reachable, at the end otherwise.
 function insert(name: string) {
   const text = `{{${name}}}`
@@ -41,7 +76,7 @@ function insert(name: string) {
   const el = area.value?.textareaRef
   const start = el?.selectionStart ?? current.length
   const end = el?.selectionEnd ?? start
-  setTemplate((current.slice(0, start) + text + current.slice(end)).slice(0, maxTemplateLength))
+  editTemplate((current.slice(0, start) + text + current.slice(end)).slice(0, maxTemplateLength))
   nextTick(() => {
     el?.focus()
     el?.setSelectionRange(start + text.length, start + text.length)
@@ -72,6 +107,35 @@ function insert(name: string) {
 
       <div>
         <UFormField
+          :label="t('route.presetLabel')"
+          :name="`${id}-preset`"
+          :help="t('route.presetHelp')"
+          class="max-w-sm"
+        >
+          <USelect
+            :model-value="preset"
+            :items="presetItems"
+            :placeholder="t('route.presetPlaceholder')"
+            class="w-full"
+            @update:model-value="(v: TemplatePresetId) => applyPreset(v)"
+          />
+        </UFormField>
+        <div
+          aria-live="polite"
+          class="mb-4 mt-2"
+        >
+          <UButton
+            v-if="replaced !== null"
+            size="xs"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-undo-2"
+            @click="restoreReplaced"
+          >
+            {{ t('route.presetUndo') }}
+          </UButton>
+        </div>
+        <UFormField
           :label="t('route.textTitle')"
           :name="`${id}-template`"
           :help="props.channelType === 'webhook' ? t('route.textHelpWebhook') : t('route.textHelp')"
@@ -84,7 +148,7 @@ function insert(name: string) {
             :rows="3"
             :maxlength="maxTemplateLength"
             autoresize
-            @update:model-value="(v: string) => setTemplate(v)"
+            @update:model-value="(v: string) => editTemplate(v)"
           />
         </UFormField>
         <div
