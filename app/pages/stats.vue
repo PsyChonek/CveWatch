@@ -18,8 +18,12 @@ const within = computed<StatsPeriod>(() => {
 
 // The statistics endpoint takes the feed's filters, minus paging, sort and fixed dates.
 const query = computed(() => ({ ...filters.value, within: within.value, sort: undefined, from: undefined, to: undefined }))
-const { data, status } = await useFetch('/api/stats', { key: 'stats', query })
-const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage' })
+// Lazy: server-rendered in full, while a client navigation shows the page at once with
+// placeholders. A filter or period change keeps the old charts on screen, dimmed.
+const { data, status } = await useFetch('/api/stats', { key: 'stats', query, lazy: true })
+const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage', lazy: true })
+const firstLoad = computed(() => !data.value && status.value !== 'error')
+const reloading = computed(() => Boolean(data.value) && status.value === 'pending')
 
 // A period that starts before the stored data is complete only counts the older
 // CVEs that were updated later, so its first buckets read low.
@@ -140,7 +144,32 @@ const periodLabel = computed(() => t(`stats.period.${within.value}`))
       {{ t('common.error') }}
     </p>
 
-    <template v-else-if="data">
+    <template v-else-if="firstLoad">
+      <span
+        class="mb-4 flex h-5 items-center"
+        aria-hidden="true"
+      ><span class="skeleton h-3.5 w-64 max-w-full" /></span>
+      <dl class="grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-3 lg:grid-cols-5">
+        <StatTile :label="t('stats.kpiCves')" />
+        <StatTile :label="t('stats.kpiCritical')" />
+        <StatTile :label="t('stats.kpiKev')" />
+        <StatTile :label="t('stats.kpiEpss')" />
+        <StatTile :label="t('stats.kpiAvg')" />
+      </dl>
+      <section class="mt-10">
+        <SectionHeader :title="t('stats.activityTitle')" />
+        <SkeletonPanel :height="220" />
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+          <SkeletonPanel :height="160" />
+          <SkeletonPanel :height="160" />
+        </div>
+      </section>
+    </template>
+
+    <BusyRegion
+      v-else-if="data"
+      :busy="reloading"
+    >
       <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p class="text-sm text-(--ui-text-muted)">
           {{ t('stats.scope', { period: periodLabel }) }}
@@ -270,6 +299,6 @@ const periodLabel = computed(() => t(`stats.period.${within.value}`))
           </div>
         </section>
       </template>
-    </template>
+    </BusyRegion>
   </div>
 </template>

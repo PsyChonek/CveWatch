@@ -43,10 +43,15 @@ const config = useRuntimeConfig()
 const { date, percent, score } = useFormat()
 const id = computed(() => String(route.params.id).toUpperCase())
 
-const { data: cve, error } = await useFetch<CveDetail>(() => `/api/cves/${id.value}`)
-if (error.value?.statusCode === 404) {
-  throw createError({ statusCode: 404, statusMessage: t('cve.notFound'), fatal: true })
-}
+// Lazy: the server renders the full record (and its 404), a click from the feed shows
+// the page skeleton at once and the error page if the id turns out unknown.
+const { data: cve, error, status } = await useFetch<CveDetail>(() => `/api/cves/${id.value}`, { lazy: true })
+const notFound = () => createError({ statusCode: 404, statusMessage: t('cve.notFound'), fatal: true })
+if (error.value?.statusCode === 404) throw notFound()
+watch(error, (e) => {
+  if (e?.statusCode === 404) showError(notFound())
+})
+const loading = computed(() => !cve.value && status.value === 'pending')
 
 const packages = computed(() => [...(cve.value?.packages ?? []), ...(cve.value?.ghsaPackages ?? [])])
 const isCve = computed(() => id.value.startsWith('CVE-'))
@@ -554,4 +559,65 @@ const watchLink = computed(() => {
       </aside>
     </div>
   </article>
+
+  <div v-else-if="loading">
+    <nav
+      :aria-label="t('cve.breadcrumb')"
+      class="mb-4 text-sm text-(--ui-text-muted)"
+    >
+      <NuxtLink
+        :to="localePath('/cve')"
+        class="underline underline-offset-4"
+      >{{ t('nav.feed') }}</NuxtLink>
+      <span aria-hidden="true"> / </span>
+      <span class="font-mono">{{ id }}</span>
+    </nav>
+    <h1 class="text-2xl font-semibold tracking-tight">
+      <span class="font-mono">{{ id }}</span>
+    </h1>
+    <div
+      role="status"
+      class="mt-2"
+    >
+      <span class="sr-only">{{ t('common.loading') }}</span>
+      <div aria-hidden="true">
+        <span class="skeleton h-6 w-3/4" />
+        <span class="skeleton mt-3 h-4 w-1/2" />
+        <div class="mt-3 flex gap-2">
+          <span class="skeleton h-7 w-28" />
+          <span class="skeleton h-7 w-20" />
+        </div>
+        <div class="mt-5 grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-4">
+          <div
+            v-for="n in 4"
+            :key="n"
+          >
+            <span class="skeleton h-3.5 w-20" />
+            <span class="skeleton mt-2.5 h-6 w-24" />
+          </div>
+        </div>
+        <div class="mt-12 grid gap-8 lg:grid-cols-[1fr_18rem]">
+          <div class="space-y-2.5">
+            <span class="skeleton h-4 w-full" />
+            <span class="skeleton h-4 w-full" />
+            <span class="skeleton h-4 w-11/12" />
+            <span class="skeleton h-4 w-2/3" />
+          </div>
+          <div class="space-y-2.5">
+            <span class="skeleton h-4 w-40" />
+            <span class="skeleton h-4 w-32" />
+            <span class="skeleton h-4 w-36" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p
+    v-else-if="status === 'error'"
+    role="alert"
+    class="text-sm text-(--ui-error)"
+  >
+    {{ t('common.error') }}
+  </p>
 </template>

@@ -6,8 +6,10 @@ const team = useTeam()
 const canWrite = computed(() => team.allows('write'))
 useSeoMeta({ title: () => t('app.watchesTitle'), robots: 'noindex' })
 
-const { data: watches } = await useFetch('/api/watches')
-const { data: channels } = await useFetch('/api/channels')
+// Lazy: a click in the app nav shows the page at once, with the list as a skeleton.
+const { data: watches, status } = await useFetch('/api/watches', { lazy: true })
+const { data: channels } = await useFetch('/api/channels', { lazy: true })
+const loading = computed(() => !watches.value && status.value === 'pending')
 
 function ruleSummary(rules: { type: string, value?: string, product?: string, name?: string }[]): string {
   return rules.slice(0, 5).map(r => r.value ?? r.product ?? r.name).join(', ') + (rules.length > 5 ? ` +${rules.length - 5}` : '')
@@ -54,8 +56,16 @@ function ruleSummary(rules: { type: string, value?: string, product?: string, na
       </UButton>
     </div>
 
+    <SkeletonList v-if="loading" />
     <p
-      v-if="watches && !watches.length"
+      v-else-if="status === 'error'"
+      role="alert"
+      class="text-sm text-(--ui-error)"
+    >
+      {{ t('common.error') }}
+    </p>
+    <p
+      v-else-if="watches && !watches.length"
       class="text-(--ui-text-muted)"
     >
       {{ t('app.noWatches') }}

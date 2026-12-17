@@ -13,7 +13,7 @@ watch([task, dir], () => {
   page.value = 1
 })
 
-const [{ data: jobs, refresh: refreshJobs }, { data: errors, refresh: refreshErrors }] = await Promise.all([
+const [{ data: jobs, refresh: refreshJobs }, { data: errors, refresh: refreshErrors, status: errorsStatus }] = await Promise.all([
   useFetch('/api/admin/jobs', { key: 'admin-jobs' }),
   useFetch('/api/admin/jobs/errors', { key: 'admin-job-errors', query: { page, task, dir } }),
 ])
@@ -166,7 +166,10 @@ async function runNow(name: string) {
           />
         </UFormField>
       </div>
-      <template v-if="errors">
+      <BusyRegion
+        v-if="errors"
+        :busy="errorsStatus === 'pending'"
+      >
         <EmptyState
           v-if="!errors.items.length"
           :text="t('admin.tasks.noErrors')"
@@ -224,7 +227,7 @@ async function runNow(name: string) {
           :total="errors.total"
           :page-size="errors.pageSize"
         />
-      </template>
+      </BusyRegion>
     </section>
   </div>
 </template>

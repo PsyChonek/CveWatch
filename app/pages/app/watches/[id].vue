@@ -10,7 +10,9 @@ const id = String(route.params.id)
 
 const { data: watch, error } = await useFetch<WatchModel>(`/api/watches/${id}`)
 if (error.value) throw createError({ statusCode: 404, statusMessage: t('watch.notFound'), fatal: true })
-const { data: alerts } = await useFetch(`/api/watches/${id}/alerts`)
+// The history loads after the form, so the watch opens without waiting for it.
+const { data: alerts, status: alertsStatus } = await useFetch(`/api/watches/${id}/alerts`, { lazy: true })
+const alertsLoading = computed(() => !alerts.value && alertsStatus.value === 'pending')
 useSeoMeta({ title: () => watch.value?.name ?? t('app.watches'), robots: 'noindex' })
 </script>
 
@@ -35,8 +37,12 @@ useSeoMeta({ title: () => watch.value?.name ?? t('app.watches'), robots: 'noinde
       >
         {{ t('watch.historyTitle') }}
       </h2>
+      <SkeletonList
+        v-if="alertsLoading"
+        class="mt-3"
+      />
       <p
-        v-if="!alerts?.length"
+        v-else-if="!alerts?.length"
         class="mt-1 text-sm text-(--ui-text-muted)"
       >
         {{ t('watch.historyEmpty') }}

@@ -14,7 +14,7 @@ watch([range, sort, dir], () => {
   page.value = 1
 })
 
-const [{ data: traffic }, { data: routes }] = await Promise.all([
+const [{ data: traffic, status: trafficStatus }, { data: routes, status: routesStatus }] = await Promise.all([
   useFetch('/api/admin/traffic', { key: 'admin-traffic', query: { range } }),
   useFetch('/api/admin/traffic/routes', { key: 'admin-routes', query: { range, page, sort, dir } }),
 ])
@@ -63,7 +63,10 @@ const columns = computed(() => [
       </UButton>
     </div>
 
-    <template v-if="traffic">
+    <BusyRegion
+      v-if="traffic"
+      :busy="trafficStatus === 'pending'"
+    >
       <dl class="mb-4 grid grid-cols-3 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4">
         <StatTile
           :label="t('admin.api.requests')"
@@ -87,7 +90,7 @@ const columns = computed(() => [
         :tick-every="traffic.unit === 'hour' ? 6 : range === '30d' ? 5 : 1"
         :height="180"
       />
-    </template>
+    </BusyRegion>
 
     <section
       aria-labelledby="admin-routes"
@@ -97,7 +100,10 @@ const columns = computed(() => [
         id="admin-routes"
         :title="t('admin.api.routesTitle')"
       />
-      <template v-if="routes">
+      <BusyRegion
+        v-if="routes"
+        :busy="routesStatus === 'pending'"
+      >
         <EmptyState
           v-if="!routes.items.length"
           :text="t('admin.api.empty')"
@@ -157,7 +163,7 @@ const columns = computed(() => [
           :total="routes.total"
           :page-size="routes.pageSize"
         />
-      </template>
+      </BusyRegion>
     </section>
   </div>
 </template>

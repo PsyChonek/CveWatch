@@ -8,7 +8,9 @@ const team = useTeam()
 const canWrite = computed(() => team.allows('write'))
 useSeoMeta({ title: () => t('channel.title'), robots: 'noindex' })
 
-const { data: channels, refresh } = await useFetch('/api/channels')
+// Lazy: the page and its add form show at once, the list fills in.
+const { data: channels, refresh, status } = await useFetch('/api/channels', { lazy: true })
+const loading = computed(() => !channels.value && status.value === 'pending')
 
 type WebhookType = 'slack' | 'discord' | 'teams' | 'webhook'
 const form = reactive({ type: 'slack' as WebhookType, name: '', url: '', heartbeat: true })
@@ -92,8 +94,17 @@ async function remove(id: string) {
       class="mt-4"
     />
 
+    <div
+      v-if="loading"
+      class="form-panel mt-6 py-0 sm:py-0"
+    >
+      <SkeletonList
+        :rows="2"
+        plain
+      />
+    </div>
     <ul
-      v-if="channels?.length"
+      v-else-if="channels?.length"
       class="form-panel mt-6 divide-y divide-(--ui-border) py-0 sm:py-0"
     >
       <li

@@ -3,7 +3,7 @@
 const { t } = useI18n()
 const { count, date } = useFormat()
 
-const { data } = await useFetch('/api/coverage', { key: 'coverage' })
+const { data } = await useFetch('/api/coverage', { key: 'coverage', lazy: true })
 
 function cveNote(complete: string | null, oldest: string | null) {
   if (!complete) return ''

@@ -25,10 +25,15 @@ watch([q, status, sort, dir], () => {
   page.value = 1
 })
 
-const { data } = await useFetch('/api/admin/watches', {
+// Lazy, so the page opens at once with a skeleton; paging, sorting and filtering keep
+// the current rows on screen, dimmed, until the next page arrives.
+const { data, status: fetchStatus } = await useFetch('/api/admin/watches', {
   key: 'admin-watches',
   query: { page, sort, dir, status, q },
+  lazy: true,
 })
+const firstLoad = computed(() => !data.value && fetchStatus.value === 'pending')
+const reloading = computed(() => Boolean(data.value) && fetchStatus.value === 'pending')
 
 const now = useState('admin-now', () => Date.now())
 
@@ -72,7 +77,16 @@ function fullValue(w: { rules: WatchRule[], filters: WatchFilters, mode: string,
       </UFormField>
     </div>
 
-    <template v-if="data">
+    <SkeletonTable
+      v-if="firstLoad"
+      :rows="10"
+      :trail="4"
+      :two-line="false"
+    />
+    <BusyRegion
+      v-else-if="data"
+      :busy="reloading"
+    >
       <EmptyState
         v-if="!data.items.length"
         :text="t('admin.watches.empty')"
@@ -194,6 +208,6 @@ function fullValue(w: { rules: WatchRule[], filters: WatchFilters, mode: string,
         :total="data.total"
         :page-size="data.pageSize"
       />
-    </template>
+    </BusyRegion>
   </section>
 </template>

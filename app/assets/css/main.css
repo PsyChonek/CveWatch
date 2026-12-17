@@ -133,6 +133,27 @@ html {
       padding: 1.5rem;
     }
   }
+
+  /* Placeholder bar for content that is still loading. Size it with utilities
+     (`h-4 w-24`). Decorative: the wrapping component announces the loading state. */
+  .skeleton {
+    display: block;
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg-accented);
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+    }
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* Shared data table. Wrap in <DataTable>, which adds the frame and scrolling. */

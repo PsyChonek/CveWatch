@@ -3,10 +3,12 @@ const { t } = useI18n()
 const { count } = useFormat()
 useSeoMeta({ title: () => t('status.metaTitle'), description: () => t('status.metaDescription') })
 
-const [{ data, refresh }, { data: facts }] = await Promise.all([
-  useFetch('/api/status', { key: 'status' }),
-  useFetch('/api/status/facts', { key: 'status-facts' }),
+// Lazy: server-rendered in full, while a client navigation shows the page at once.
+const [{ data, refresh, status }, { data: facts }] = await Promise.all([
+  useFetch('/api/status', { key: 'status', lazy: true }),
+  useFetch('/api/status/facts', { key: 'status-facts', lazy: true }),
 ])
+const loading = computed(() => !data.value && status.value === 'pending')
 
 // Ages are measured against a clock fixed at render time, so server and client agree.
 const now = useState('status-now', () => Date.now())
@@ -135,6 +137,38 @@ const hourLegend = computed(() => [
 
       <DataCoverage class="mt-10" />
     </template>
+
+    <template v-else-if="loading">
+      <div
+        class="flex h-14 items-center rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4"
+        aria-hidden="true"
+      >
+        <span class="skeleton h-4 w-72 max-w-full" />
+      </div>
+      <dl class="mt-6 grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-4">
+        <StatTile :label="t('status.kpiTotal')" />
+        <StatTile :label="t('status.kpiDay')" />
+        <StatTile :label="t('status.kpiMonth')" />
+        <StatTile :label="t('status.kpiKev')" />
+      </dl>
+      <section class="mt-10">
+        <SectionHeader :title="t('status.sourcesTitle')" />
+        <div class="grid gap-4 lg:grid-cols-2">
+          <SkeletonPanel
+            v-for="n in 4"
+            :key="n"
+            :height="96"
+          />
+        </div>
+      </section>
+    </template>
+    <p
+      v-else-if="status === 'error'"
+      role="alert"
+      class="text-sm text-(--ui-error)"
+    >
+      {{ t('common.error') }}
+    </p>
 
     <p class="mt-10 text-sm text-(--ui-text-muted)">
       <NuxtLinkLocale

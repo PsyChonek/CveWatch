@@ -39,11 +39,20 @@ async function runPreview() {
   }
 }
 
-const [{ data: latest }, { data: kev }, { data: status }] = await Promise.all([
-  useFetch('/api/cves', { key: 'home-critical', query: { severity: 'CRITICAL' } }),
-  useFetch('/api/cves', { key: 'home-kev', query: { kev: '1' } }),
-  useFetch('/api/status', { key: 'status' }),
+// Lazy: the server renders everything, a client navigation shows the page at once and
+// fills the numbers and lists in as they arrive.
+const [
+  { data: latest, status: latestStatus },
+  { data: kev, status: kevStatus },
+  { data: status, status: statusStatus },
+] = await Promise.all([
+  useFetch('/api/cves', { key: 'home-critical', query: { severity: 'CRITICAL' }, lazy: true }),
+  useFetch('/api/cves', { key: 'home-kev', query: { kev: '1' }, lazy: true }),
+  useFetch('/api/status', { key: 'status', lazy: true }),
 ])
+const latestLoading = computed(() => !latest.value && latestStatus.value === 'pending')
+const kevLoading = computed(() => !kev.value && kevStatus.value === 'pending')
+const statusLoading = computed(() => !status.value && statusStatus.value === 'pending')
 
 // Fixed at render time so the server and the client print the same "x minutes ago".
 const now = useState('home-now', () => Date.now())
@@ -121,26 +130,38 @@ const points = computed(() => [
     </section>
 
     <dl
-      v-if="status"
+      v-if="status || statusLoading"
       class="grid grid-cols-2 gap-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:grid-cols-4"
     >
       <StatTile
         :label="t('home.statTracked')"
-        :value="count(status.counts?.total)"
+        :value="status ? count(status.counts?.total) : undefined"
       />
       <StatTile
         :label="t('home.statDay')"
-        :value="count(status.counts?.last24h)"
+        :value="status ? count(status.counts?.last24h) : undefined"
       />
       <StatTile
         :label="t('home.statKev')"
-        :value="count(status.counts?.kev)"
+        :value="status ? count(status.counts?.kev) : undefined"
       />
       <div class="min-w-0">
         <dt class="text-sm text-(--ui-text-muted)">
           {{ t('home.statSync') }}
         </dt>
-        <dd class="mt-0.5 flex items-center gap-2 text-2xl font-semibold text-(--ui-text-highlighted)">
+        <dd
+          v-if="!status"
+          class="mt-0.5 flex h-8 items-center"
+        >
+          <span
+            class="skeleton h-6 w-24"
+            aria-hidden="true"
+          />
+        </dd>
+        <dd
+          v-else
+          class="mt-0.5 flex items-center gap-2 text-2xl font-semibold text-(--ui-text-highlighted)"
+        >
           <span
             class="size-2.5 rounded-full"
             :class="healthy ? 'bg-green-600' : 'bg-red-600'"
@@ -155,18 +176,34 @@ const points = computed(() => [
     </dl>
 
     <section
-      v-if="preview || previewError"
+      v-if="preview || previewError || loading"
       aria-labelledby="result-title"
       aria-live="polite"
     >
+      <template v-if="loading && !preview">
+        <h2
+          id="result-title"
+          class="sr-only"
+        >
+          {{ t('home.tryTitle') }}
+        </h2>
+        <span
+          class="skeleton mb-3 h-5 w-72 max-w-full"
+          aria-hidden="true"
+        />
+        <SkeletonTable :trail="0" />
+      </template>
       <p
-        v-if="previewError"
+        v-else-if="previewError"
         role="alert"
         class="text-sm text-(--ui-error)"
       >
         {{ t('common.error') }}
       </p>
-      <template v-else-if="preview">
+      <BusyRegion
+        v-else-if="preview"
+        :busy="loading"
+      >
         <SectionHeader
           id="result-title"
           :title="t('home.tryResult', { count: preview.total })"
@@ -184,7 +221,7 @@ const points = computed(() => [
           icon="i-lucide-shield-check"
           :text="t('home.tryNone')"
         />
-      </template>
+      </BusyRegion>
     </section>
 
     <section
@@ -223,7 +260,7 @@ const points = computed(() => [
 
     <div class="grid gap-10 lg:grid-cols-2 lg:gap-8">
       <section
-        v-if="kev?.items.length"
+        v-if="kev?.items.length || kevLoading"
         aria-labelledby="kev-title"
         class="min-w-0"
       >
@@ -234,14 +271,19 @@ const points = computed(() => [
           :link-label="t('common.seeAll')"
         />
         <CveTable
+          v-if="kev"
           variant="compact"
           all-exploited
           :caption="t('home.kevTitle')"
           :items="kev.items.slice(0, 6)"
         />
+        <SkeletonTable
+          v-else
+          :trail="0"
+        />
       </section>
       <section
-        v-if="latest?.items.length"
+        v-if="latest?.items.length || latestLoading"
         aria-labelledby="latest-title"
         class="min-w-0"
       >
@@ -252,9 +294,14 @@ const points = computed(() => [
           :link-label="t('common.seeAll')"
         />
         <CveTable
+          v-if="latest"
           variant="compact"
           :caption="t('home.latestTitle')"
           :items="latest.items.slice(0, 6)"
+        />
+        <SkeletonTable
+          v-else
+          :trail="0"
         />
       </section>
     </div>

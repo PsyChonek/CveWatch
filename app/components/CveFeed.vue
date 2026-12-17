@@ -11,15 +11,20 @@ const page = computed(() => Math.max(1, Number(route.query.page ?? 1) || 1))
 const query = computed(() => ({ ...filters.value, kev: props.kevOnly ? '1' : filters.value.kev, page: page.value }))
 
 // Explicit key: the feed and the KEV page render this same component, and the
-// auto-generated key would make them share one cached result.
+// auto-generated key would make them share one cached result. Lazy: the server still
+// renders the rows, but a client navigation shows the page at once with a skeleton.
 const { data, status } = await useFetch<{ total: number, hasMore: boolean, items: CveListItem[] }>('/api/cves', {
   key: props.kevOnly ? 'cves-kev' : 'cves-feed',
   query,
+  lazy: true,
 })
+// A filter, sort or page change keeps the old rows on screen, dimmed, until the new ones arrive.
+const firstLoad = computed(() => !data.value && status.value !== 'error')
+const reloading = computed(() => Boolean(data.value) && status.value === 'pending')
 
 // Older CVEs are stored only when they changed after ingest began, so the feed says
 // from which day the list is complete. The KEV list is the full catalog.
-const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage' })
+const { data: coverage } = await useFetch('/api/coverage', { key: 'coverage', lazy: true })
 const { date } = useFormat()
 
 const range = computed(() => pageRange(page.value, feedPageSize, data.value?.total ?? 0))
@@ -88,6 +93,17 @@ const sort = computed({
       class="scroll-mt-28 focus:outline-none"
       :aria-label="t('feed.results')"
     >
+      <template v-if="firstLoad">
+        <span
+          class="mb-2 flex h-5 items-center"
+          aria-hidden="true"
+        ><span class="skeleton h-3.5 w-64 max-w-full" /></span>
+        <SkeletonTable
+          :rows="10"
+          :lead="2"
+          :trail="2"
+        />
+      </template>
       <div
         v-if="data && data.total"
         class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-(--ui-text-muted)"
@@ -114,17 +130,22 @@ const sort = computed({
       >
         {{ t('common.error') }}
       </p>
-      <EmptyState
-        v-else-if="data && !data.items.length"
-        icon="i-lucide-search-x"
-        :text="t('feed.empty')"
-      />
-      <CveTable
+      <BusyRegion
         v-else-if="data"
-        :items="data.items"
-        :variant="kevOnly ? 'kev' : 'feed'"
-        :caption="kevOnly ? t('kevPage.title') : t('feed.title')"
-      />
+        :busy="reloading"
+      >
+        <EmptyState
+          v-if="!data.items.length"
+          icon="i-lucide-search-x"
+          :text="t('feed.empty')"
+        />
+        <CveTable
+          v-else
+          :items="data.items"
+          :variant="kevOnly ? 'kev' : 'feed'"
+          :caption="kevOnly ? t('kevPage.title') : t('feed.title')"
+        />
+      </BusyRegion>
 
       <nav
         v-if="data && range.pages > 1"

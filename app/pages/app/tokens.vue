@@ -5,7 +5,9 @@ const toast = useToast()
 const { dateTime, relative } = useFormat()
 useSeoMeta({ title: () => t('tokens.title'), robots: 'noindex' })
 
-const { data: tokens, refresh } = await useFetch('/api/tokens')
+// Lazy: the page and its create form show at once, the list fills in.
+const { data: tokens, refresh, status } = await useFetch('/api/tokens', { lazy: true })
+const loading = computed(() => !tokens.value && status.value === 'pending')
 const now = useState('tokens-now', () => Date.now())
 
 type Access = 'read' | 'write'
@@ -135,8 +137,14 @@ function expired(expiresAt: string | null) {
         </p>
       </div>
 
+      <SkeletonList
+        v-if="loading"
+        :rows="2"
+        plain
+        class="mt-3 border-t border-(--ui-border)"
+      />
       <EmptyState
-        v-if="tokens && !tokens.items.length"
+        v-else-if="tokens && !tokens.items.length"
         class="mt-3"
         :text="t('tokens.empty')"
         icon="i-lucide-key-round"
