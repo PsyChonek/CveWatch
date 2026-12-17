@@ -69,7 +69,7 @@ run('two-account authorization', () => {
   })
 
   it('rejects anonymous access to owned resources', async () => {
-    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/account', '/api/account/export']) {
+    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/team-stats', '/api/account', '/api/account/export']) {
       expect((await api(null, path)).status, path).toBe(401)
     }
   })
@@ -93,6 +93,16 @@ run('two-account authorization', () => {
     expect((await api(bob, `/api/channels/${channelId}/test`, { method: 'POST', body: JSON.stringify({ template: '{{nope}}' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: 'mine {{id}}' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'DELETE' })).status).toBe(404)
+  })
+
+  it('keeps another user\'s watches and channels out of the team statistics', async () => {
+    const mine = await (await api(alice, '/api/team-stats?within=7d')).json() as { watches: { id: string }[], channels: { id: string }[] }
+    expect(mine.watches.some(w => w.id === watchId)).toBe(true)
+    expect(mine.channels.some(c => c.id === channelId)).toBe(true)
+    const theirs = await (await api(bob, '/api/team-stats?within=7d')).json() as { watches: { id: string }[], channels: { id: string }[] }
+    expect(theirs.watches.some(w => w.id === watchId)).toBe(false)
+    expect(theirs.channels.some(c => c.id === channelId)).toBe(false)
+    expect((await api(alice, '/api/team-stats?within=5y')).status).toBe(400)
   })
 
   it('stores a channel\'s default text for its owner and refuses a broken one', async () => {

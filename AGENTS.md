@@ -14,7 +14,7 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 | --- | --- |
 | `app/pages/` | Public pages (`/`, `/cve`, `/cve/[id]`, `/kev`, `/stats`, `/status`, `/guide`, legal) and the signed-in app under `/app/**` |
 | `app/components/`, `app/composables/` | UI building blocks; `WatchEditor.vue` is the watch form, with `ChannelRouteEditor.vue` (route and message text per linked channel) and `ConditionRows.vue` (condition rows driven by `fieldSpecs`, recursive for groups) |
-| `server/api/` | JSON API for the app (internal, may change). Team resources: `watches`, `channels`, `tokens`, `alerts` (only the verdict feedback); `teams` (settings, members, invites), `invites` (preview and accept a link), `account`; admin under `admin/` |
+| `server/api/` | JSON API for the app (internal, may change). Team resources: `watches`, `channels`, `tokens`, `alerts` (only the verdict feedback), `team-stats` (counts for the team's Statistics page, `/app/stats`); `teams` (settings, members, invites), `invites` (preview and accept a link), `account`; admin under `admin/` |
 | `server/api/v1/` | The stable public API for bearer tokens (CVEs, KEV, watches, channels, alerts, usage, `openapi.json`). Thin handlers over `server/utils/watch-api.ts` and `cve-feed.ts`, shared with the internal routes |
 | `server/routes/` | OAuth and dev login, `/health`, `sitemap.xml`, `robots.txt` |
 | `server/tasks/` | Nitro scheduled tasks: `ingest/*`, `dispatch/*`, `triage/*` (`insight`, `alerts`), `health/check`, `maintenance/prune` |
