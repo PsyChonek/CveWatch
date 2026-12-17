@@ -131,18 +131,32 @@ const typeOptions = computed(() => [
   { label: t('rule.repo'), value: 'repo' },
 ])
 const ecosystemOptions = ecosystems.map(e => ({ label: e, value: e }))
-const cvssOptions = computed(() => [
-  { label: t('filter.anyScore'), value: -1 },
-  { label: '4.0+', value: 4 },
-  { label: '7.0+', value: 7 },
-  { label: '9.0+', value: 9 },
-])
-const epssOptions = computed(() => [
-  { label: t('filter.anyEpss'), value: -1 },
-  { label: '1%+', value: 0.01 },
-  { label: '10%+', value: 0.1 },
-  { label: '50%+', value: 0.5 },
-])
+// The presets plus the stored value when it is not one of them (typed here or set
+// through the API), so the select never shows a blank for a valid filter.
+function thresholdOptions(anyLabel: string, presets: number[], current: number | null, label: (v: number) => string) {
+  const values = current === null || presets.includes(current) ? presets : [...presets, current].sort((a, b) => a - b)
+  return [{ label: anyLabel, value: -1 }, ...values.map(value => ({ label: label(value), value }))]
+}
+const cvssLabel = (v: number) => `${v.toFixed(1)}+`
+const epssLabel = (v: number) => `${+(v * 100).toFixed(2)}%+`
+const cvssOptions = computed(() => thresholdOptions(t('filter.anyScore'), [4, 7, 9], filters.minCvss, cvssLabel))
+const epssOptions = computed(() => thresholdOptions(t('filter.anyEpss'), [0.01, 0.1, 0.5], filters.minEpss, epssLabel))
+
+// What the user types into the select's search box: "6.5", "6,5", "5%" or "7+".
+// CVSS keeps one decimal, EPSS is typed as a percentage and keeps two decimals of it.
+function typedNumber(text: string): number | null {
+  const cleaned = text.trim().replace(',', '.').replace(/[%+\s]/g, '')
+  const n = Number(cleaned)
+  return cleaned && Number.isFinite(n) ? n : null
+}
+function typedCvss(text: string): number | null {
+  const n = typedNumber(text)
+  return n !== null && n >= 0 && n <= 10 ? Math.round(n * 10) / 10 : null
+}
+function typedEpss(text: string): number | null {
+  const n = typedNumber(text)
+  return n !== null && n >= 0 && n <= 100 ? Math.round(n * 100) / 10000 : null
+}
 const triageOptions = computed(() => aiTriageModes.map(mode => ({ label: t(triageNames[mode]), value: mode })))
 const answerOptions = computed(() => [
   { label: t('profile.unset'), value: 'unset' },
@@ -160,6 +174,15 @@ const minEpss = computed({
   get: () => filters.minEpss ?? -1,
   set: (v: number) => { filters.minEpss = v < 0 ? null : v },
 })
+// Out-of-range input is ignored; the create row already says what is allowed.
+function setTypedCvss(text: string) {
+  const v = typedCvss(text)
+  if (v !== null) minCvss.value = v
+}
+function setTypedEpss(text: string) {
+  const v = typedEpss(text)
+  if (v !== null) minEpss.value = v
+}
 
 const cleanRules = computed(() => rules.value.map(toRule).filter((r): r is WatchRule => r !== null))
 const cleanFilters = computed<WatchFilters>(() => ({
@@ -484,22 +507,38 @@ async function remove() {
           :label="t('filter.minCvss')"
           name="minCvss"
         >
-          <USelect
+          <USelectMenu
             v-model="minCvss"
             :items="cvssOptions"
+            value-key="value"
+            :search-input="{ placeholder: t('filter.customCvss') }"
+            :create-item="{ position: 'top', when: 'always' }"
             class="w-full"
-          />
+            @create="setTypedCvss"
+          >
+            <template #create-item-label="{ item }">
+              {{ typedCvss(item) === null ? t('filter.cvssRange') : t('filter.useValue', { value: cvssLabel(typedCvss(item)!) }) }}
+            </template>
+          </USelectMenu>
         </UFormField>
         <UFormField
           :label="t('filter.minEpss')"
           name="minEpss"
           :help="t('filter.minEpssHelp')"
         >
-          <USelect
+          <USelectMenu
             v-model="minEpss"
             :items="epssOptions"
+            value-key="value"
+            :search-input="{ placeholder: t('filter.customEpss') }"
+            :create-item="{ position: 'top', when: 'always' }"
             class="w-full"
-          />
+            @create="setTypedEpss"
+          >
+            <template #create-item-label="{ item }">
+              {{ typedEpss(item) === null ? t('filter.epssRange') : t('filter.useValue', { value: epssLabel(typedEpss(item)!) }) }}
+            </template>
+          </USelectMenu>
         </UFormField>
         <UFormField
           :label="t('filter.exclude')"
