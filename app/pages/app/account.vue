@@ -52,9 +52,13 @@ async function deleteAccount() {
 
     <section
       v-if="account"
-      class="mt-6 max-w-2xl"
+      aria-labelledby="signin-title"
+      class="form-panel mt-6"
     >
-      <h2 class="text-lg font-semibold">
+      <h2
+        id="signin-title"
+        class="text-lg font-semibold"
+      >
         {{ t('account.signInTitle') }}
       </h2>
       <p class="mt-1 text-sm text-(--ui-text-muted)">
@@ -63,7 +67,7 @@ async function deleteAccount() {
       <p class="mt-3 text-sm font-medium">
         {{ t('account.adminId') }}
       </p>
-      <code class="mt-1 block break-all rounded-md border border-(--ui-border) px-2 py-1.5 font-mono text-xs">{{ account.adminId }}</code>
+      <code class="mt-1 block break-all rounded-md border border-(--ui-border) bg-(--ui-bg) px-2 py-1.5 font-mono text-xs">{{ account.adminId }}</code>
       <p class="mt-1 text-xs text-(--ui-text-muted)">
         {{ t('account.adminIdHelp') }}
       </p>
@@ -72,7 +76,7 @@ async function deleteAccount() {
     <section
       v-if="usage"
       aria-labelledby="usage-title"
-      class="mt-10 max-w-2xl"
+      class="form-panel mt-6"
     >
       <h2
         id="usage-title"
@@ -138,8 +142,14 @@ async function deleteAccount() {
       </p>
     </section>
 
-    <section class="mt-10 max-w-2xl">
-      <h2 class="text-lg font-semibold">
+    <section
+      aria-labelledby="export-title"
+      class="form-panel mt-6"
+    >
+      <h2
+        id="export-title"
+        class="text-lg font-semibold"
+      >
         {{ t('account.exportTitle') }}
       </h2>
       <p class="mt-1 text-sm text-(--ui-text-muted)">
@@ -156,8 +166,14 @@ async function deleteAccount() {
       </UButton>
     </section>
 
-    <section class="mt-10 max-w-2xl">
-      <h2 class="text-lg font-semibold">
+    <section
+      aria-labelledby="delete-title"
+      class="form-panel mt-6 border-red-300 dark:border-red-900"
+    >
+      <h2
+        id="delete-title"
+        class="text-lg font-semibold"
+      >
         {{ t('account.deleteTitle') }}
       </h2>
       <p class="mt-1 text-sm text-(--ui-text-muted)">
