@@ -1,0 +1,17 @@
+{
+  "name": "cvewatch",
+  "description": "Agent skills for CveWatch, the CVE alert service at https://cve.vazac.dev",
+  "owner": {
+    "name": "Daniel Vazac",
+    "url": "https://github.com/PsyChonek"
+  },
+  "plugins": [
+    {
+      "name": "cvewatch",
+      "source": "./skills/cvewatch-stack",
+      "description": "Analyze your stack (lockfiles, Dockerfiles, compose, Kubernetes, hosts) and turn it into CveWatch watches with a preview, an exposure profile and your approval before anything is saved.",
+      "category": "security",
+      "tags": ["cve", "security", "dependencies", "sbom", "alerts"]
+    }
+  ]
+}

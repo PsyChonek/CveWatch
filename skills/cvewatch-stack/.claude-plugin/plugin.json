@@ -1,0 +1,12 @@
+{
+  "name": "cvewatch",
+  "description": "Analyze your stack and turn it into CveWatch watches: lockfiles, Dockerfiles, compose and Kubernetes files, exposure facts, a 30 day preview and an explicit approval before anything is saved.",
+  "author": {
+    "name": "Daniel Vazac",
+    "url": "https://github.com/PsyChonek"
+  },
+  "homepage": "https://cve.vazac.dev",
+  "repository": "https://github.com/PsyChonek/CveWatch",
+  "license": "AGPL-3.0-only",
+  "keywords": ["cve", "security", "dependencies", "sbom", "alerts"]
+}
