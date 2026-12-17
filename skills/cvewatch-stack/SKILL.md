@@ -71,6 +71,7 @@ One watch per deployable service, plus one per distinct infrastructure layer whe
 - `aiTriage`: `label` on a new watch. Leave it out on an existing one so the user's choice stays. Do not propose `downgrade` or `suppress` on your own. Explain that `label` delivers every alert at once and only attaches the verdict, and that the profile facts start to matter when the user later picks `downgrade` or `suppress`.
 - `mode`: `instant`, unless the user asks for a digest.
 - `channels`: ask which of the user's channels (from `list_channels`) should get it. With none yet, leave `channels` out. The watch still records alerts in the web app, and the user can link a channel there.
+- Message text: leave `template` out unless the user asks for one. A channel may already carry a default text (`template` in `list_channels`) that every watch without its own uses, so do not copy the same text into each watch. When the user wants a custom text, the template replaces only the body under CveWatch's own linked headline, uses the channel's format (Slack `*bold*`, Discord and Teams `**bold**`), links the CVE with `{{link}}`, and can hold `{{#kev}}...{{/kev}}` sections. Offer one `send_test_message` with the draft before saving, and only after the user agrees, since it posts to the real channel.
 
 Example of one new watch, as `upsert_watch` takes it:
 
@@ -93,16 +94,16 @@ Present the proposal as a short table (key, name, rule counts by type, profile f
 
 ## Step 6: preview
 
-Call `preview_watch` with the proposed `rules`, the `filters` you would save and `days: 30`. Pass `profile` too if the tool's input schema has it. It is a heavy call with a small daily limit (30 a day on the free plan), so budget it with `get_usage`:
+Call `preview_watch` with the proposed `rules`, the `filters` you would save and `days: 30`. Pass `profile` and the planned `channels` (with their route conditions) too if the tool's input schema has them. It is a heavy call with a small daily limit (30 a day on the free plan), so budget it with `get_usage`:
 
 - One preview per proposed watch. At most one more for a watch you retune.
-- Never preview the same body twice, and never loop.
+- The same body within 15 minutes comes back from a cache as a read (`cached: true`), but do not loop on it either.
 
-Show the user, per watch: `total` over 30 days, the matches grouped by `matchedBy`, the five highest scores or any KEV entries with id, score and title, and the verdict split (relevant, unsure, not relevant, with the rule ids) when matches carry a `verdict`. Most verdicts will read `unsure` with rule `no_insight` when the CVE has no analysis yet. That is normal. Unsure is delivered like relevant, so do not tune facts to move verdicts.
+Show the user, per watch: `total` over 30 days, the matches grouped by `matchedBy`, the five highest scores or any KEV entries with id, score and title, the verdict split (relevant, unsure, not relevant, with the rule ids) when matches carry a `verdict`, and per channel how many alerts it would get (`routing`) when you passed `channels`. Most verdicts will read `unsure` with rule `no_insight` when the CVE has no analysis yet. That is normal. Unsure is delivered like relevant, so do not tune facts to move verdicts.
 
 A good watch alerts a few times a week, while dozens a day is noise. Tune in this order, one change per round, and tell the user what you changed:
 
-1. A rule matches the wrong product (a name collision): add a vendor, or switch a `keyword` to a `product` or `package` rule.
+1. A rule matches the wrong product (a name collision): add a vendor, or switch a `keyword` to a `product` or `package` rule. `keywords` in the preview shows the vendors per keyword and the product rule to switch to.
 2. Add exact `versions` where you have them.
 3. Drop low-value rules.
 4. Add filters: `minCvss` (4 or 7), `networkOnly` for internet-facing services, `minEpss`, `exclude` terms for collisions.

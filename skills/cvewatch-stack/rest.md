@@ -29,6 +29,7 @@ curl --silent --show-error \
 | `list_kev` | `GET /api/v1/kev` | read |
 | `preview_watch` | `POST /api/v1/watches/preview` | heavy |
 | `upsert_watch` | no single call: look up the key, then `POST /api/v1/watches` or `PUT /api/v1/watches/{id}` | write |
+| `send_test_message` | no REST route: ask the user to press "Send a test with this text" under the message text in the web app | none |
 | `delete_watch` | `DELETE /api/v1/watches/{id}` | write |
 | `profile_schema` | no REST route: read `components.schemas.WatchInput.properties.profile` in `openapi.json` | none |
 
@@ -44,6 +45,8 @@ curl --silent --show-error \
   "days": 30
 }
 ```
+
+Add `"routes": [...]` (the shape of a watch's `routes`) to see which channels each match reaches in `deliveredTo` and the counts per channel in `routing`. The same body within 15 minutes is answered from a cache and counts as a read.
 
 Unlike the MCP tool, REST wants the seven filter keys above in full. `networkOnly`, `noPrivileges` and `noUserInteraction` default to `false` when left out, `kevBypass` and `includeUnscoredEpss` to `true`. On a PUT a key left out takes that default, not the stored value, so take the values from the defaults or from the existing watch.
 
