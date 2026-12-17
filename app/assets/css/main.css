@@ -117,6 +117,24 @@ html {
   --chart-ink: #aab2bf;
 }
 
+/* A framed group of form fields on the page fill, so a form reads as grouped fields
+   instead of one long sheet. Boxes nested in a panel use the page fill (a recessed
+   well), never another white card. In the components layer so utilities override it. */
+@layer components {
+  .form-panel {
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg-elevated);
+    padding: 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    .form-panel {
+      padding: 1.5rem;
+    }
+  }
+}
+
 /* Shared data table. Wrap in <DataTable>, which adds the frame and scrolling. */
 .data-table {
   width: 100%;

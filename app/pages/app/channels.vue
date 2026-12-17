@@ -88,7 +88,7 @@ async function remove(id: string) {
 
     <ul
       v-if="channels?.length"
-      class="mt-6 divide-y divide-(--ui-border) border-y border-(--ui-border)"
+      class="form-panel mt-6 divide-y divide-(--ui-border) py-0 sm:py-0"
     >
       <li
         v-for="c in channels"
@@ -96,9 +96,9 @@ async function remove(id: string) {
         class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3"
       >
         <div class="min-w-0 flex-1">
-          <p class="font-medium">
+          <p class="flex flex-wrap items-baseline gap-x-2 font-medium">
             {{ c.name }}
-            <span class="ml-2 text-sm font-normal text-(--ui-text-muted)">{{ t(`channel.types.${c.type}`) }}</span>
+            <span class="text-sm font-normal text-(--ui-text-muted)">{{ t(`channel.types.${c.type}`) }}</span>
           </p>
           <p class="font-mono text-xs text-(--ui-text-muted)">
             {{ c.hint }}
@@ -155,7 +155,7 @@ async function remove(id: string) {
 
     <section
       aria-labelledby="add-title"
-      class="mt-10"
+      class="form-panel mt-6"
     >
       <h2
         id="add-title"
@@ -222,7 +222,7 @@ async function remove(id: string) {
       <div
         v-if="createdSecret"
         role="status"
-        class="mt-4 border border-(--ui-border) bg-(--ui-bg-elevated) p-4 text-sm"
+        class="mt-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg) p-4 text-sm"
       >
         <p class="font-medium">
           {{ t('channel.secretTitle') }}
@@ -241,7 +241,7 @@ async function remove(id: string) {
     <section
       v-if="telegramEnabled"
       aria-labelledby="telegram-title"
-      class="mt-10"
+      class="form-panel mt-6"
     >
       <h2
         id="telegram-title"

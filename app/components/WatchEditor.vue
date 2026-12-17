@@ -282,10 +282,6 @@ async function remove() {
   toast.add({ title: t('watch.deleted') })
   await navigateTo(localePath('/app'))
 }
-
-// Each part of the form is its own framed panel on the page fill, so the form reads as
-// a set of grouped fields instead of one long sheet.
-const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:p-6'
 </script>
 
 <template>
@@ -293,10 +289,7 @@ const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-ele
     class="space-y-6"
     @submit.prevent="save"
   >
-    <section
-      class="grid items-start gap-4 sm:grid-cols-[1fr_auto]"
-      :class="panel"
-    >
+    <section class="form-panel grid items-start gap-4 sm:grid-cols-[1fr_auto]">
       <UFormField
         :label="t('watch.name')"
         name="name"
@@ -330,7 +323,7 @@ const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-ele
 
     <section
       aria-labelledby="rules-title"
-      :class="panel"
+      class="form-panel"
     >
       <h2
         id="rules-title"
@@ -478,7 +471,7 @@ const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-ele
 
     <section
       aria-labelledby="filters-title"
-      :class="panel"
+      class="form-panel"
     >
       <h2
         id="filters-title"
@@ -569,7 +562,7 @@ const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-ele
 
     <section
       aria-labelledby="triage-title"
-      :class="panel"
+      class="form-panel"
     >
       <h2
         id="triage-title"
@@ -649,7 +642,7 @@ const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-ele
 
     <section
       aria-labelledby="delivery-title"
-      :class="panel"
+      class="form-panel"
     >
       <h2
         id="delivery-title"
