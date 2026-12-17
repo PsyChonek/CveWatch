@@ -39,7 +39,9 @@ export interface WatchModel {
   aiTriage?: AiTriage
 }
 
-const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
+// initialTerm: a keyword to start a new watch with (from a CVE page). initialRules and
+// initialName: rules to start with (from a catalog product or the team's inventory).
+const props = defineProps<{ initial?: WatchModel, initialTerm?: string, initialRules?: WatchRule[], initialName?: string }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const toast = useToast()
@@ -126,6 +128,8 @@ if (props.initialTerm) {
   rules.value.push(toEditable({ type: 'keyword', value: props.initialTerm.slice(0, 100) }))
   if (!name.value) name.value = props.initialTerm.slice(0, 80)
 }
+for (const rule of props.initialRules ?? []) rules.value.push(toEditable(rule))
+if (props.initialName && !name.value) name.value = props.initialName.slice(0, 80)
 if (!props.initial && channels.value) channelIds.value = channels.value.filter(c => !c.disabledAt).map(c => c.id)
 
 const typeOptions = computed(() => [

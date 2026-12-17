@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
+import type { InventoryKind } from '../../shared/catalog'
 import type { ConditionMatch, ConditionNode, VerdictValue } from '../../shared/conditions'
 import { cveChangeFields } from '../../shared/cve-changes'
 import type { InsightFields } from '../../shared/insight'
@@ -10,7 +11,7 @@ import { triageStatuses } from '../../shared/triage'
 import type { Feedback } from '../../shared/triage'
 import { teamRoles } from '../../shared/teams'
 import { aiTriageModes } from '../../shared/types'
-import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
+import type { AffectedEntry, CveCredit, CveReference, Ecosystem, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -184,12 +185,68 @@ export const cves = pgTable('cves', {
   epssPercentile: real('epss_percentile'),
   ghsaIds: text('ghsa_ids').array().notNull().default(sql`'{}'::text[]`),
   ingestedAt: timestamp('ingested_at', { withTimezone: true }).notNull().defaultNow(),
+  // Catalog keys ("vendor|product", see shared/catalog.ts) of the affected entries,
+  // computed by the database (cvewatch_product_keys, migration 0016) so it can never drift
+  // from `affected`. The product pages find their CVEs through its GIN index.
+  productKeys: text('product_keys').array().notNull().generatedAlwaysAs(sql`cvewatch_product_keys(affected)`),
 }, t => [
   index('cves_published_idx').on(t.publishedAt),
+  index('cves_product_keys_idx').using('gin', t.productKeys),
   index('cves_updated_idx').on(t.updatedAt),
   index('cves_haystack_trgm_idx').using('gin', sql`${t.haystack} gin_trgm_ops`),
   // The insight task looks for KEV entries added lately (server/utils/insight.ts).
   index('cves_kev_added_idx').on(t.kevAddedAt).where(sql`${t.kevAddedAt} is not null`),
+])
+
+// The public product catalog: one row per catalog key, rebuilt from cves by the
+// maintenance:catalog task (server/utils/catalog.ts). The counts are a snapshot of that
+// run; a product page lists its CVEs live through cves.product_keys. A slug is kept once
+// given, and a product whose CVEs are all gone keeps its row with zero counts, so links
+// stay valid. Public data only.
+export const products = pgTable('products', {
+  id: id(),
+  key: text('key').notNull(),
+  slug: text('slug').notNull(),
+  // Empty for products without a vendor; vendor pages group by it.
+  vendorSlug: text('vendor_slug').notNull(),
+  // The most common spelling in the records, for display.
+  vendor: text('vendor').notNull(),
+  product: text('product').notNull(),
+  cveCount: integer('cve_count').notNull().default(0),
+  kevCount: integer('kev_count').notNull().default(0),
+  criticalCount: integer('critical_count').notNull().default(0),
+  highCount: integer('high_count').notNull().default(0),
+  latestAt: timestamp('latest_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  uniqueIndex('products_key_uq').on(t.key),
+  uniqueIndex('products_slug_uq').on(t.slug),
+  index('products_vendor_slug_idx').on(t.vendorSlug, t.cveCount),
+  index('products_cve_count_idx').on(t.cveCount),
+  index('products_key_trgm_idx').using('gin', sql`${t.key} gin_trgm_ops`),
+])
+
+// What a team runs: products from the catalog and ecosystem packages, with the versions
+// in use. The watch form suggests rules from it and the condition rows suggest its
+// product names. Belongs to the team like watches; `user_id` only records who added it.
+export const inventoryItems = pgTable('inventory_items', {
+  id: id(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<InventoryKind>().notNull(),
+  // shared/catalog.ts inventoryKey: "product:vendor|product" or "npm:lodash".
+  key: text('key').notNull(),
+  // Product items: vendor and product as shown. Package items: empty vendor, the package name.
+  vendor: text('vendor').notNull().default(''),
+  product: text('product').notNull(),
+  ecosystem: text('ecosystem').$type<Ecosystem>(),
+  versions: text('versions').array().notNull().default(sql`'{}'::text[]`),
+  note: text('note'),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  uniqueIndex('inventory_items_team_key_uq').on(t.teamId, t.key),
 ])
 
 // What the language model made of one CVE's text (shared/insight.ts), once for all users.

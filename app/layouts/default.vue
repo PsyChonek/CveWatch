@@ -17,6 +17,7 @@ useHead(() => ({
 const nav = computed(() => [
   { to: localePath('/cve'), label: t('nav.feed') },
   { to: localePath('/kev'), label: t('nav.kev') },
+  { to: localePath('/products'), label: t('nav.products') },
   { to: localePath('/stats'), label: t('nav.stats') },
   { to: localePath('/status'), label: t('nav.status') },
   { to: localePath('/guide'), label: t('nav.guide') },

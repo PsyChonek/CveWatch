@@ -115,6 +115,7 @@ export default defineNuxtConfig({
       '40 7 * * *': ['ingest:epss'],
       '*/15 * * * *': ['dispatch:digest', 'health:check'],
       '0 8 * * 1': ['dispatch:heartbeat'],
+      '35 */3 * * *': ['maintenance:catalog'],
       '20 3 * * *': ['maintenance:prune'],
       '50 3 * * *': ['maintenance:inactive-users'],
     },
