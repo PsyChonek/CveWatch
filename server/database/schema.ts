@@ -3,6 +3,7 @@ import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
 import type { Condition, ConditionMatch, VerdictValue } from '../../shared/conditions'
+import { cveChangeFields } from '../../shared/cve-changes'
 import type { InsightFields } from '../../shared/insight'
 import type { WatchProfile } from '../../shared/profile'
 import { triageStatuses } from '../../shared/triage'
@@ -205,6 +206,18 @@ export const cveInsights = pgTable('cve_insights', {
   outputTokens: integer('output_tokens').notNull().default(0),
   createdAt: createdAt(),
 }, t => [index('cve_insights_created_idx').on(t.createdAt)])
+
+// Notable moves of a CVE's scores (shared/cve-changes.ts): EPSS crossing 10, 50 or 90
+// percent between two daily score files, and CVSS score changes in a record update.
+// A few rows per CVE at most, so it is never pruned; it goes with its CVE.
+export const cveChanges = pgTable('cve_changes', {
+  id: id(),
+  cveId: text('cve_id').notNull().references(() => cves.id, { onDelete: 'cascade' }),
+  field: text('field', { enum: cveChangeFields }).notNull(),
+  fromValue: real('from_value'),
+  toValue: real('to_value'),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('cve_changes_cve_changed_idx').on(t.cveId, t.changedAt)])
 
 export const releases = pgTable('releases', {
   id: id(),

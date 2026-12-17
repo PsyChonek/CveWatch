@@ -1,5 +1,6 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import { completeFrom } from '../../shared/coverage'
+import { cvssChanged } from '../../shared/cve-changes'
 import type { MatchableCve } from '../../shared/types'
 import type { NormalizedCve } from './cve-record'
 import { useDb, schema } from './db'
@@ -43,12 +44,14 @@ export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult
       .select({
         id: schema.cves.id,
         updatedAt: schema.cves.updatedAt,
+        cvssScore: schema.cves.cvssScore,
         ghsaPackages: schema.cves.ghsaPackages,
         ghsaIds: schema.cves.ghsaIds,
       })
       .from(schema.cves)
       .where(inArray(schema.cves.id, batch.map(r => r.id)))
     const byId = new Map(existing.map(e => [e.id, e]))
+    const scoreChanges: (typeof schema.cveChanges.$inferInsert)[] = []
 
     const rows = batch.map((r) => {
       const prev = byId.get(r.id)
@@ -57,6 +60,7 @@ export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult
         : r.haystack
       if (!prev) result.inserted.push(r.id)
       if (!prev || prev.updatedAt?.getTime() !== r.updatedAt?.getTime()) result.changed.push(r.id)
+      if (prev && cvssChanged(prev.cvssScore, r.cvssScore)) scoreChanges.push({ cveId: r.id, field: 'cvss', fromValue: prev.cvssScore, toValue: r.cvssScore })
       return { ...r, haystack, ingestedAt: new Date() }
     })
 
@@ -88,6 +92,7 @@ export async function upsertCves(records: NormalizedCve[]): Promise<UpsertResult
         ingestedAt: sql`excluded.ingested_at`,
       },
     })
+    if (scoreChanges.length) await db.insert(schema.cveChanges).values(scoreChanges)
   }
   return result
 }

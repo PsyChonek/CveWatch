@@ -102,6 +102,15 @@
     "epssPending": "Not scored yet",
     "credits": "Credits",
     "epssData": "EPSS data",
+    "historyTitle": "Score history",
+    "history": {
+      "epssUp": "EPSS rose from {from} to {to}",
+      "epssDown": "EPSS fell from {from} to {to}",
+      "cvssChanged": "CVSS score changed from {from} to {to}",
+      "cvssAdded": "CVSS score {to} added",
+      "cvssRemoved": "CVSS score {from} removed",
+      "kev": "Added to the CISA KEV catalog"
+    },
     "scoresHelp": "What do these scores mean?",
     "creditType": {
       "finder": "found it",
@@ -575,7 +584,7 @@
     "anyScore": "Any score",
     "minEpss": "Minimum EPSS",
     "anyEpss": "Any",
-    "minEpssHelp": "Chance of exploitation in the next 30 days. New CVEs have no EPSS yet and always pass.",
+    "minEpssHelp": "Chance of exploitation in the next 30 days. New CVEs have no EPSS yet and always pass. When a CVE's EPSS later rises past it, you get the alert then, even for an old CVE.",
     "customCvss": "Type a score, e.g. 6.5",
     "customEpss": "Type a percentage, e.g. 5",
     "useValue": "Use {value}",

@@ -102,6 +102,15 @@
     "epssPending": "Zatím bez skóre",
     "credits": "Zásluhy",
     "epssData": "Data EPSS",
+    "historyTitle": "Vývoj skóre",
+    "history": {
+      "epssUp": "Skóre EPSS vzrostlo z {from} na {to}",
+      "epssDown": "Skóre EPSS kleslo z {from} na {to}",
+      "cvssChanged": "Skóre CVSS se změnilo z {from} na {to}",
+      "cvssAdded": "Přibylo skóre CVSS {to}",
+      "cvssRemoved": "Skóre CVSS {from} bylo odebráno",
+      "kev": "Přidáno do katalogu CISA KEV"
+    },
     "scoresHelp": "Co tato skóre znamenají?",
     "creditType": {
       "finder": "našel",
@@ -575,7 +584,7 @@
     "anyScore": "Jakékoli skóre",
     "minEpss": "Minimální EPSS",
     "anyEpss": "Jakékoli",
-    "minEpssHelp": "Pravděpodobnost zneužití během 30 dní. Nové CVE ještě EPSS nemají a projdou vždy.",
+    "minEpssHelp": "Pravděpodobnost zneužití během 30 dní. Nové CVE ještě EPSS nemají a projdou vždy. Když EPSS nějakého CVE později hranici překročí, upozornění přijde v tu chvíli, i u starého CVE.",
     "customCvss": "Napište skóre, např. 6,5",
     "customEpss": "Napište procenta, např. 5",
     "useValue": "Použít {value}",

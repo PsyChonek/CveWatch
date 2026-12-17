@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CveChange } from '~~/shared/cve-changes'
 import { namedVulnsRepo } from '~~/shared/vuln-names'
 import type { AffectedEntry, CveCredit, CveReference, PackageRef } from '~~/shared/types'
 
@@ -32,6 +33,7 @@ interface CveDetail {
     model: string
     conflict: boolean
   } | null
+  changes: CveChange[]
 }
 
 const route = useRoute()
@@ -83,6 +85,22 @@ const cvssValue = computed(() => {
   if (!c || c.cvssScore === null) return t('cve.notScored')
   const key = `severity.${(c.cvssSeverity ?? '').toLowerCase()}`
   return te(key) ? `${score(c.cvssScore)} ${t(key)}` : score(c.cvssScore)
+})
+
+// Score moves and the KEV listing, oldest first.
+const history = computed(() => {
+  const c = cve.value
+  if (!c?.changes?.length) return []
+  const entries = c.changes.map((ch) => {
+    const fmt = (v: number | null) => (ch.field === 'epss' ? percent(v) : score(v))
+    const values = { from: fmt(ch.from), to: fmt(ch.to) }
+    let key: string
+    if (ch.field === 'epss') key = (ch.to ?? 0) >= (ch.from ?? 0) ? 'epssUp' : 'epssDown'
+    else key = ch.from === null ? 'cvssAdded' : ch.to === null ? 'cvssRemoved' : 'cvssChanged'
+    return { at: ch.changedAt, text: t(`cve.history.${key}`, values) }
+  })
+  if (c.kevAddedAt) entries.push({ at: c.kevAddedAt, text: t('cve.history.kev') })
+  return entries.sort((a, b) => a.at.localeCompare(b.at))
 })
 
 const cweName = (id: string) => {
@@ -357,6 +375,22 @@ const watchLink = computed(() => {
           v-if="cve.cvssVector"
           :vector="cve.cvssVector"
         />
+
+        <section v-if="history.length">
+          <h2 class="mb-2 text-lg font-semibold">
+            {{ t('cve.historyTitle') }}
+          </h2>
+          <ul class="divide-y divide-(--ui-border) border-y border-(--ui-border) text-sm">
+            <li
+              v-for="(h, i) in history"
+              :key="i"
+              class="flex gap-4 py-2"
+            >
+              <span class="w-28 shrink-0 text-(--ui-text-muted)">{{ date(h.at) }}</span>
+              <span>{{ h.text }}</span>
+            </li>
+          </ul>
+        </section>
 
         <section v-if="packages.length">
           <h2 class="mb-2 text-lg font-semibold">

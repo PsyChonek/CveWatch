@@ -211,7 +211,24 @@ function schemas(): Record<string, unknown> {
       type: 'object',
       description: 'A CVE record with scoring, CVSS vector columns, affected products and versions, references, EPSS and KEV data. Fields may be added.',
       additionalProperties: true,
-      properties: { ...cveListItem.properties, cvssVector: nullable({ type: 'string' }), cwes: { type: 'array', items: { type: 'string' } } },
+      properties: {
+        ...cveListItem.properties,
+        cvssVector: nullable({ type: 'string' }),
+        cwes: { type: 'array', items: { type: 'string' } },
+        changes: {
+          type: 'array',
+          description: 'Score history, oldest first: EPSS crossing 10, 50 or 90 percent between two daily score files, and CVSS score changes. KEV is dated by kevAddedAt.',
+          items: {
+            type: 'object',
+            properties: {
+              field: { type: 'string', enum: ['epss', 'cvss'] },
+              from: nullable({ type: 'number' }),
+              to: nullable({ type: 'number' }),
+              changedAt: dateTime,
+            },
+          },
+        },
+      },
     },
     WatchInput: jsonSchema(watchInputSchema),
     PreviewInput: jsonSchema(watchPreviewInputSchema),

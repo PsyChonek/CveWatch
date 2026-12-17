@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Condition } from '../../shared/conditions'
 import { defaultFilters } from '../../shared/types'
-import { createCveAlerts, createReleaseAlerts, processDigests } from '../../server/utils/dispatch'
+import { createCveAlerts, createEpssAlerts, createReleaseAlerts, processDigests } from '../../server/utils/dispatch'
 import type { AlertItem, SendResult } from '../../server/utils/channels'
 import { schema, useDb } from '../../server/utils/db'
 
@@ -14,6 +14,8 @@ const run = process.env.NUXT_DATABASE_URL || process.env.DATABASE_URL ? describe
 
 const tag = `zzroute${Date.now().toString(36)}`
 const cveId = `CVE-2099-${Date.now() % 100000}`
+// Published long before the 30-day window, so only an EPSS rise can alert on it.
+const oldCveId = `CVE-2098-${Date.now() % 100000}`
 
 const critical: Condition = { field: 'severity', op: 'gte', value: 'critical' }
 const localOnly: Condition = { field: 'attackVector', op: 'eq', value: 'local' }
@@ -63,6 +65,7 @@ run('channel routes and digests', () => {
     if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
+    await db.delete(schema.cves).where(eq(schema.cves.id, oldCveId))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
@@ -110,6 +113,37 @@ run('channel routes and digests', () => {
     await createCveAlerts([cveId], 'kev')
     expect(await deliveredChannels(watchId)).toEqual([])
     expect(await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))).toHaveLength(1)
+  })
+
+  it('alerts a watch whose minimum EPSS an old CVE rose past, once', async () => {
+    const epssTag = `${tag}epss`
+    await db.insert(schema.cves).values({ id: oldCveId, state: 'PUBLISHED', title: `Old ${epssTag}`, description: epssTag, publishedAt: new Date('2019-03-01'), epss: 0.99, haystack: epssTag })
+    const watchWith = async (minEpss: number | null) => {
+      const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: `${epssTag}-${minEpss}`, rules: [{ type: 'keyword', value: epssTag }], filters: { ...defaultFilters, minEpss } }).returning()
+      watchIds.push(watch!.id)
+      await db.insert(schema.watchChannels).values({ watchId: watch!.id, channelId: channelIds.c })
+      return watch!.id
+    }
+    const crossed = await watchWith(0.5)
+    const noMinimum = await watchWith(null)
+    const notReached = await watchWith(0.995)
+    const alertsOf = (watchId: string) => db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+
+    // Too old for a CVE alert from the record feeds.
+    await createCveAlerts([oldCveId], 'cve')
+    expect(await alertsOf(crossed)).toHaveLength(0)
+
+    await createEpssAlerts([{ id: oldCveId, from: 0.05, to: 0.99 }])
+    const [alert] = await alertsOf(crossed)
+    expect(alert).toMatchObject({ kind: 'cve', cveId: oldCveId })
+    expect(alert!.matchedBy).toContain('EPSS 5.0% to 99.0%')
+    expect(await deliveredChannels(crossed)).toEqual([channelIds.c])
+    expect(await alertsOf(noMinimum)).toHaveLength(0)
+    expect(await alertsOf(notReached)).toHaveLength(0)
+
+    // The next score file moves it again: still one alert.
+    await createEpssAlerts([{ id: oldCveId, from: 0.4, to: 0.98 }])
+    expect(await alertsOf(crossed)).toHaveLength(1)
   })
 
   it('applies only the kind condition to a release', async () => {
