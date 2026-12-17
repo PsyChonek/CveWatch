@@ -72,6 +72,9 @@
     "rejected": "Zamítnuto",
     "description": "Popis",
     "kevTitle": "Aktivně zneužívaná",
+    "insightTitle": "Shrnutí od AI",
+    "insightLabel": "Shrnutí napsal jazykový model ({model}), člověk ho nekontroloval. Může být chybné: než podle něj budete jednat, přečtěte si popis výše a odkazy.",
+    "insightConflict": "Shrnutí a vektor CVSS se neshodují v tom, jak lze chybu zneužít, takže se CVEWatch na shrnutí nespoléhá.",
     "kevBody": "CISA ji {added} přidala do katalogu Known Exploited Vulnerabilities. Termín opravy pro federální úřady USA: {due}.",
     "kevRansomware": "Je známo, že se používá v ransomwarových kampaních.",
     "affected": "Zasažené produkty",
@@ -428,16 +431,22 @@
     "triageSuppress": "Neposílat",
     "triageHintOff": "Bez kontroly. Každé upozornění přijde jako dřív.",
     "triageHintLabel": "Každé upozornění přijde hned. Verdikt se přidá do historie a k webhookům.",
-    "triageHintDowngrade": "Počkají na denní souhrn, včetně důvodu.",
-    "triageHintSuppress": "Nepošlou se. Zůstanou v historii sledování."
+    "triageHintDowngrade": "Počkají na denní souhrn, včetně důvodu. Každé upozornění se drží až 10 minut, než se text CVE zanalyzuje.",
+    "triageHintSuppress": "Nepošlou se. Zůstanou v historii sledování. Každé upozornění se drží až 10 minut, než se text CVE zanalyzuje."
   },
   "route": {
     "summary": "Směrování a text zprávy",
     "summaryAll": "Všechna upozornění, výchozí text",
     "summaryConditions": "Podmínky: {count}",
+    "summaryConditionsAny": "Kterákoli z {count} podmínek",
     "summaryText": "Vlastní text",
     "conditionsTitle": "Posílat jen upozornění, která splňují",
-    "conditionsHelp": "Nechte prázdné a dorazí vše, co sledování najde. Musí platit všechny podmínky. CVE bez daného údaje projde. U vydání se posuzuje jen druh upozornění.",
+    "conditionsHelp": "Nechte prázdné a dorazí vše, co sledování najde. Ve výchozím stavu musí platit všechny podmínky; při dvou a více můžete zvolit, že stačí kterákoli. CVE bez daného údaje projde. U vydání se posuzuje jen druh upozornění.",
+    "matchLabel": "Poslat, když",
+    "matchAll": "platí všechny podmínky",
+    "matchAny": "platí kterákoli podmínka",
+    "matchHelp": "Stačí jedna splněná podmínka. Podmínka, kterou nejde ověřit, se bere jako splněná.",
+    "verdictOffHint": "U tohoto sledování je kontrola relevance vypnutá, takže podmínka na verdikt vždy projde. Zapněte ji v sekci Kontrola relevance.",
     "addCondition": "Přidat podmínku",
     "removeCondition": "Odebrat podmínku",
     "incomplete": "Neúplná podmínka, ignoruje se.",
@@ -492,7 +501,7 @@
       "userInteraction": "Zásah uživatele",
       "kind": "Druh upozornění",
       "product": "Dotčený produkt",
-      "verdict": "Verdikt kontroly relevance"
+      "verdict": "Verdikt relevance"
     },
     "op": {
       "eq": "je",
@@ -682,7 +691,7 @@
     "metaTitle": "Zásady ochrany osobních údajů",
     "metaDescription": "Jaké osobní údaje CVEWatch zpracovává, proč a jak dlouho.",
     "title": "Zásady ochrany osobních údajů",
-    "updated": "Naposledy upraveno 16. prosince 2026",
+    "updated": "Naposledy upraveno 17. prosince 2026",
     "sections": [
       {
         "title": "Kdo jsme",
@@ -690,11 +699,15 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování a kdy se doručily.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, profil expozice a běžící verze, které zadáte, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování, kdy se doručily, jaký verdikt relevance jsme určili a jestli jste upozornění označili jako správné nebo špatné.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
         "body": "Abychom vám mohli poskytovat službu, o kterou jste požádali (plnění smlouvy), a udržet ji bezpečnou (oprávněný zájem). Data neprodáváme, nezobrazujeme reklamy a netvoříme profily."
+      },
+      {
+        "title": "Shrnutí od AI",
+        "body": "U některých CVE necháváme model AI od Anthropicu (Anthropic PBC, USA) shrnout veřejný text CVE a určit, jak lze chybu zneužít a co k tomu útočník potřebuje. Odesíláme jen tento veřejný text. Váš účet, sledování, profil ani kanály se neodesílají, takže od nás Anthropic nedostává žádné osobní údaje. Výsledek ukládáme jednou pro každé CVE a sdílí ho všichni. Sledování ho může použít k označení upozornění jako relevantní, nejisté nebo nerelevantní. Z odpovědi modelu označení určují pevná pravidla v CVEWatch. Shrnutí může být chybné."
       },
       {
         "title": "Cookies",
@@ -702,11 +715,11 @@
       },
       {
         "title": "Kdo další k údajům má přístup",
-        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub, pokud ho použijete. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
+        "body": "Server běží na Oracle Cloud Infrastructure. Přihlášení zajišťuje GitHub, pokud ho použijete. Hlášení chyb zpracovává Sentry (Functional Software, Inc.) v Německu, v regionu EU. Anthropic zpracovává veřejný text CVE pro shrnutí od AI, jak je popsáno výše. Upozornění odcházejí do služeb, které připojíte (Slack, Discord, Telegram, Microsoft Teams nebo váš vlastní endpoint), a řídí se jejich podmínkami."
       },
       {
         "title": "Jak dlouho",
-        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců mažeme automaticky. Odvolané a vypršelé API tokeny mažeme po měsíci, počty volání API po 90 dnech. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
+        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců, včetně vašich označení správné nebo špatné, mažeme automaticky. Odvolané a vypršelé API tokeny mažeme po měsíci, počty volání API po 90 dnech. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
       },
       {
         "title": "Vaše práva",
@@ -718,7 +731,7 @@
     "metaTitle": "Podmínky užívání",
     "metaDescription": "Pravidla pro používání CVEWatch.",
     "title": "Podmínky užívání",
-    "updated": "Naposledy upraveno 16. prosince 2026",
+    "updated": "Naposledy upraveno 17. prosince 2026",
     "sections": [
       {
         "title": "Služba",
@@ -727,6 +740,10 @@
       {
         "title": "Nespoléhejte se jen na ni",
         "body": "Upozornění se může zpozdit nebo nepřijít: zdroje se mění, názvy nesedí, doručení selže. Používejte CVEWatch vedle bezpečnostních bulletinů svých dodavatelů a svého procesu záplatování, ne místo nich."
+      },
+      {
+        "title": "Shrnutí od AI a označení relevance",
+        "body": "U některých CVE je shrnutí napsané modelem AI a upozornění může mít označení (relevantní, nejisté nebo nerelevantní) odvozené z tohoto shrnutí a z profilu, který jste vyplnili. Obojí se může mýlit. Pokud sledování nastavíte tak, aby nerelevantní upozornění šla do denního souhrnu nebo se neposílala, chybné rozhodnutí znamená, že upozornění uvidíte pozdě nebo vůbec. Zneužívaná CVE a kritické chyby zneužitelné po síti chodí vždy. Před vynecháním opravy si ověřte samotné CVE."
       },
       {
         "title": "Férové používání",
@@ -1528,6 +1545,23 @@
         "hint": "Ano u veřejné registrace nebo zákazníků, Ne u nástrojů jen pro zaměstnance."
       }
     }
+  },
+  "alertVerdict": {
+    "outcome": {
+      "checking": "Kontroluje se",
+      "sent": "Odesláno",
+      "digest": "Čeká na denní souhrn",
+      "digest_sent": "Odesláno v denním souhrnu",
+      "not_sent": "Neodesláno"
+    },
+    "pending": "Probíhá kontrola",
+    "none": "Bez verdiktu",
+    "timedOut": "Odesláno bez verdiktu: kontrola se nedokončila včas.",
+    "basedOn": "Vychází z",
+    "feedbackTitle": "Byl verdikt správně?",
+    "correct": "Správně",
+    "wrong": "Špatně",
+    "feedbackFailed": "Odpověď se nepodařilo uložit. Zkuste to znovu."
   },
   "verdict": {
     "label": {

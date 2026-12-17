@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Condition } from '~~/shared/conditions'
+import type { Condition, ConditionMatch } from '~~/shared/conditions'
 import { previewSpans } from '~~/shared/message-preview'
 import type { PreviewStyle } from '~~/shared/message-preview'
 import { completeConditions } from '~~/shared/routes'
@@ -12,20 +12,35 @@ import type { ChannelType } from '~~/shared/types'
 // its message reads. Closed by default, so a simple watch stays simple.
 export interface RouteDraft {
   conditions: Condition[]
+  // "all" (the default) or "any"; only offered with two or more conditions.
+  match: ConditionMatch
   template: string
 }
 
 const draft = defineModel<RouteDraft>({ required: true })
-const props = defineProps<{ channelType: ChannelType }>()
+// `triageOff`: the watch has the relevance check off, so a condition on the verdict has
+// nothing to read and always passes.
+const props = defineProps<{ channelType: ChannelType, triageOff?: boolean }>()
 const { t } = useI18n()
 const id = useId()
 
 const area = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>('area')
 
+const conditionCount = computed(() => completeConditions(draft.value.conditions).length)
+const matchItems = computed(() => [
+  { value: 'all' as const, label: t('route.matchAll') },
+  { value: 'any' as const, label: t('route.matchAny') },
+])
+const verdictIgnored = computed(() => props.triageOff === true && completeConditions(draft.value.conditions).some(c => c.field === 'verdict'))
+
+function setMatch(match: ConditionMatch) {
+  draft.value = { ...draft.value, match }
+}
+
 const summary = computed(() => {
   const parts: string[] = []
-  const count = completeConditions(draft.value.conditions).length
-  if (count) parts.push(t('route.summaryConditions', { count }))
+  const count = conditionCount.value
+  if (count) parts.push(t(count > 1 && draft.value.match === 'any' ? 'route.summaryConditionsAny' : 'route.summaryConditions', { count }))
   if (draft.value.template.trim()) parts.push(t('route.summaryText'))
   return parts.length ? parts.join(', ') : t('route.summaryAll')
 })
@@ -108,6 +123,28 @@ function insert(name: string) {
         <p class="mt-2 text-sm text-(--ui-text-muted)">
           {{ t('route.conditionsHelp') }}
         </p>
+        <UFormField
+          v-if="conditionCount > 1"
+          :label="t('route.matchLabel')"
+          :name="`${id}-match`"
+          :help="t('route.matchHelp')"
+          class="mt-3 max-w-sm"
+        >
+          <USelect
+            :model-value="draft.match"
+            :items="matchItems"
+            class="w-full"
+            @update:model-value="(v: ConditionMatch) => setMatch(v)"
+          />
+        </UFormField>
+        <UAlert
+          v-if="verdictIgnored"
+          class="mt-3"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-info"
+          :description="t('route.verdictOffHint')"
+        />
       </div>
 
       <div>

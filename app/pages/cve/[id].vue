@@ -27,6 +27,11 @@ interface CveDetail {
   ghsaIds: string[]
   names: string[]
   credits: CveCredit[]
+  insight: {
+    summary: string
+    model: string
+    conflict: boolean
+  } | null
 }
 
 const route = useRoute()
@@ -231,6 +236,39 @@ const watchLink = computed(() => {
           </h2>
           <p class="leading-relaxed whitespace-pre-line">
             {{ cve.description }}
+          </p>
+        </section>
+
+        <section
+          v-if="cve.insight"
+          aria-labelledby="cve-insight"
+          class="border border-default p-4"
+        >
+          <h2
+            id="cve-insight"
+            class="flex items-center gap-2 font-semibold"
+          >
+            <UIcon
+              name="i-lucide-sparkles"
+              class="size-4"
+              aria-hidden="true"
+            />
+            {{ t('cve.insightTitle') }}
+          </h2>
+          <p
+            lang="en"
+            class="mt-2 leading-relaxed"
+          >
+            {{ cve.insight.summary }}
+          </p>
+          <p class="mt-2 text-sm text-muted">
+            {{ t('cve.insightLabel', { model: cve.insight.model }) }}
+          </p>
+          <p
+            v-if="cve.insight.conflict"
+            class="mt-1 text-sm text-muted"
+          >
+            {{ t('cve.insightConflict') }}
           </p>
         </section>
 

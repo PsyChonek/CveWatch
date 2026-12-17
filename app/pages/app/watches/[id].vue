@@ -68,6 +68,11 @@ useSeoMeta({ title: () => watch.value?.name ?? t('app.watches'), robots: 'noinde
             - {{ a.cveTitle ?? a.matchedBy }}
           </span>
           <span class="text-(--ui-text-dimmed)">{{ dateTime(a.createdAt) }}</span>
+          <AlertVerdict
+            v-if="a.triageStatus !== 'none'"
+            :alert="a"
+            class="sm:col-span-2 sm:col-start-2"
+          />
         </li>
       </ul>
     </section>

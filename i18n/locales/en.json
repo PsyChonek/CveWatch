@@ -72,6 +72,9 @@
     "rejected": "Rejected",
     "description": "Description",
     "kevTitle": "Exploited in the wild",
+    "insightTitle": "AI summary",
+    "insightLabel": "Written by an AI model ({model}), not checked by a person. It can be wrong: read the description above and the references before you act on it.",
+    "insightConflict": "The summary and the CVSS vector disagree on how the flaw is reached, so CVEWatch does not rely on it.",
     "kevBody": "CISA added this to its Known Exploited Vulnerabilities catalog on {added}. Remediation deadline for US federal agencies: {due}.",
     "kevRansomware": "It is known to be used in ransomware campaigns.",
     "affected": "Affected products",
@@ -428,16 +431,22 @@
     "triageSuppress": "Do not send",
     "triageHintOff": "No check. Every alert is sent as before.",
     "triageHintLabel": "Every alert is sent at once. The verdict is added to the history and to webhooks.",
-    "triageHintDowngrade": "They wait for the daily digest, with the reason.",
-    "triageHintSuppress": "They are not sent. They stay in the watch history."
+    "triageHintDowngrade": "They wait for the daily digest, with the reason. Every alert is held up to 10 minutes while the CVE text is analyzed.",
+    "triageHintSuppress": "They are not sent. They stay in the watch history. Every alert is held up to 10 minutes while the CVE text is analyzed."
   },
   "route": {
     "summary": "Route and message",
     "summaryAll": "All alerts, default text",
     "summaryConditions": "Conditions: {count}",
+    "summaryConditionsAny": "Any of {count} conditions",
     "summaryText": "Custom text",
     "conditionsTitle": "Only send alerts that match",
-    "conditionsHelp": "Leave empty to send everything this watch finds. All conditions must hold. A CVE that lacks the data passes. Release alerts follow only the alert kind.",
+    "conditionsHelp": "Leave empty to send everything this watch finds. By default all conditions must hold; with two or more you can accept any one instead. A CVE that lacks the data passes. Release alerts follow only the alert kind.",
+    "matchLabel": "Send when",
+    "matchAll": "All conditions hold",
+    "matchAny": "Any one condition holds",
+    "matchHelp": "A single matching condition is enough. A condition that cannot be checked counts as met.",
+    "verdictOffHint": "The relevance check is off for this watch, so a verdict condition always passes. Turn the check on in the Relevance check section.",
     "addCondition": "Add condition",
     "removeCondition": "Remove condition",
     "incomplete": "Incomplete, this condition is ignored.",
@@ -682,7 +691,7 @@
     "metaTitle": "Privacy policy",
     "metaDescription": "What personal data CVEWatch processes, why, and for how long.",
     "title": "Privacy policy",
-    "updated": "Last updated 16 December 2026",
+    "updated": "Last updated 17 December 2026",
     "sections": [
       {
         "title": "Who we are",
@@ -690,11 +699,15 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch and when they were delivered.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, the exposure profile and running versions you enter, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch, when they were delivered, the relevance verdict we worked out, and the right or wrong label if you set one.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
         "body": "To provide the service you asked for (performance of a contract) and to keep it secure (legitimate interest). We do not sell data, show ads or build profiles."
+      },
+      {
+        "title": "AI summaries",
+        "body": "For some CVEs we ask an AI model from Anthropic (Anthropic PBC, United States) to summarize the public CVE text and to say how the flaw is reached and what it needs. Only that public text is sent. Your account, watches, profile and channels are never sent, so Anthropic gets no personal data from us. The result is stored once per CVE and shared by everyone. A watch can use it to label alerts as relevant, unsure or not relevant. CVEWatch's own fixed rules turn the model's answer into that label. Summaries can be wrong."
       },
       {
         "title": "Cookies",
@@ -702,11 +715,11 @@
       },
       {
         "title": "Who else sees it",
-        "body": "The server runs on Oracle Cloud Infrastructure. GitHub handles your sign-in if you use it. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
+        "body": "The server runs on Oracle Cloud Infrastructure. GitHub handles your sign-in if you use it. Sentry (Functional Software, Inc.) processes error reports in Germany, in its EU region. Anthropic processes the public CVE text for AI summaries, as described above. Alerts go to the services you connect (Slack, Discord, Telegram, Microsoft Teams or your own endpoint) under their own terms."
       },
       {
         "title": "How long",
-        "body": "Until you delete your account. Alert history older than 12 months is deleted automatically. Revoked and expired API tokens are deleted after a month, and API usage counts after 90 days. Deleting your account removes everything right away; database backups roll over within 30 days."
+        "body": "Until you delete your account. Alert history older than 12 months, with any right or wrong labels you set, is deleted automatically. Revoked and expired API tokens are deleted after a month, and API usage counts after 90 days. Deleting your account removes everything right away; database backups roll over within 30 days."
       },
       {
         "title": "Your rights",
@@ -718,7 +731,7 @@
     "metaTitle": "Terms of use",
     "metaDescription": "The rules for using CVEWatch.",
     "title": "Terms of use",
-    "updated": "Last updated 16 December 2026",
+    "updated": "Last updated 17 December 2026",
     "sections": [
       {
         "title": "The service",
@@ -727,6 +740,10 @@
       {
         "title": "Do not rely on it alone",
         "body": "Alerts can be late or missing: upstream sources change, names do not match, delivery fails. Use CVEWatch alongside your vendors' own security advisories and your patch process, not instead of them."
+      },
+      {
+        "title": "AI summaries and relevance labels",
+        "body": "Some CVEs come with a summary written by an AI model, and alerts can carry a label (relevant, unsure or not relevant) worked out from that summary and the profile you filled in. Both can be wrong. If you set a watch to move not relevant alerts to the digest or to hide them, a wrong call means you see an alert late or never. Known exploited CVEs and critical network flaws are always sent. Check the CVE itself before you skip a fix."
       },
       {
         "title": "Fair use",
@@ -1528,6 +1545,23 @@
         "hint": "Yes for public sign-up or customers, No for staff-only tools."
       }
     }
+  },
+  "alertVerdict": {
+    "outcome": {
+      "checking": "Being checked",
+      "sent": "Sent",
+      "digest": "Waiting for the daily digest",
+      "digest_sent": "Sent in the daily digest",
+      "not_sent": "Not sent"
+    },
+    "pending": "Check in progress",
+    "none": "No verdict",
+    "timedOut": "Sent without a verdict: the check did not finish in time.",
+    "basedOn": "Based on",
+    "feedbackTitle": "Was this verdict right?",
+    "correct": "Right",
+    "wrong": "Wrong",
+    "feedbackFailed": "Could not save your answer. Try again."
   },
   "verdict": {
     "label": {

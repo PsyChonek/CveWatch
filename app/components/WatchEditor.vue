@@ -85,8 +85,8 @@ const digestHour = ref(props.initial?.digestHour ?? 7)
 const channelIds = ref<string[]>(props.initial?.channelIds ?? [])
 // One draft per channel, so unticking and ticking a channel again keeps what was typed.
 const routes = reactive<Record<string, RouteDraft>>({})
-for (const route of props.initial?.routes ?? []) routes[route.channelId] = { conditions: route.conditions, template: route.template ?? '' }
-for (const c of channels.value ?? []) routes[c.id] ??= { conditions: [], template: '' }
+for (const route of props.initial?.routes ?? []) routes[route.channelId] = { conditions: route.conditions, match: route.match ?? 'all', template: route.template ?? '' }
+for (const c of channels.value ?? []) routes[c.id] ??= { conditions: [], match: 'all', template: '' }
 // The relevance check: how a verdict of "not relevant" is handled, and the facts the
 // verdict reads. Each fact is Not set, Yes or No, and Not set is never sent.
 type Answer = 'unset' | 'yes' | 'no'
@@ -257,7 +257,9 @@ const cleanRoutes = computed(() => channelIds.value.flatMap((channelId) => {
   if (!draft) return []
   const conditions = completeConditions(draft.conditions)
   const template = draft.template.trim()
-  return conditions.length || template ? [{ channelId, conditions, template: template || null }] : []
+  // "any" means nothing with fewer than two conditions, so it is not stored for those.
+  const match = conditions.length > 1 ? draft.match : 'all'
+  return conditions.length || template ? [{ channelId, conditions, match, template: template || null }] : []
 }))
 const badRoute = computed(() => channelIds.value.some(channelId => unknownPlaceholders(routes[channelId]?.template ?? '').length > 0))
 
@@ -736,6 +738,7 @@ async function remove() {
               v-if="channelIds.includes(c.id) && routes[c.id]"
               v-model="routes[c.id]!"
               :channel-type="c.type"
+              :triage-off="aiTriage === 'off'"
               class="mt-2 sm:ml-7"
             />
           </li>
