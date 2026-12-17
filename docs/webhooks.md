@@ -26,7 +26,29 @@ A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https
       "cveIds": [],
       "watchName": "Production stack",
       "matchedBy": "product example server",
-      "publishedAt": "2026-12-16T10:30:00.000Z"
+      "publishedAt": "2026-12-16T10:30:00.000Z",
+      "verdict": {
+        "value": "relevant",
+        "rule": "exposed_network",
+        "reason": "It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.",
+        "facts": ["internet_facing"]
+      },
+      "insight": {
+        "summary": "A crafted request lets an unauthenticated attacker run code on the server.",
+        "attackPath": "network",
+        "flags": {
+          "localOnly": false,
+          "requiresAuth": false,
+          "requiresAdmin": false,
+          "requiresUserInteraction": false,
+          "requiresNonDefaultConfig": false,
+          "requiresFeature": [],
+          "component": "request parser"
+        },
+        "conflict": false,
+        "model": "claude-haiku-5-5",
+        "aiGenerated": true
+      }
     }
   ]
 }
@@ -37,6 +59,8 @@ A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https
 - `severity`, `score`, `epss` and the KEV fields are `null` when unknown.
 - Which alerts reach a channel is set per watch: a channel link can carry conditions (for example only severity high and up, or only KEV additions). The payload format does not change with them, they only decide which items are sent. In a daily digest each channel gets just the items its conditions let through.
 - `text` is only present when the channel's link has a message template. It is that template filled in for the item (plain text, up to 1000 characters). Everything else in the item stays as above.
+- `verdict` and `insight` are always present and `null` when there is nothing to say: the watch has the relevance check off, or the CVE has no analysis yet. `verdict.value` is `relevant`, `unsure` or `not_relevant`, `verdict.rule` is the rule that decided it and `verdict.facts` lists the profile facts it read. The `insight` is model output about the public CVE text (`aiGenerated` is always `true`) and can be wrong; treat `summary` as untrusted text and do not run or render it as markup.
+- A route template can use `{{verdict}}`, `{{verdict.reason}}` and `{{insight.summary}}` besides the other placeholders. They are empty or `unknown` for a watch with the relevance check off.
 - Retries resend the same items, so deduplicate on `kind`, `id` and `watchName` if a repeat matters to you.
 
 ## Verifying the signature
