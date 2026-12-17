@@ -1272,6 +1272,7 @@
       "terms": "Terms",
       "act": "When an alert arrives",
       "examples": "Example watches",
+      "agent": "Use it with an AI agent",
       "search": "Searching the feed",
       "faq": "Questions"
     },
@@ -1441,6 +1442,26 @@
         "why": "With \"Only CVEs known to be exploited\" you get a message only after CISA confirms attacks. Little noise, but no early warning, so pair it with a broader daily digest."
       }
     },
+    "agentLead": "The CVEWatch skill for Claude Code reads the lockfiles, Dockerfiles and compose files in your project and proposes watches for what it finds. It shows what each watch would have caught in the last 30 days and saves nothing until you approve.",
+    "agentSteps": {
+      "install": {
+        "title": "Install the skill",
+        "body": "Run these two commands in Claude Code. The skill is then available as /cvewatch:cvewatch-stack, and Claude loads it on its own when you ask about your infrastructure."
+      },
+      "connect": {
+        "title": "Connect your account",
+        "body": "Create an API token and run the claude mcp add command from the API tokens page in your own terminal. A read token is enough to analyze and preview; saving watches needs read and write. Never paste the token into the chat.",
+        "link": "Open API tokens"
+      },
+      "ask": {
+        "title": "Ask for an analysis",
+        "body": "In your repository, ask Claude to check your infrastructure with CVEWatch. It lists what runs, previews each proposed watch, shows what would change and saves only after you say yes. Running it again updates the same watches.",
+        "prompt": "Analyze my infra with CVEWatch"
+      }
+    },
+    "agentSends": "The agent reads your files on your own machine. CVEWatch receives only package and product names, exact versions and exposure facts, such as whether a service is reachable from the internet. File contents, secrets, hostnames and private package names are never sent.",
+    "agentOther": "Using a different agent? Copy the folder {folder} from the repository into the folder your agent reads skills from. More in the {docs}.",
+    "agentDocs": "skill guide",
     "searchLead": "The feed search covers the title, description, vendors, products and packages. Click an example to try it.",
     "searches": {
       "words": "Every word has to appear somewhere in the record. Parts of words count too, so this finds PHP bugs with remote code execution (RCE).",
@@ -1523,6 +1544,9 @@
     "agentCommand": "Command for Claude Code",
     "agentPlaceholder": "Replace YOUR_TOKEN with a token you created above.",
     "agentWithToken": "Your new token is already in the command.",
+    "agentSkill": "Skill for Claude Code (optional)",
+    "agentSkillHelp": "Run each command in Claude Code. With the skill, Claude analyzes your project and proposes watches for it.",
+    "agentSkillMore": "How it works",
     "agentAccess": "A read token lets the agent search and preview. Only a read and write token can create or change watches. Its calls count against your fair-use limits.",
     "copyUrl": "Copy URL",
     "urlCopied": "URL copied",
@@ -1719,5 +1743,10 @@
     "accept": "Join team",
     "decline": "Not now",
     "failed": "Could not join the team"
+  },
+  "skill": {
+    "copyLabel": "Copy {command}",
+    "copied": "Command copied",
+    "copyFailed": "Could not copy. Select the command and copy it by hand."
   }
 }

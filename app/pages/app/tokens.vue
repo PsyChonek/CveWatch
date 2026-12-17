@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
+const localePath = useLocalePath()
 const toast = useToast()
 const { dateTime, relative } = useFormat()
 useSeoMeta({ title: () => t('tokens.title'), robots: 'noindex' })
@@ -348,6 +349,19 @@ function expired(expiresAt: string | null) {
           </div>
           <p class="mt-1 text-xs text-(--ui-text-muted)">
             {{ created ? t('tokens.agentWithToken') : t('tokens.agentPlaceholder') }}
+          </p>
+        </div>
+        <div>
+          <p class="text-sm font-medium">
+            {{ t('tokens.agentSkill') }}
+          </p>
+          <SkillInstall class="mt-1" />
+          <p class="mt-1 text-xs text-(--ui-text-muted)">
+            {{ t('tokens.agentSkillHelp') }}
+            <NuxtLink
+              :to="localePath('/guide') + '#agent'"
+              class="link"
+            >{{ t('tokens.agentSkillMore') }}</NuxtLink>
           </p>
         </div>
       </div>

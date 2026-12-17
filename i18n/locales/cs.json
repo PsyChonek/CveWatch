@@ -1272,6 +1272,7 @@
       "terms": "Pojmy",
       "act": "Když přijde upozornění",
       "examples": "Ukázková sledování",
+      "agent": "S AI agentem",
       "search": "Hledání v přehledu",
       "faq": "Otázky"
     },
@@ -1441,6 +1442,26 @@
         "why": "S volbou „Jen CVE, o kterých se ví, že se zneužívají“ přijde zpráva až poté, co CISA útoky potvrdí. Málo šumu, ale žádné včasné varování, proto to kombinujte se širším denním souhrnem."
       }
     },
+    "agentLead": "Skill CVEWatch pro Claude Code projde lockfily, Dockerfily a compose soubory ve vašem projektu a navrhne sledování pro to, co v nich najde. Ukáže, co by každé sledování zachytilo za posledních 30 dní, a nic neuloží, dokud to neschválíte.",
+    "agentSteps": {
+      "install": {
+        "title": "Nainstalujte skill",
+        "body": "V Claude Code spusťte tyto dva příkazy. Skill pak najdete jako /cvewatch:cvewatch-stack a Claude si ho načte sám, když se zeptáte na svou infrastrukturu."
+      },
+      "connect": {
+        "title": "Připojte svůj účet",
+        "body": "Vytvořte API token a příkaz claude mcp add ze stránky API tokenů spusťte ve vlastním terminálu. Na analýzu a zkoušení stačí token pro čtení, k uložení sledování je potřeba token pro čtení i zápis. Token nikdy nevkládejte do chatu.",
+        "link": "Otevřít API tokeny"
+      },
+      "ask": {
+        "title": "Požádejte o analýzu",
+        "body": "Ve svém repozitáři požádejte Clauda, ať s CVEWatch projde vaši infrastrukturu. Vypíše, co běží, každé navržené sledování vyzkouší, ukáže, co se změní, a uloží to až po vašem souhlasu. Další spuštění upraví stejná sledování.",
+        "prompt": "Zanalyzuj mou infrastrukturu s CVEWatch"
+      }
+    },
+    "agentSends": "Agent čte soubory na vašem počítači. CVEWatch dostane jen názvy balíčků a produktů, přesné verze a údaje do profilu expozice, třeba jestli je služba dostupná z internetu. Obsah souborů, tajné údaje, názvy serverů ani interní balíčky se nikam neposílají.",
+    "agentOther": "Používáte jiného agenta? Zkopírujte složku {folder} z repozitáře do složky, ze které váš agent čte skilly. Víc najdete v {docs}.",
+    "agentDocs": "návodu ke skillu",
     "searchLead": "Hledání v přehledu prochází název, popis, výrobce, produkty a balíčky. Kliknutím na příklad ho vyzkoušíte.",
     "searches": {
       "words": "Každé slovo se musí v záznamu někde vyskytovat. Počítají se i části slov, takže tohle najde chyby v PHP se vzdáleným spuštěním kódu (RCE).",
@@ -1523,6 +1544,9 @@
     "agentCommand": "Příkaz pro Claude Code",
     "agentPlaceholder": "Místo YOUR_TOKEN vložte token, který jste vytvořili výše.",
     "agentWithToken": "Nový token už je v příkazu.",
+    "agentSkill": "Skill pro Claude Code (nepovinný)",
+    "agentSkillHelp": "Každý příkaz spusťte v Claude Code. Se skillem Claude projde váš projekt a navrhne pro něj sledování.",
+    "agentSkillMore": "Jak to funguje",
     "agentAccess": "Token jen pro čtení agentovi stačí k hledání a ke zkoušení sledování. Sledování zakládá a mění až token pro čtení i zápis. Volání agenta se počítají do vašich limitů férového používání.",
     "copyUrl": "Kopírovat adresu",
     "urlCopied": "Adresa je zkopírovaná",
@@ -1719,5 +1743,10 @@
     "accept": "Připojit se",
     "decline": "Teď ne",
     "failed": "K týmu se nepodařilo připojit"
+  },
+  "skill": {
+    "copyLabel": "Kopírovat {command}",
+    "copied": "Příkaz je zkopírovaný",
+    "copyFailed": "Kopírování se nepovedlo. Příkaz označte a zkopírujte ručně."
   }
 }

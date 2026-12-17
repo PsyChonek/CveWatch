@@ -13,7 +13,9 @@ useSeoMeta({
   ogDescription: () => t('guide.metaDescription'),
 })
 
-const sections = ['start', 'terms', 'act', 'examples', 'search', 'faq'] as const
+const sections = ['start', 'terms', 'act', 'examples', 'agent', 'search', 'faq'] as const
+
+const agentSteps = ['install', 'connect', 'ask'] as const
 
 const steps = [
   { id: 'channel', to: '/app/channels' },
@@ -376,6 +378,72 @@ function feedLink(query: Record<string, string>) {
               </div>
             </article>
           </div>
+        </section>
+
+        <section
+          id="agent"
+          aria-labelledby="agent-h"
+          class="scroll-mt-20"
+        >
+          <SectionHeader
+            id="agent-h"
+            :title="t('guide.sections.agent')"
+          />
+          <p class="mb-4 text-(--ui-text-muted)">
+            {{ t('guide.agentLead') }}
+          </p>
+          <ol class="space-y-3">
+            <li
+              v-for="(step, i) in agentSteps"
+              :key="step"
+              class="rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4"
+            >
+              <h3 class="flex items-center gap-2 font-semibold text-(--ui-text-highlighted)">
+                <span
+                  class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-(--ui-bg-accented) text-sm"
+                  aria-hidden="true"
+                >{{ i + 1 }}</span>
+                {{ t(`guide.agentSteps.${step}.title`) }}
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed">
+                {{ t(`guide.agentSteps.${step}.body`) }}
+              </p>
+              <SkillInstall
+                v-if="step === 'install'"
+                class="mt-3"
+              />
+              <NuxtLink
+                v-else-if="step === 'connect'"
+                :to="localePath('/app/tokens')"
+                class="link mt-3 inline-block text-sm"
+              >
+                {{ t('guide.agentSteps.connect.link') }}
+              </NuxtLink>
+              <code
+                v-else
+                class="mt-3 block rounded-md border border-(--ui-border) bg-(--ui-bg) px-2 py-1.5 font-mono text-xs"
+              >{{ t('guide.agentSteps.ask.prompt') }}</code>
+            </li>
+          </ol>
+          <p class="mt-4 text-sm leading-relaxed">
+            {{ t('guide.agentSends') }}
+          </p>
+          <i18n-t
+            keypath="guide.agentOther"
+            tag="p"
+            scope="global"
+            class="mt-2 text-sm text-(--ui-text-muted)"
+          >
+            <template #folder>
+              <code class="font-mono">skills/cvewatch-stack</code>
+            </template>
+            <template #docs>
+              <a
+                href="https://github.com/PsyChonek/CveWatch/blob/main/docs/skill.md"
+                class="link"
+              >{{ t('guide.agentDocs') }}</a>
+            </template>
+          </i18n-t>
         </section>
 
         <section
