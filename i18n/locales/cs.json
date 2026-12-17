@@ -337,8 +337,9 @@
     "lead": "Přihlášení slouží jen k uložení vašich sledování a kanálů. Žádný e-mail, žádný newsletter.",
     "failed": "Přihlášení se nepovedlo. Zkuste to znovu.",
     "github": "Pokračovat přes GitHub",
-    "legalPrefix": "Přihlášením souhlasíte s dokumenty",
-    "and": "a",
+    "legal": "Přihlášením souhlasíte s {terms}. Jak nakládáme s vašimi údaji, popisují {privacy}.",
+    "termsLink": "podmínkami užívání",
+    "privacyLink": "zásady ochrany osobních údajů",
     "suspended": "Tento účet je pozastavený. Pokud jde podle vás o omyl, napište provozovateli.",
     "or": "nebo",
     "passphrase": {

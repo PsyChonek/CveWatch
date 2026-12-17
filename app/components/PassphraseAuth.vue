@@ -7,7 +7,8 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const { fetch: refreshSession } = useUserSession()
 
-const step = ref<Step>('idle')
+// A model so the login page can hide the other sign-in options while a passphrase flow runs.
+const step = defineModel<Step>('step', { default: 'idle' })
 const heading = ref<HTMLElement | null>(null)
 const entry = ref('')
 const error = ref('')
@@ -193,7 +194,7 @@ async function confirm() {
       <p
         v-if="error"
         role="alert"
-        class="text-sm text-red-700"
+        class="text-sm text-red-700 dark:text-red-400"
       >
         {{ error }}
       </p>
@@ -248,7 +249,7 @@ async function confirm() {
       <p
         v-if="error"
         role="alert"
-        class="text-sm text-red-700"
+        class="text-sm text-red-700 dark:text-red-400"
       >
         {{ error }}
       </p>
@@ -369,7 +370,7 @@ async function confirm() {
       <p
         v-if="error"
         role="alert"
-        class="text-sm text-red-700"
+        class="text-sm text-red-700 dark:text-red-400"
       >
         {{ error }}
       </p>

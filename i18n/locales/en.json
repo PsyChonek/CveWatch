@@ -337,8 +337,9 @@
     "lead": "We only use your sign-in to keep your watches and channels. No email, no newsletter.",
     "failed": "Sign-in did not work. Try again.",
     "github": "Continue with GitHub",
-    "legalPrefix": "By signing in you agree to the",
-    "and": "and the",
+    "legal": "By signing in you agree to the {terms}. The {privacy} explains how we handle your data.",
+    "termsLink": "Terms of use",
+    "privacyLink": "Privacy policy",
     "suspended": "This account is suspended. Contact the operator if you think this is a mistake.",
     "or": "or",
     "passphrase": {
