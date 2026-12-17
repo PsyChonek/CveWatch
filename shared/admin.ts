@@ -15,6 +15,7 @@ export const adminTasks = [
   'triage:alerts',
   'health:check',
   'maintenance:prune',
+  'maintenance:inactive-users',
 ] as const
 
 export type AdminTask = typeof adminTasks[number]

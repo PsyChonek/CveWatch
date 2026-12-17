@@ -723,7 +723,7 @@
       },
       {
         "title": "Jak dlouho",
-        "body": "Dokud účet nesmažete. Historii upozornění starší než 12 měsíců, včetně vašich označení správné nebo špatné, mažeme automaticky. Odvolané a vypršelé API tokeny mažeme po měsíci, počty volání API po 90 dnech. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
+        "body": "Dokud účet nesmažete, nebo dokud ho 12 měsíců nepoužíváte. Účet, ze kterého se za tu dobu nikdo nepřihlásil ani nepoužil API token, pak smažeme, pokud v žádném z jeho týmů neběží sledování, které upozornění doručuje. Historii upozornění starší než 12 měsíců, včetně vašich označení správné nebo špatné, mažeme automaticky. Odvolané a vypršelé API tokeny mažeme po měsíci, počty volání API po 90 dnech. Smazáním účtu zmizí všechno hned, zálohy databáze se přepíšou do 30 dní."
       },
       {
         "title": "Vaše práva",

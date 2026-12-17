@@ -517,7 +517,7 @@ run('admin access', () => {
   // 2026-12-16 (a bare Date in a raw sql template), unnoticed because jobs only log.
   it.runIf(process.env.CVEWATCH_TEST_ADMIN)('runs the database-only tasks without errors', async () => {
     const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
-    for (const task of ['dispatch:digest', 'health:check', 'maintenance:prune']) {
+    for (const task of ['dispatch:digest', 'health:check', 'maintenance:prune', 'maintenance:inactive-users']) {
       const res = await api(admin, `/api/admin/tasks/${task}`, { method: 'POST' })
       expect(await res.json(), task).toEqual({ result: 'ok' })
     }

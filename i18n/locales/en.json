@@ -723,7 +723,7 @@
       },
       {
         "title": "How long",
-        "body": "Until you delete your account. Alert history older than 12 months, with any right or wrong labels you set, is deleted automatically. Revoked and expired API tokens are deleted after a month, and API usage counts after 90 days. Deleting your account removes everything right away; database backups roll over within 30 days."
+        "body": "Until you delete your account, or until it has gone unused for 12 months: we then delete an account that has not signed in or used an API token in that time, unless a watch in one of its teams still delivers alerts. Alert history older than 12 months, with any right or wrong labels you set, is deleted automatically. Revoked and expired API tokens are deleted after a month, and API usage counts after 90 days. Deleting your account removes everything right away; database backups roll over within 30 days."
       },
       {
         "title": "Your rights",

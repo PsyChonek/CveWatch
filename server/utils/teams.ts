@@ -191,23 +191,23 @@ export async function teamsBlockingDeletion(userId: string) {
 
 // Before a user row is deleted: teams only they are in go with them. With `handOver`
 // (an admin deleting an account), a team with other members passes to its longest-standing
-// admin, else its longest-standing member; without it such a team is a 409.
-export async function releaseOwnedTeams(userId: string, { handOver }: { handOver: boolean }) {
-  await useDb().transaction(async (tx) => {
-    for (const team of await ownedTeams(userId, tx)) {
-      if (team.others === 0) {
-        await tx.delete(schema.teams).where(eq(schema.teams.id, team.id))
-        continue
-      }
-      if (!handOver) conflict('Transfer or delete the teams other people are in first')
-      const [heir] = await tx.select({ userId: schema.teamMembers.userId }).from(schema.teamMembers)
-        .where(and(eq(schema.teamMembers.teamId, team.id), ne(schema.teamMembers.userId, userId)))
-        .orderBy(sql`${schema.teamMembers.role} = 'admin' desc`, asc(schema.teamMembers.createdAt))
-        .limit(1)
-      await transferOwnership(team.id, userId, heir!.userId, tx)
-      logger.info('team handed over with a deleted account', { teamId: team.id, fromUserId: userId, toUserId: heir!.userId })
+// admin, else its longest-standing member; without it such a team is a 409. Pass `tx` to
+// release the teams in the same transaction that deletes the user.
+export async function releaseOwnedTeams(userId: string, { handOver }: { handOver: boolean }, tx?: Tx): Promise<void> {
+  if (!tx) return await useDb().transaction(t => releaseOwnedTeams(userId, { handOver }, t))
+  for (const team of await ownedTeams(userId, tx)) {
+    if (team.others === 0) {
+      await tx.delete(schema.teams).where(eq(schema.teams.id, team.id))
+      continue
     }
-  })
+    if (!handOver) conflict('Transfer or delete the teams other people are in first')
+    const [heir] = await tx.select({ userId: schema.teamMembers.userId }).from(schema.teamMembers)
+      .where(and(eq(schema.teamMembers.teamId, team.id), ne(schema.teamMembers.userId, userId)))
+      .orderBy(sql`${schema.teamMembers.role} = 'admin' desc`, asc(schema.teamMembers.createdAt))
+      .limit(1)
+    await transferOwnership(team.id, userId, heir!.userId, tx)
+    logger.info('team handed over with a deleted account', { teamId: team.id, fromUserId: userId, toUserId: heir!.userId })
+  }
 }
 
 // Invites
