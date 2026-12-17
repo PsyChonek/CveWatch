@@ -5,6 +5,7 @@ import type { CallClass } from './entitlements'
 import type { InsightView } from './insight'
 import { feedMaxPage } from './paging'
 import { osNames, profileFacts } from './profile'
+import { templateSectionNames, templateVariableNames } from './template'
 import { aiTriageInfo } from './triage'
 import { aiTriageModes, defaultAiTriage, normalizeFilters } from './types'
 import { verdictRuleIds, verdictRuleInfo } from './verdict'
@@ -174,7 +175,7 @@ export const mcpTools = {
     title: 'List your channels',
     description: [
       'List your notification channels (Slack, Discord, Teams, Telegram, webhook) with id, type, name and delivery health.',
-      'Webhook URLs and chat ids are never shown. Channels are created in the web app, not through MCP.',
+      'Webhook URLs and chat ids are never shown. Channels are created in the web app, not through MCP. `template` is the channel\'s default message text for watches that set none.',
       'Use the ids in the `channels` of upsert_watch. Read call.',
     ].join(' '),
     scope: 'read',
@@ -214,6 +215,9 @@ export const mcpTools = {
       'Use it before upsert_watch to tune rules and filters until the volume is sensible; a few alerts a week is a good watch, dozens a day is noise.',
       'It scans up to 3,000 recent CVEs, so it is a heavy call with a small daily limit (30 on the free plan): get the rules right first, do not loop over it.',
       'Pass the `profile` and `aiTriage` you plan to save and each match also carries the `verdict` the relevance check would give it and its `delivery` (sent, digest or not_sent), with counts in `triage`. Verdicts come from the CVE analyses already stored, the model is never called: a CVE with no analysis yet is unsure, so the real verdict can differ once it is analysed.',
+      'Pass the `channels` you plan to save (with their route conditions) and each match lists the channel ids it would reach in `deliveredTo`, with delivered and blocked counts per channel over all matches in `routing`.',
+      '`keywords` counts the matches of each keyword rule per vendor; when one vendor ships a product of that name it proposes the product rule and how many matches that rule keeps. Use it to replace a noisy keyword.',
+      'The same body again within 15 minutes is answered from a cache (`cached: true`) and counts as a read call, not a heavy one; changing anything in it, `limit` aside, is a new heavy call.',
       'Needs only the read scope.',
     ].join(' '),
     scope: 'read',
@@ -225,6 +229,7 @@ export const mcpTools = {
       days: z.number().int().min(1).max(90).default(30).describe('How many days back to look, 1 to 90.'),
       profile: profilePatchSchema.optional().describe('The exposure facts you plan to save (see profile_schema), judged on an empty profile: a fact you leave out is unknown and rules nothing out, null or an empty list is the same. Leave out when nothing is known: every verdict is then unsure unless a CVE is known exploited or critical and remote.'),
       aiTriage: aiTriageSchema.optional().describe(`The mode you plan to save, to see what it would do to each match: ${aiTriageModes.map(mode => `"${mode}"`).join(', ')}. Default "${defaultAiTriage}".`),
+      channels: z.array(channelRouteSchema).max(20).optional().describe('The channels and routes you plan to save, the same shape as in upsert_watch. Each match then says which channels it would reach. A channel must be the team\'s.'),
       limit: z.number().int().min(1).max(100).default(30).describe('How many matches to list, 1 to 100. `total` always counts all of them.'),
     }),
   },
@@ -234,7 +239,8 @@ export const mcpTools = {
       'Create or update one watch, identified by `key`, a name you choose such as stack:api-prod. The same key always reaches the same watch of the team, so rerunning is safe; another team can use the same key.',
       'On update, fields you leave out keep their value (`name` and `rules` are always required). On create, leave-outs default to: enabled, no filters, mode instant, no channels.',
       '`channels` replaces all channel links when given: each entry is a channel id from list_channels, with optional route `conditions` and a message `template`.',
-      `${conditionHelp} The template is plain text with placeholders such as {{id}}, {{title}}, {{score}}, {{severity}}, {{url}}, {{products}}, {{matchedBy}}, {{verdict}}, {{verdict.reason}}, {{insight.summary}}; no code runs.`,
+      `${conditionHelp} The template is text with placeholders (${templateVariableNames.map(n => `{{${n}}}`).join(', ')}) and on/off sections ({{#kev}}...{{/kev}} keeps text only for a KEV entry, {{^kev}}...{{/kev}} only for others; flags: ${templateSectionNames.join(', ')}); no code runs.`,
+      'How a chat message is built: CveWatch writes its own bold headline (kind, CVE id, CVSS) linked to the CVE page, and the template replaces only the body under it. Write the body in the channel\'s own format: Slack mrkdwn (*bold*, _italic_), Discord and Teams markdown (**bold**), Telegram plain text. Link markup typed into a template is escaped, so use {{link}}, which becomes the CVE id linked in the channel\'s syntax. A webhook gets the rendered text as `text` next to the full payload. The daily digest uses the same template per channel. A channel can have a default text (set in the web app, shown as `template` by list_channels) that applies when the watch sets none. Check a template with send_test_message before saving.',
       '`profile` and `aiTriage` set the relevance check: facts about the stack (see profile_schema) and what happens to an alert judged not relevant. Known exploited and critical remote CVEs are always sent.',
       'An enabled watch starts alerting its channels right away, so run preview_watch first and confirm with the user before saving.',
       'Needs the write scope (100 writes a day on the free plan).',
@@ -254,6 +260,24 @@ export const mcpTools = {
       profile: profileInput,
       aiTriage: aiTriageSchema.optional().describe(`What happens to an alert judged not relevant: ${aiTriageModes.map(mode => `"${mode}" (${aiTriageInfo[mode]})`).join(' ')} Default "label" on a new watch; left out keeps the current mode.`),
     }),
+  },
+  send_test_message: {
+    title: 'Send a test message',
+    description: [
+      'Send one sample CVE (a made-up critical KEV entry) to one of the team\'s channels, so you and the user can see a message template as the channel really shows it, without waiting for a real CVE.',
+      'Text used: `template` when given (check a draft before upsert_watch), else the watch\'s own text for that channel (give the watch id or key), else the channel\'s default text, else the built-in body.',
+      'It posts a real message the channel\'s members will see, so ask the user first and send one, not a series. Answers ok, or the error the channel returned.',
+      'Needs the write scope and counts as a write call.',
+    ].join(' '),
+    scope: 'write',
+    cls: 'writes',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    input: z.object({
+      channelId: z.uuid().describe('A channel id from list_channels.'),
+      id: watchRef.shape.id,
+      key: watchRef.shape.key,
+      template: channelRouteSchema.shape.template.optional().describe('A template to try, with the same placeholders and sections as upsert_watch. Leave out to use the stored text.'),
+    }).refine(ref => ref.id === undefined || ref.key === undefined, 'Give at most one of id or key'),
   },
   delete_watch: {
     title: 'Delete a watch',
@@ -344,12 +368,13 @@ interface ListedCve {
   matchedBy?: string
   verdict?: VerdictView
   delivery?: string
+  deliveredTo?: string[]
 }
 
 // One CVE in a list (search, KEV, preview): the facts needed to decide whether to ask for
 // more, with the description cut short.
 export function cveListItem(item: ListedCve, descriptionLimit = 160) {
-  return compact({
+  const listed = compact({
     id: item.id,
     title: item.title,
     description: clip(item.description, descriptionLimit),
@@ -366,9 +391,11 @@ export function cveListItem(item: ListedCve, descriptionLimit = 160) {
     verdict: item.verdict,
     delivery: item.delivery,
   })
+  // An empty list says "no channel", so it is kept, unlike the other empty fields.
+  return item.deliveredTo ? { ...listed, deliveredTo: item.deliveredTo } : listed
 }
 
-interface CveRecordLike extends Omit<ListedCve, 'affected' | 'matchedBy' | 'verdict' | 'delivery'> {
+interface CveRecordLike extends Omit<ListedCve, 'affected' | 'matchedBy' | 'verdict' | 'delivery' | 'deliveredTo'> {
   state: string
   updatedAt: Date | string | null
   cvssVector: string | null

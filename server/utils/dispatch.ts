@@ -363,13 +363,15 @@ export async function sendToChannelRow(channel: ChannelRow, items: AlertItem[], 
   return result
 }
 
-// Message templates by "watchId:channelId" for the given channels.
+// The message template of each watch and channel pair, by "watchId:channelId": the watch's
+// own text for that channel, else the channel's default, else none (the built-in text).
 async function loadTemplates(channelIds: string[]): Promise<Map<string, string | null>> {
   const rows = await useDb()
-    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId, template: schema.watchChannels.template })
+    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId, template: schema.watchChannels.template, fallback: schema.channels.template })
     .from(schema.watchChannels)
-    .where(and(inArray(schema.watchChannels.channelId, channelIds), isNotNull(schema.watchChannels.template)))
-  return new Map(rows.map(r => [`${r.watchId}:${r.channelId}`, r.template]))
+    .innerJoin(schema.channels, eq(schema.channels.id, schema.watchChannels.channelId))
+    .where(and(inArray(schema.watchChannels.channelId, channelIds), or(isNotNull(schema.watchChannels.template), isNotNull(schema.channels.template))))
+  return new Map(rows.map(r => [`${r.watchId}:${r.channelId}`, r.template ?? r.fallback]))
 }
 
 // Sends due deliveries, grouped per channel so a burst becomes one message.
@@ -499,7 +501,8 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
       // Each channel gets the part of the digest its route lets through.
       const route = storedConditions(conditions)
       const how = storedMatch(match)
-      const items = alerts.filter(a => routeAllows(route, a.subject, how)).map(a => ({ ...a.item, template }))
+      // The watch's text for this channel, else the channel's default.
+      const items = alerts.filter(a => routeAllows(route, a.subject, how)).map(a => ({ ...a.item, template: template ?? channel.template }))
       if (!items.length) continue
       attempted++
       let ok = false

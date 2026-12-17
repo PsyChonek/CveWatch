@@ -5,6 +5,7 @@ import { z } from 'zod'
 import pkg from '../../package.json'
 import { hasScope, parseBearer } from '../../shared/api-auth'
 import { alertView, channelsToLinks, cveListItem, cveRecordView, cveSearchFromInput, mcpInstructions, mcpToolNames, mcpTools, profileSchemaView, untrustedNotice, watchView } from '../../shared/mcp'
+import type { CallClass } from '../../shared/entitlements'
 import type { McpArgs, McpToolName } from '../../shared/mcp'
 import { defaultFilters } from '../../shared/types'
 import { previewInputSchema } from '../../shared/validation'
@@ -14,8 +15,9 @@ import type { TeamContext } from './auth'
 import { getCveRecord, searchCves } from './cve-feed'
 import { consumeFairUse, deniedFrom } from './fair-use'
 import { logger } from './logger'
+import { sendTestMessage } from './channel-test'
 import { assertSameOrigin } from './same-origin'
-import { deleteWatch, getWatch, listChannels, listWatches, previewTriage, previewWatch, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
+import { cachedPreview, deleteWatch, getWatch, listChannels, listWatches, previewCacheKey, previewTriage, teamPreview, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
 
 type H3Event = Parameters<typeof getHeader>[0]
 
@@ -67,6 +69,7 @@ const handlers: Handlers = {
         name: c.name,
         hint: c.hint,
         heartbeat: c.heartbeat,
+        template: c.template,
         disabled: c.disabledAt !== null,
         lastSuccessAt: c.lastSuccessAt,
         lastErrorAt: c.lastErrorAt,
@@ -83,17 +86,20 @@ const handlers: Handlers = {
     return await accountUsage(auth)
   },
 
-  async preview_watch(_auth, args) {
-    const input = previewInputSchema.parse({ rules: args.rules, filters: { ...defaultFilters, ...args.filters }, days: args.days })
-    const preview = await previewWatch(input, { triage: previewTriage({ profile: args.profile, aiTriage: args.aiTriage }) })
+  async preview_watch({ teamId }, args) {
+    const { input, options } = previewRequest(args)
+    const preview = await teamPreview(teamId, input, options)
     return {
       notice: untrustedNotice,
       days: args.days,
       total: preview.total,
       shown: Math.min(preview.items.length, args.limit),
+      cached: preview.cached,
       // Each match is an object so it can carry more per-match fields later.
       matches: preview.items.slice(0, args.limit).map(item => cveListItem(item, 200)),
       triage: preview.triage,
+      routing: preview.routing,
+      keywords: preview.keywords.length ? preview.keywords : undefined,
     }
   },
 
@@ -103,11 +109,39 @@ const handlers: Handlers = {
     return { action: created ? 'created' : 'updated', watch: watchView(watch) }
   },
 
+  async send_test_message({ teamId }, args) {
+    const watchId = args.id !== undefined || args.key !== undefined ? await watchIdOf(teamId, args) : undefined
+    const result = await sendTestMessage(teamId, { channelId: args.channelId, watchId, template: args.template })
+    return result.ok
+      ? { sent: true, usedTemplate: result.usedTemplate }
+      : { sent: false, error: result.error }
+  },
+
   async delete_watch({ teamId }, args) {
     const id = await watchIdOf(teamId, args)
     await deleteWatch(teamId, id)
     return { deleted: true, id }
   },
+}
+
+// The preview body of preview_watch in the shape the shared preview takes.
+function previewRequest(args: McpArgs<'preview_watch'>) {
+  const input = previewInputSchema.parse({ rules: args.rules, filters: { ...defaultFilters, ...args.filters }, days: args.days })
+  const options = { triage: previewTriage({ profile: args.profile, aiTriage: args.aiTriage }), routes: args.channels }
+  return { input, options }
+}
+
+// The fair-use class of one call. preview_watch is heavy, but a body previewed in the last
+// 15 minutes comes from the cache and counts as a read.
+function callClass(auth: TeamContext, name: McpToolName, args: unknown): CallClass {
+  if (name !== 'preview_watch') return mcpTools[name].cls
+  try {
+    const { input, options } = previewRequest(args as McpArgs<'preview_watch'>)
+    return cachedPreview(previewCacheKey(auth.teamId, input, options)) ? 'reads' : 'heavy'
+  }
+  catch {
+    return 'heavy'
+  }
 }
 
 function cveListPage(page: Awaited<ReturnType<typeof searchCves>>) {
@@ -167,7 +201,7 @@ async function runTool(auth: TeamContext, name: McpToolName, args: unknown): Pro
       ? `Your role in this team is viewer, so ${name} is refused. A team admin can change your role.`
       : `This token has no ${meta.scope} access, so ${name} is refused. Create a token with ${meta.scope} access on the API tokens page of CveWatch.`)
   }
-  const fair = await consumeFairUse(auth, meta.cls)
+  const fair = await consumeFairUse(auth, callClass(auth, name, args))
   if (!fair.allowed) {
     log('rate_limited', { resource: fair.resource })
     return toolError(deniedFrom(fair).message)

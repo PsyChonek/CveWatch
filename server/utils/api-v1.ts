@@ -16,13 +16,24 @@ type H3Event = Parameters<typeof getHeader>[0]
 //
 //   const { teamId } = await requireApi(event, 'read', 'reads')
 export async function requireApi(event: H3Event, scope: TokenScope, cls: CallClass): Promise<TeamContext> {
+  const auth = await authenticateApi(event, scope)
+  await chargeApi(event, auth, cls)
+  return auth
+}
+
+// The two halves of requireApi, for the one handler that picks its class from the body
+// (the preview: a repeat from the cache is a read, a new body a heavy call). Call both,
+// in this order, before doing any work.
+export async function authenticateApi(event: H3Event, scope: TokenScope): Promise<TeamContext> {
   if (!parseBearer(getHeader(event, 'authorization')).present) unauthorized(event, 'A bearer token is required')
-  const auth = await requireScope(event, scope)
+  return await requireScope(event, scope)
+}
+
+export async function chargeApi(event: H3Event, auth: TeamContext, cls: CallClass) {
   const result = await consumeFairUse(auth, cls)
   setResponseHeaders(event, rateLimitHeaders(result))
   if (!result.allowed) {
     const denied = deniedFrom(result)
     throw createError({ statusCode: 429, statusMessage: 'Too Many Requests', message: denied.message, data: denied })
   }
-  return auth
 }

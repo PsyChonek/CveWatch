@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { templateProblems } from '~~/shared/template'
+
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const toast = useToast()
@@ -71,6 +73,29 @@ async function test(id: string) {
 async function patch(id: string, body: Record<string, unknown>) {
   await $fetch(`/api/channels/${id}`, { method: 'PATCH', body })
   await refresh()
+}
+
+// The default message text of each channel, edited in place and saved on its own.
+const templates = reactive<Record<string, string>>({})
+watch(channels, (list) => {
+  for (const c of list ?? []) templates[c.id] ??= c.template ?? ''
+}, { immediate: true })
+const savingTemplate = ref<string | null>(null)
+const templateBad = (id: string) => templateProblems(templates[id] ?? '').length > 0
+const templateChanged = (c: { id: string, template: string | null }) => (templates[c.id] ?? '').trim() !== (c.template ?? '')
+
+async function saveTemplate(id: string) {
+  savingTemplate.value = id
+  try {
+    await patch(id, { template: templates[id]?.trim() || null })
+    toast.add({ title: t('channel.templateSaved'), color: 'success' })
+  }
+  catch (err) {
+    toast.add({ title: t('channel.templateFailed'), description: errorText(err), color: 'error' })
+  }
+  finally {
+    savingTemplate.value = null
+  }
 }
 
 async function remove(id: string) {
@@ -171,6 +196,36 @@ async function remove(id: string) {
             {{ t('channel.remove') }}
           </UButton>
         </div>
+        <details
+          v-if="canWrite || c.template"
+          class="w-full rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)"
+        >
+          <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+            <span class="font-medium">{{ t('channel.templateTitle') }}</span>
+            <span class="text-(--ui-text-muted)">{{ c.template ? t('channel.templateSet') : t('channel.templateNone') }}</span>
+          </summary>
+          <div class="space-y-4 border-t border-(--ui-border) p-3">
+            <p class="text-sm text-(--ui-text-muted)">
+              {{ t('channel.templateHelp') }}
+            </p>
+            <TemplateField
+              v-if="templates[c.id] !== undefined"
+              v-model="templates[c.id]!"
+              :channel-type="c.type"
+              :label="t('route.textTitle')"
+              :test-channel-id="canWrite && !c.disabledAt ? c.id : undefined"
+            />
+            <UButton
+              v-if="canWrite"
+              size="sm"
+              :loading="savingTemplate === c.id"
+              :disabled="templateBad(c.id) || !templateChanged(c)"
+              @click="saveTemplate(c.id)"
+            >
+              {{ t('channel.templateSave') }}
+            </UButton>
+          </div>
+        </details>
       </li>
     </ul>
 

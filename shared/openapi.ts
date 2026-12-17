@@ -116,7 +116,7 @@ export const operations: Operation[] = [
   },
   {
     id: 'previewWatch', method: 'post', path: '/api/v1/watches/preview', summary: 'Preview what a watch would have caught', tag: 'Watches', scope: 'read', limit: 'heavy',
-    description: 'Runs rules and filters over the CVEs of the last N days without saving anything. Scans up to 3,000 rows, so it has the smallest daily limit. Send `profile` (facts as in a watch, null or an empty list for unknown) and/or `aiTriage` to also get the verdict and delivery each match would have, from the analyses already stored.',
+    description: 'Runs rules and filters over the CVEs of the last N days without saving anything. Scans up to 3,000 rows, so it has the smallest daily limit; the same body again within 15 minutes is answered from a cache (`cached: true`) and counts as a read. Send `profile` (facts as in a watch, null or an empty list for unknown) and/or `aiTriage` to also get the verdict and delivery each match would have, from the analyses already stored. Send `routes` (as in a watch) to see which channels each match would reach.',
     body: 'PreviewInput', response: { status: '200', schema: ref('Preview'), description: 'The matches, with the total.' },
   },
   {
@@ -282,6 +282,27 @@ function schemas(): Record<string, unknown> {
                 },
               },
               delivery: { type: 'string', enum: ['sent', 'digest', 'not_sent'], description: 'What the triage mode would do with the match. Only with `profile` or `aiTriage` in the request.' },
+              deliveredTo: { type: 'array', items: { type: 'string', format: 'uuid' }, description: 'The channels whose route lets the match through. Only with `routes` in the request.' },
+            },
+          },
+        },
+        cached: { type: 'boolean', description: 'True when the answer came from the 15-minute cache (counted as a read).' },
+        routing: {
+          type: 'array',
+          description: 'Per channel of `routes`, how many of all matches it would get and how many its route holds back. Only with `routes` in the request.',
+          items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, name: { type: 'string' }, delivered: { type: 'integer' }, blocked: { type: 'integer' } } },
+        },
+        keywords: {
+          type: 'array',
+          description: 'Per keyword rule: its matches, the vendors they name, and a product rule when one vendor ships a product of that name.',
+          items: {
+            type: 'object',
+            properties: {
+              keyword: { type: 'string' },
+              matches: { type: 'integer' },
+              vendorCount: { type: 'integer' },
+              vendors: { type: 'array', items: { type: 'object', properties: { vendor: { type: 'string' }, matches: { type: 'integer' } } } },
+              suggestion: { type: 'object', properties: { rule: { type: 'object' }, matches: { type: 'integer' } } },
             },
           },
         },
@@ -304,6 +325,7 @@ function schemas(): Record<string, unknown> {
         name: { type: 'string' },
         hint: { type: 'string' },
         heartbeat: { type: 'boolean' },
+        template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own. Set in the web app.' }),
         lastSuccessAt: nullable(dateTime),
         lastErrorAt: nullable(dateTime),
         lastError: nullable({ type: 'string' }),

@@ -7,7 +7,7 @@ import { cveSorts } from './cve-filters'
 import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
-import { maxTemplateLength, unknownPlaceholders } from './template'
+import { maxTemplateLength, templateProblems, templateProblemText } from './template'
 import { feedbackValues } from './triage'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
 import { isFloatingVersion } from './version-schemes'
@@ -39,13 +39,13 @@ export const conditionSchema = z.object({
 })
 export const conditionsSchema = z.array(conditionSchema).max(20)
 
-// Blank means no template. A placeholder we do not know is a typo, so say so on save.
+// Blank means no template. A placeholder or section we do not know is a typo, and an
+// unclosed section would swallow text, so say so on save.
 export const templateSchema = z.string().trim().max(maxTemplateLength)
   .nullable()
   .transform(text => text || null)
   .superRefine((text, ctx) => {
-    const unknown = text ? unknownPlaceholders(text) : []
-    if (unknown.length) ctx.addIssue({ code: 'custom', message: `Unknown placeholder: ${unknown.map(name => `{{${name}}}`).join(', ')}` })
+    for (const problem of text ? templateProblems(text) : []) ctx.addIssue({ code: 'custom', message: templateProblemText(problem) })
   })
   .default(null)
 
@@ -164,6 +164,11 @@ export const previewInputSchema = z.object({
 export const watchPreviewInputSchema = previewInputSchema.extend({
   profile: profilePatchSchema.optional(),
   aiTriage: aiTriageSchema.optional(),
+  // The routes you plan to save: each match then says which channels it would reach.
+  routes: z.array(channelRouteSchema).max(20).optional().refine(
+    routes => !routes || new Set(routes.map(r => r.channelId)).size === routes.length,
+    'Each route must name a different channel',
+  ),
 })
 
 export const channelInputSchema = z.object({
@@ -171,12 +176,22 @@ export const channelInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   url: z.string().trim().url().max(2000),
   heartbeat: z.boolean().default(false),
+  // Default message text for watches that link the channel without one of their own.
+  template: templateSchema,
 })
 
 export const channelPatchSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   heartbeat: z.boolean().optional(),
+  // Null or blank removes the default text.
+  template: templateSchema.optional(),
   enable: z.literal(true).optional(),
+})
+
+// A test message to a channel: an unsaved text to check, or a watch whose text to use.
+export const channelTestSchema = z.object({
+  template: templateSchema.optional(),
+  watchId: z.uuid().optional(),
 })
 
 export const telegramLinkSchema = z.object({

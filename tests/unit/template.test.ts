@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatDiscord, formatSlack, formatTeams, formatTelegram, formatWebhook } from '../../server/utils/channels'
 import type { AlertItem } from '../../server/utils/channels'
-import { identityEscaping, renderTemplate, sampleTemplateItem, templateVariableNames, templateVariables, unknownPlaceholders } from '../../shared/template'
+import { identityEscaping, renderTemplate, sampleTemplateItem, templateProblems, templateVariableNames, templateVariables, unknownPlaceholders } from '../../shared/template'
 import type { TemplateItem } from '../../shared/template'
 import { channelRouteSchema, templateSchema } from '../../shared/validation'
 
@@ -139,6 +139,52 @@ describe('verdict and insight variables', () => {
     expect(telegram).not.toContain('<!channel>')
     const discord = formatDiscord([alert({ template: text, insight: insightOf(evil.insight.summary) })]).embeds[0]!.description
     expect(discord).toContain('\\*bold\\*')
+  })
+})
+
+describe('sections', () => {
+  const kev = { ...item, kevAddedAt: '2026-12-16', severity: 'CRITICAL' }
+  const plain = { ...item, kevAddedAt: null, severity: 'MEDIUM' }
+
+  it('keeps a section only when its flag holds, and an inverted one only when it does not', () => {
+    const text = '{{#kev}}EXPLOITED {{/kev}}{{^kev}}new {{/kev}}{{id}}'
+    expect(renderTemplate(text, kev)).toBe('EXPLOITED CVE-2026-12345')
+    expect(renderTemplate(text, plain)).toBe('new CVE-2026-12345')
+  })
+
+  it('nests sections of different flags', () => {
+    const text = '{{#kev}}kev{{#critical}} critical{{/critical}}{{/kev}}'
+    expect(renderTemplate(text, kev)).toBe('kev critical')
+    expect(renderTemplate(text, { ...kev, severity: 'HIGH' })).toBe('kev')
+    expect(renderTemplate(text, plain)).toBe('')
+  })
+
+  it('never expands a section tag that arrives inside a value', () => {
+    expect(renderTemplate('{{title}}', { ...plain, title: '{{#kev}}x{{/kev}}' })).toBe('{{#kev}}x{{/kev}}')
+  })
+
+  it('reports unknown flags, unclosed and stray tags', () => {
+    expect(templateProblems('{{#kev}}a{{/kev}} {{^critical}}b{{/critical}}')).toEqual([])
+    expect(templateProblems('{{#nope}}a{{/nope}}')).toEqual([{ code: 'unknownSection', names: ['nope'] }])
+    expect(templateProblems('{{#kev}}a')).toEqual([{ code: 'unclosedSection', names: ['kev'] }])
+    expect(templateProblems('a{{/kev}}')).toEqual([{ code: 'strayClose', names: ['kev'] }])
+    expect(templateProblems('{{#kev}}{{#high}}x{{/kev}}{{/high}}')).toEqual([{ code: 'strayClose', names: ['kev'] }])
+  })
+})
+
+describe('{{link}}', () => {
+  it('renders as a link in each chat syntax and as text with the URL in a webhook', () => {
+    const linked = alert({ template: 'See {{link}}' })
+    expect(JSON.stringify(formatSlack([linked]))).toContain('See <https://cve.vazac.dev/cve/CVE-2026-0001|CVE-2026-0001>')
+    expect(formatTelegram([linked])).toContain('See <a href="https://cve.vazac.dev/cve/CVE-2026-0001">CVE-2026-0001</a>')
+    expect(formatDiscord([linked]).embeds[0]!.description).toBe('See [CVE-2026-0001](https://cve.vazac.dev/cve/CVE-2026-0001)')
+    expect((formatWebhook([linked]).items[0] as { text: string }).text).toBe('See CVE-2026-0001 (https://cve.vazac.dev/cve/CVE-2026-0001)')
+  })
+
+  it('falls back to the bare id when the URL is not safe to link', () => {
+    const odd = alert({ template: '{{link}}', url: 'https://x.example/a>b|c' })
+    expect(JSON.stringify(formatSlack([odd]))).not.toContain('<https://x.example')
+    expect(formatTelegram([odd])).not.toContain('href="https://x.example')
   })
 })
 

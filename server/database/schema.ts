@@ -92,6 +92,9 @@ export const channels = pgTable('channels', {
   // Non-secret hint shown in the UI, e.g. "hooks.slack.com/...a1b2".
   hint: text('hint').notNull(),
   heartbeat: boolean('heartbeat').notNull().default(false),
+  // Default message text with {{placeholders}} (shared/template.ts) for every watch that
+  // links the channel without a template of its own. Null keeps the built-in text.
+  template: text('template'),
   consecutiveFailures: integer('consecutive_failures').notNull().default(0),
   lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
   lastErrorAt: timestamp('last_error_at', { withTimezone: true }),

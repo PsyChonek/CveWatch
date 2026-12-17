@@ -130,9 +130,11 @@ describe('upsert_watch relevance check input', () => {
 describe('tool table', () => {
   it('lists exactly the planned tools', () => {
     expect([...mcpToolNames].sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_message', 'upsert_watch',
     ])
     expect(mcpTools.profile_schema).toMatchObject({ scope: 'read', cls: 'reads' })
+    // It posts to a real channel, so it needs write access and is counted as a write.
+    expect(mcpTools.send_test_message).toMatchObject({ scope: 'write', cls: 'writes' })
   })
 
   it.each(mcpToolNames)('%s has a description, a title, a schema, a scope and a class', (name) => {

@@ -216,12 +216,19 @@ run('channel routes and digests', () => {
     const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
     expect(alert).toMatchObject({ digest: true, digestSentAt: null })
 
+    // Channel defaults: c has one and the watch sets no text for it; a's own text wins.
+    await db.update(schema.channels).set({ template: 'channel default {{id}}' }).where(inArray(schema.channels.id, [channelIds.a, channelIds.c]))
     const send = sender()
-    await processDigests(new Date(Date.UTC(2031, 0, 5, hour, 5)), send)
+    try {
+      await processDigests(new Date(Date.UTC(2031, 0, 5, hour, 5)), send)
+    }
+    finally {
+      await db.update(schema.channels).set({ template: null }).where(inArray(schema.channels.id, [channelIds.a, channelIds.c]))
+    }
     const sent = new Map(send.mock.calls.map(([channel, items]) => [channel.id, items]))
     expect([...sent.keys()].sort()).toEqual([channelIds.a, channelIds.c].sort())
     expect(sent.get(channelIds.a)![0]).toMatchObject({ id: cveId, template: '{{id}} {{score}}' })
-    expect(sent.get(channelIds.c)![0]).toMatchObject({ id: cveId, template: null })
+    expect(sent.get(channelIds.c)![0]).toMatchObject({ id: cveId, template: 'channel default {{id}}' })
     const [after] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
     expect(after!.digestSentAt).not.toBeNull()
   })

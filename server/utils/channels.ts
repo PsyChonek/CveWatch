@@ -136,9 +136,33 @@ function escapeMarkdown(text: string): string {
 
 // Template escaping per channel. Slack and Telegram also escape the template's own text:
 // stray markup there is misread by Slack and rejected by Telegram (HTTP 400 is permanent).
-const slackEscaping: TemplateEscaping = { value: escapeSlack, literal: escapeSlack }
-const telegramEscaping: TemplateEscaping = { value: escapeHtml, literal: escapeHtml }
-const markdownEscaping: TemplateEscaping = { value: escapeMarkdown, literal: text => text }
+// So a template cannot write link markup itself; `{{link}}` gives the CVE id linked to its
+// page in each channel's syntax, or the bare id when the URL is not safe to link.
+const linkText = (text: string) => truncate(text, 100)
+const slackEscaping: TemplateEscaping = {
+  value: escapeSlack,
+  literal: escapeSlack,
+  link: (url, text) => {
+    const link = linkUrl(url)
+    return link ? `<${link}|${escapeSlack(linkText(text))}>` : escapeSlack(linkText(text))
+  },
+}
+const telegramEscaping: TemplateEscaping = {
+  value: escapeHtml,
+  literal: escapeHtml,
+  link: (url, text) => {
+    const link = linkUrl(url)
+    return link ? `<a href="${escapeHtml(link)}">${escapeHtml(linkText(text))}</a>` : escapeHtml(linkText(text))
+  },
+}
+const markdownEscaping: TemplateEscaping = {
+  value: escapeMarkdown,
+  literal: text => text,
+  link: (url, text) => {
+    const link = linkUrl(url)
+    return link ? `[${escapeMarkdown(linkText(text))}](${link})` : escapeMarkdown(linkText(text))
+  },
+}
 
 // Longest template text per alert, in characters after escaping, sized to each service's
 // message limit with room for the headline.

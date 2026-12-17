@@ -89,7 +89,18 @@ run('two-account authorization', () => {
     expect(list.some(c => c.id === channelId)).toBe(false)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ name: 'x' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}/test`, { method: 'POST' })).status).toBe(404)
+    // A body that would not validate still gets the 404: ownership is checked first.
+    expect((await api(bob, `/api/channels/${channelId}/test`, { method: 'POST', body: JSON.stringify({ template: '{{nope}}' }) })).status).toBe(404)
+    expect((await api(bob, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: 'mine {{id}}' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'DELETE' })).status).toBe(404)
+  })
+
+  it('stores a channel\'s default text for its owner and refuses a broken one', async () => {
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: '{{#kev}}open' }) })).status).toBe(400)
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: '<b>{{link}}</b> {{title}}' }) })).status).toBe(200)
+    const mine = await (await api(alice, '/api/channels')).json() as { id: string, template: string | null }[]
+    expect(mine.find(c => c.id === channelId)?.template).toBe('<b>{{link}}</b> {{title}}')
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: null }) })).status).toBe(200)
   })
 
   it('refuses to attach another user\'s channel to a watch', async () => {
@@ -381,15 +392,22 @@ run('API tokens and /api/v1', () => {
     const own = {}
     const carol = await login(`tokcarol-${Date.now()}`)
     const token = await newToken(carol, { name: 'heavy', scopes: ['read'] })
-    const body = JSON.stringify({ rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true }, days: 1 })
-    const first = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })
+    // A different body each time: the same body again comes from the cache as a read.
+    const body = (days: number) => JSON.stringify({ rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: null, includeUnscored: true, kevOnly: false, minEpss: null, exclude: [], notifyKev: true, notifyReleases: true }, days })
+    const first = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body: body(1), headers: own })
     expect(first.status).toBe(200)
     expect(first.headers.get('ratelimit-resource')).toBe('heavy')
     expect(first.headers.get('ratelimit-limit')).toBe('30')
     expect(first.headers.get('ratelimit-remaining')).toBe('29')
-    for (let i = 1; i < 30; i++) expect((await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })).status).toBe(200)
+    for (let i = 1; i < 30; i++) expect((await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body: body(i + 1), headers: own })).status).toBe(200)
 
-    const refused = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })
+    // A body previewed a moment ago still answers, as a read.
+    const repeat = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body: body(1), headers: own })
+    expect(repeat.status).toBe(200)
+    expect(repeat.headers.get('ratelimit-resource')).toBe('reads')
+    expect((await repeat.json() as { cached: boolean }).cached).toBe(true)
+
+    const refused = await v1(token.token, '/api/v1/watches/preview', { method: 'POST', body: body(31), headers: own })
     expect(refused.status).toBe(429)
     expect(refused.headers.get('ratelimit-remaining')).toBe('0')
     expect(refused.headers.get('ratelimit-resource')).toBe('heavy')
@@ -403,7 +421,7 @@ run('API tokens and /api/v1', () => {
     // Other classes and other users are untouched, and the usage call still works.
     expect((await v1(token.token, '/api/v1/cves', { headers: own })).status).toBe(200)
     expect((await v1(token.token, '/api/v1/account/usage', { headers: own })).status).toBe(200)
-    expect((await v1(bobRead.token, '/api/v1/watches/preview', { method: 'POST', body, headers: own })).status).toBe(200)
+    expect((await v1(bobRead.token, '/api/v1/watches/preview', { method: 'POST', body: body(1), headers: own })).status).toBe(200)
     await api(carol, '/api/account', { method: 'DELETE' })
   })
 

@@ -1,12 +1,14 @@
+import { createHash } from 'node:crypto'
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
+import { routeAllows } from '../../shared/routes'
 import type { ChannelRoute } from '../../shared/routes'
 import { mergeProfile } from '../../shared/profile'
 import type { ProfilePatch, WatchProfile } from '../../shared/profile'
 import { alertOutcome, decideTriage } from '../../shared/triage'
 import type { Feedback } from '../../shared/triage'
 import { defaultAiTriage, defaultFilters } from '../../shared/types'
-import type { AiTriage, WatchFilters } from '../../shared/types'
+import type { AiTriage, MatchableCve, WatchFilters } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 import type { previewInputSchema, WatchInput } from '../../shared/validation'
 import { computeVerdict, verdictView } from '../../shared/verdict'
@@ -17,6 +19,8 @@ import { useDb, schema } from './db'
 import { getInsights } from './insight'
 import type { StoredInsight } from './insight'
 import { matchCve, prefilterTerms } from './matcher'
+import { keywordStats } from './preview-stats'
+import type { KeywordStats } from './preview-stats'
 import type { CveRow } from './store'
 import { toMatchable } from './store'
 import { assertWatchLimit, ownChannelIds, routesOf, setWatchChannels, watchValues, withKeyConflict } from './watch-write'
@@ -211,6 +215,7 @@ export async function listChannels(teamId: string) {
     name: schema.channels.name,
     hint: schema.channels.hint,
     heartbeat: schema.channels.heartbeat,
+    template: schema.channels.template,
     lastSuccessAt: schema.channels.lastSuccessAt,
     lastErrorAt: schema.channels.lastErrorAt,
     lastError: schema.channels.lastError,
@@ -252,7 +257,22 @@ function triageSummary(mode: AiTriage, items: { verdict?: { value: VerdictValue 
   return { mode, verdicts, deliveries }
 }
 
-export async function previewWatch(input: z.infer<typeof previewInputSchema>, options: { triage?: PreviewTriage } = {}) {
+// The channels a preview routes its matches to: the routes as they would be saved, with
+// each channel's name for the answer.
+export interface PreviewRouting { routes: ChannelRoute[], names: Map<string, string> }
+
+// Checks that every channel of the routes is the team's (422 "Unknown channel" otherwise)
+// and gives back the routes with the channel names. A linked channel without conditions
+// gets every match, like a saved watch.
+export async function previewRouting(teamId: string, routes: ChannelRoute[]): Promise<PreviewRouting> {
+  const ids = await ownChannelIds(teamId, routes.map(r => r.channelId))
+  const rows = ids.length ? await useDb().select({ id: schema.channels.id, name: schema.channels.name }).from(schema.channels).where(inArray(schema.channels.id, ids)) : []
+  return { routes, names: new Map(rows.map(r => [r.id, r.name])) }
+}
+
+type PreviewOptions = { triage?: PreviewTriage, routing?: PreviewRouting }
+
+export async function previewWatch(input: z.infer<typeof previewInputSchema>, options: PreviewOptions = {}) {
   const since = new Date(Date.now() - input.days * 24 * 3600 * 1000)
   const terms = prefilterTerms(input.rules).map(likePattern)
   const repos = input.rules.filter(r => r.type === 'repo').map(r => likePattern(`github.com/${r.value}`))
@@ -260,7 +280,16 @@ export async function previewWatch(input: z.infer<typeof previewInputSchema>, op
     ...terms.map(t => sql`${schema.cves.haystack} ilike ${t}`),
     ...repos.map(r => sql`${schema.cves.references}::text ilike ${r}`),
   ]
-  if (!textConditions.length) return { total: 0, items: [], ...(options.triage ? { triage: triageSummary(options.triage.mode, []) } : {}) }
+  const { triage, routing } = options
+  const routingSummary = (counts: Map<string, number>, total: number) => routing?.routes.map(r => ({
+    channelId: r.channelId,
+    name: routing.names.get(r.channelId) ?? '',
+    delivered: counts.get(r.channelId) ?? 0,
+    blocked: total - (counts.get(r.channelId) ?? 0),
+  }))
+  if (!textConditions.length) {
+    return { total: 0, items: [], ...(triage ? { triage: triageSummary(triage.mode, []) } : {}), ...(routing ? { routing: routingSummary(new Map(), 0) } : {}), keywords: [] as KeywordStats[] }
+  }
 
   const rows = await useDb().select().from(schema.cves).where(and(
     eq(schema.cves.state, 'PUBLISHED'),
@@ -270,30 +299,92 @@ export async function previewWatch(input: z.infer<typeof previewInputSchema>, op
 
   const matched = []
   for (const row of rows) {
-    const result = matchCve(input.rules, input.filters, toMatchable(row))
-    if (result.matched) matched.push({ row, by: result.by })
+    const cve = toMatchable(row)
+    const result = matchCve(input.rules, input.filters, cve)
+    if (result.matched) matched.push({ row, cve, by: result.by })
   }
   const shown = matched.slice(0, 100)
   const names = await namesByCve(shown.map(m => m.row.id))
-  const { triage } = options
   const insights = triage ? await getInsights(shown.map(m => m.row)) : new Map<string, StoredInsight>()
   const verdictOf = (row: CveRow) => {
     const insight = insights.get(row.id)
     const verdict = verdictView(computeVerdict({ cve: toMatchable(row), insight: insight ? { fields: insight.fields, conflict: insight.conflict } : null, profile: triage!.profile }))
     return { verdict, delivery: previewDelivery[decideTriage(triage!.mode, verdict.value)] }
   }
-  const items = shown.map(({ row, by }) => ({
-    ...(triage ? verdictOf(row) : {}),
-    id: row.id,
-    title: row.title,
-    description: row.description.slice(0, 280),
-    publishedAt: row.publishedAt,
-    cvssScore: row.cvssScore,
-    cvssSeverity: row.cvssSeverity,
-    kevAddedAt: row.kevAddedAt,
-    epss: row.epss,
-    matchedBy: by,
-    names: names.get(row.id) ?? [],
-  }))
-  return { total: matched.length, items, ...(triage ? { triage: triageSummary(triage.mode, items) } : {}) }
+  // Which channels each match would reach. A match the relevance check keeps from going
+  // out (digest or not sent) reaches none; past the 100 listed there is no verdict, so
+  // those count as sent. A KEV entry is routed as a KEV alert.
+  const counts = new Map<string, number>()
+  const deliveredTo = (cve: MatchableCve, verdict: { value: VerdictValue } | undefined, delivery: PreviewDelivery | undefined) => {
+    if (!routing || (delivery !== undefined && delivery !== 'sent')) return []
+    const subject = { kind: cve.kevAddedAt ? 'kev' as const : 'cve' as const, cve, verdict: verdict?.value ?? null }
+    const ids = routing.routes.filter(r => routeAllows(r.conditions, subject, r.match)).map(r => r.channelId)
+    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
+    return ids
+  }
+  const items = shown.map(({ row, cve, by }) => {
+    const judged = triage ? verdictOf(row) : undefined
+    return {
+      ...judged,
+      ...(routing ? { deliveredTo: deliveredTo(cve, judged?.verdict, judged?.delivery) } : {}),
+      id: row.id,
+      title: row.title,
+      description: row.description.slice(0, 280),
+      publishedAt: row.publishedAt,
+      cvssScore: row.cvssScore,
+      cvssSeverity: row.cvssSeverity,
+      kevAddedAt: row.kevAddedAt,
+      epss: row.epss,
+      matchedBy: by,
+      names: names.get(row.id) ?? [],
+    }
+  })
+  for (const { cve } of matched.slice(100)) deliveredTo(cve, undefined, undefined)
+  return {
+    total: matched.length,
+    items,
+    ...(triage ? { triage: triageSummary(triage.mode, items) } : {}),
+    ...(routing ? { routing: routingSummary(counts, matched.length) } : {}),
+    keywords: keywordStats(input.rules, matched.map(m => m.cve)),
+  }
+}
+
+// A preview answer for the same team and the same body is kept for 15 minutes, so an
+// agent that asks again (or retunes and comes back) does not spend another heavy call:
+// the repeat is served from here and counted as a read. Bounded, oldest first out.
+const previewCacheTtlMs = 15 * 60 * 1000
+const previewCacheMax = 500
+const previewCache = new Map<string, { at: number, value: Awaited<ReturnType<typeof previewWatch>> }>()
+
+export function previewCacheKey(teamId: string, input: z.infer<typeof previewInputSchema>, options: PreviewRequestOptions): string {
+  const body = JSON.stringify({ input, triage: options.triage ?? null, routes: options.routes ?? null })
+  return `${teamId}:${createHash('sha256').update(body).digest('base64url')}`
+}
+
+// What a preview request asks for beyond the rules: the triage options and the routes,
+// before the routes are checked against the team.
+export interface PreviewRequestOptions { triage?: PreviewTriage, routes?: ChannelRoute[] }
+
+export function cachedPreview(key: string) {
+  const hit = previewCache.get(key)
+  if (!hit) return undefined
+  if (Date.now() - hit.at > previewCacheTtlMs) {
+    previewCache.delete(key)
+    return undefined
+  }
+  return hit.value
+}
+
+// The team-scoped preview behind /api/v1 and MCP: from the cache when the same body was
+// previewed lately, else computed and stored.
+export async function teamPreview(teamId: string, input: z.infer<typeof previewInputSchema>, options: PreviewRequestOptions) {
+  const key = previewCacheKey(teamId, input, options)
+  const hit = cachedPreview(key)
+  if (hit) return { ...hit, cached: true }
+  const routing = options.routes ? await previewRouting(teamId, options.routes) : undefined
+  const value = await previewWatch(input, { triage: options.triage, routing })
+  previewCache.delete(key)
+  previewCache.set(key, { at: Date.now(), value })
+  while (previewCache.size > previewCacheMax) previewCache.delete(previewCache.keys().next().value!)
+  return { ...value, cached: false }
 }

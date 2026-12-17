@@ -83,7 +83,7 @@ run('MCP at /mcp', () => {
     const list = await rpc(aliceRead.token, 'tools/list')
     const tools = (await list.json()).result.tools as { name: string, description: string, inputSchema: { type: string } }[]
     expect(tools.map(t => t.name).sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_message', 'upsert_watch',
     ])
     for (const tool of tools) {
       expect(tool.description.length, tool.name).toBeGreaterThan(40)
@@ -325,9 +325,31 @@ run('MCP at /mcp', () => {
     expect((await callTool(aliceRead.token, 'get_watch', { key: 'stack:twice' })).isError).toBe(true)
   })
 
+  // Nothing here reaches a real channel: every call is refused before the send.
+  it('refuses a test message for a read token, another team\'s channel or watch, and a bad template', async () => {
+    const writesBefore = (await usage(aliceRead.token)).usage.writes
+    const read = await callTool(aliceRead.token, 'send_test_message', { channelId: aliceChannel })
+    expect(read.isError).toBe(true)
+    expect(read.text).toContain('no write access')
+    expect((await usage(aliceRead.token)).usage.writes).toBe(writesBefore)
+
+    const foreign = await callTool(bobWrite.token, 'send_test_message', { channelId: aliceChannel })
+    expect(foreign.isError).toBe(true)
+    expect(foreign.text).toContain('Not found')
+
+    const bobChannel = await slackChannel(bob, 'Bob alerts', 'mcpsecret2')
+    const foreignWatch = await callTool(bobWrite.token, 'send_test_message', { channelId: bobChannel, key: 'stack:alice' })
+    expect(foreignWatch.isError).toBe(true)
+    expect(foreignWatch.text).toContain('Not found')
+
+    const badTemplate = await callTool(aliceWrite.token, 'send_test_message', { channelId: aliceChannel, template: '{{#kev}}open' })
+    expect(badTemplate.isError).toBe(true)
+    expect(badTemplate.text).toContain('not closed')
+  })
+
   it('never shows a channel secret', async () => {
     const res = await callTool(aliceRead.token, 'list_channels')
-    expect(res.json.channels).toEqual([expect.objectContaining({ id: aliceChannel, type: 'slack', name: 'Alerts' })])
+    expect(res.json.channels).toEqual([expect.objectContaining({ id: aliceChannel, type: 'slack', name: 'Alerts', template: null })])
     expect(res.text).not.toContain('hooks.slack.com/services/T000')
     const watch = await callTool(aliceRead.token, 'get_watch', { key: 'stack:keep' })
     expect(watch.text).not.toContain('hooks.slack.com')
@@ -343,6 +365,23 @@ run('MCP at /mcp', () => {
     for (const match of res.json.matches) expect(match).toMatchObject({ id: expect.any(String), matchedBy: expect.any(String) })
     expect((await callTool(aliceRead.token, 'list_watches')).json.watches).toHaveLength(before)
     expect((await usage(aliceRead.token)).usage.heavy).toBeGreaterThanOrEqual(1)
+  })
+
+  it('routes preview matches to the planned channels and refuses a channel of another team', async () => {
+    const kevOnly = [{ channelId: aliceChannel, conditions: [{ field: 'kev', op: 'eq', value: true }] }]
+    const res = await callTool(aliceRead.token, 'preview_watch', { rules, days: 90, limit: 5, channels: kevOnly })
+    expect(res.isError, res.text).toBe(false)
+    const [route] = res.json.routing as { channelId: string, name: string, delivered: number, blocked: number }[]
+    expect(route).toMatchObject({ channelId: aliceChannel, name: 'Alerts' })
+    expect(route!.delivered + route!.blocked).toBe(res.json.total)
+    for (const match of res.json.matches as { kevAddedAt?: string, deliveredTo: string[] }[]) {
+      expect(match.deliveredTo).toEqual(match.kevAddedAt ? [aliceChannel] : [])
+    }
+
+    const foreign = await callTool(bobRead.token, 'preview_watch', { rules, days: 1, channels: [{ channelId: aliceChannel }] })
+    expect(foreign.isError).toBe(true)
+    expect(foreign.text).toContain('Unknown channel')
+    expect(foreign.text).not.toContain('Alerts')
   })
 
   it('reads the CVE feed and one record, and flags third-party text', async () => {
@@ -380,10 +419,15 @@ run('MCP at /mcp', () => {
   it('shows a refused fair-use call as a tool error with the limit, the reset and the plan hint', async () => {
     const carol = await login(`mcpcarol-${Date.now()}`)
     const token = await newToken(carol, { name: 'heavy', scopes: ['read'] })
+    // A different body each time: the same body again comes from the cache as a read.
     const args = { rules, days: 1 }
-    for (let i = 0; i < 30; i++) expect((await callTool(token.token, 'preview_watch', args)).isError, `call ${i + 1}`).toBe(false)
+    for (let i = 0; i < 30; i++) expect((await callTool(token.token, 'preview_watch', { rules, days: i + 1 })).isError, `call ${i + 1}`).toBe(false)
 
-    const refused = await callTool(token.token, 'preview_watch', args)
+    const repeat = await callTool(token.token, 'preview_watch', args)
+    expect(repeat.isError).toBe(false)
+    expect(repeat.json.cached).toBe(true)
+
+    const refused = await callTool(token.token, 'preview_watch', { rules, days: 31 })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('daily limit for heavy')
     expect(refused.text).toContain('30 per day')

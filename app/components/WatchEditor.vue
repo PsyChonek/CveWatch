@@ -4,7 +4,7 @@ import { maxModuleLength, maxModules, osNames, profileFacts, profileSize } from 
 import type { OsName, WatchProfile } from '~~/shared/profile'
 import { completeConditions } from '~~/shared/routes'
 import type { ChannelRoute } from '~~/shared/routes'
-import { unknownPlaceholders } from '~~/shared/template'
+import { templateProblems } from '~~/shared/template'
 import { aiTriageModes, defaultAiTriage, defaultFilters, ecosystems } from '~~/shared/types'
 import type { AiTriage, Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
 import type { RouteDraft } from '~/components/ChannelRouteEditor.vue'
@@ -295,7 +295,7 @@ const cleanRoutes = computed(() => channelIds.value.flatMap((channelId) => {
   const match = conditions.length > 1 ? draft.match : 'all'
   return conditions.length || template ? [{ channelId, conditions, match, template: template || null }] : []
 }))
-const badRoute = computed(() => channelIds.value.some(channelId => unknownPlaceholders(routes[channelId]?.template ?? '').length > 0))
+const badRoute = computed(() => channelIds.value.some(channelId => templateProblems(routes[channelId]?.template ?? '').length > 0))
 
 async function save() {
   if (!cleanRules.value.length) {
@@ -878,6 +878,8 @@ async function remove() {
                 v-model="routes[c.id]!"
                 :channel-type="c.type"
                 :triage-off="aiTriage === 'off'"
+                :channel-template="c.template"
+                :channel-id="c.id"
                 class="mt-2 sm:ml-7"
               />
             </li>

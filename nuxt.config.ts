@@ -161,6 +161,12 @@ export default defineNuxtConfig({
       tokensPerInterval: 300,
       interval: 300000,
     },
+    // Off: it answers any < or > in a body or query with a bare 400 before the zod schema
+    // can say what is wrong, which broke message templates. Escaping on output is the
+    // protection here: Vue escapes, the app has no v-html, and every channel formatter
+    // escapes for its own markup. Not per route: each route rule key is also its own
+    // rate-limit bucket in nuxt-security, which would split the shared per-IP limit.
+    xssValidator: false,
     // Request size guard: watches and channels are small JSON documents.
     requestSizeLimiter: {
       maxRequestSizeInBytes: 64000,
