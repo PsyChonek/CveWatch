@@ -79,6 +79,8 @@ run('CVE insights', () => {
     vi.stubEnv('NUXT_AI_INSIGHT_DAILY_CAP', '')
     const [user] = await db.insert(schema.users).values({ provider: 'test', providerId: tag, name: tag }).returning()
     userId = user!.id
+    // A team of its own with the user's id, like the migration gives existing users.
+    await db.insert(schema.teams).values({ id: userId, name: tag, ownerId: userId })
     await db.insert(schema.cves).values([
       cveRow(ids.plain),
       cveRow(ids.changed),
@@ -91,7 +93,7 @@ run('CVE insights', () => {
       cveRow(ids.alerted),
       cveRow(ids.quiet),
     ])
-    const [watch] = await db.insert(schema.watches).values({ userId, name: tag, rules: [{ type: 'keyword', value: tag }], filters: defaultFilters, mode: 'instant', digestHour: 7 }).returning()
+    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: tag, rules: [{ type: 'keyword', value: tag }], filters: defaultFilters, mode: 'instant', digestHour: 7 }).returning()
     await db.insert(schema.alerts).values({ watchId: watch!.id, kind: 'cve', subjectKey: ids.alerted, cveId: ids.alerted, matchedBy: 'keyword' })
   })
 
@@ -102,6 +104,7 @@ run('CVE insights', () => {
 
   afterAll(async () => {
     vi.unstubAllEnvs()
+    if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(inArray(schema.cves.id, Object.values(ids)))
   })

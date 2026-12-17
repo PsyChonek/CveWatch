@@ -4,6 +4,8 @@ const { t } = useI18n()
 const toast = useToast()
 const config = useRuntimeConfig()
 const { dateTime } = useFormat()
+const team = useTeam()
+const canWrite = computed(() => team.allows('write'))
 useSeoMeta({ title: () => t('channel.title'), robots: 'noindex' })
 
 const { data: channels, refresh } = await useFetch('/api/channels')
@@ -85,6 +87,10 @@ async function remove(id: string) {
     <p class="mt-1 text-(--ui-text-muted)">
       {{ t('channel.lead') }}
     </p>
+    <ViewerNotice
+      v-if="!canWrite"
+      class="mt-4"
+    />
 
     <ul
       v-if="channels?.length"
@@ -120,9 +126,13 @@ async function remove(id: string) {
         <USwitch
           :model-value="c.heartbeat"
           :label="t('channel.heartbeat')"
+          :disabled="!canWrite"
           @update:model-value="(v) => patch(c.id, { heartbeat: v })"
         />
-        <div class="flex gap-2">
+        <div
+          v-if="canWrite"
+          class="flex gap-2"
+        >
           <UButton
             v-if="c.disabledAt"
             size="sm"
@@ -154,6 +164,7 @@ async function remove(id: string) {
     </ul>
 
     <section
+      v-if="canWrite"
       aria-labelledby="add-title"
       class="form-panel mt-6"
     >

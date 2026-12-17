@@ -21,14 +21,17 @@ import type { CveRow } from './store'
 import { toMatchable } from './store'
 import { assertWatchLimit, ownChannelIds, routesOf, setWatchChannels, watchValues, withKeyConflict } from './watch-write'
 
-// The watch, channel and preview operations behind both the UI's /api routes and the
-// stable /api/v1 routes (and, later, the MCP tools). Callers have authenticated and
-// validated; every function here still scopes by `userId`, and a watch or channel that
-// is not the caller's is a 404.
+// The watch, channel and preview operations behind the UI's /api routes, the stable
+// /api/v1 routes and the MCP tools. Callers have authenticated, checked the role and
+// validated; every function here still scopes by the team, and a watch or channel of
+// another team is a 404.
 
-export async function listWatches(userId: string) {
+// Who is acting: the team the data belongs to and the member who made the change.
+export interface Actor { teamId: string, userId: string }
+
+export async function listWatches(teamId: string) {
   const db = useDb()
-  const watches = await db.select().from(schema.watches).where(eq(schema.watches.userId, userId)).orderBy(schema.watches.createdAt)
+  const watches = await db.select().from(schema.watches).where(eq(schema.watches.teamId, teamId)).orderBy(schema.watches.createdAt)
   if (!watches.length) return []
   const ids = watches.map(w => w.id)
   const links = await db.select().from(schema.watchChannels).where(inArray(schema.watchChannels.watchId, ids))
@@ -45,25 +48,25 @@ export async function listWatches(userId: string) {
   }))
 }
 
-export async function getWatch(userId: string, id: string) {
-  const watch = await ownedWatch(userId, id)
+export async function getWatch(teamId: string, id: string) {
+  const watch = await ownedWatch(teamId, id)
   const links = await useDb().select().from(schema.watchChannels).where(eq(schema.watchChannels.watchId, watch.id))
   return { ...watch, channelIds: links.map(l => l.channelId), routes: routesOf(links) }
 }
 
-export async function createWatch(userId: string, input: WatchInput) {
-  await assertWatchLimit(userId)
-  const channelIds = await ownChannelIds(userId, input.channelIds)
-  const [watch] = await withKeyConflict(() => useDb().insert(schema.watches).values({ userId, ...watchValues(input) }).returning())
+export async function createWatch(actor: Actor, input: WatchInput) {
+  await assertWatchLimit(actor.teamId)
+  const channelIds = await ownChannelIds(actor.teamId, input.channelIds)
+  const [watch] = await withKeyConflict(() => useDb().insert(schema.watches).values({ teamId: actor.teamId, userId: actor.userId, ...watchValues(input) }).returning())
   const routes = await setWatchChannels(watch!.id, channelIds, input.routes)
   return { ...watch!, channelIds, routes }
 }
 
 // The body is read after the ownership check so a stranger gets a 404 whatever they send.
-export async function updateWatch(userId: string, id: string, readInput: () => Promise<WatchInput>) {
-  const watch = await ownedWatch(userId, id)
+export async function updateWatch(teamId: string, id: string, readInput: () => Promise<WatchInput>) {
+  const watch = await ownedWatch(teamId, id)
   const input = await readInput()
-  const channelIds = await ownChannelIds(userId, input.channelIds)
+  const channelIds = await ownChannelIds(teamId, input.channelIds)
   const [updated] = await withKeyConflict(() => useDb().update(schema.watches)
     .set({ ...watchValues(input), updatedAt: new Date() })
     .where(eq(schema.watches.id, watch.id))
@@ -107,18 +110,18 @@ function mergeInput(key: string, patch: WatchPatch, current?: StoredWatch): Watc
 }
 
 // Creates the watch with this key, or updates the one that has it. The key is scoped to
-// the user, so two users can use the same one. Two runs racing on a new key both reach
+// the team, so two teams can use the same one. Two runs racing on a new key both reach
 // the insert; the loser hits the unique index (a 409) and updates instead.
-export async function upsertWatch(userId: string, key: string, patch: WatchPatch) {
+export async function upsertWatch(actor: Actor, key: string, patch: WatchPatch) {
   const db = useDb()
   const find = async () => (await db.select({ id: schema.watches.id }).from(schema.watches)
-    .where(and(eq(schema.watches.userId, userId), eq(schema.watches.key, key))))[0]
-  const update = async (id: string) => await updateWatch(userId, id, async () => mergeInput(key, patch, await getWatch(userId, id)))
+    .where(and(eq(schema.watches.teamId, actor.teamId), eq(schema.watches.key, key))))[0]
+  const update = async (id: string) => await updateWatch(actor.teamId, id, async () => mergeInput(key, patch, await getWatch(actor.teamId, id)))
 
   const existing = await find()
   if (existing) return { created: false, watch: await update(existing.id) }
   try {
-    return { created: true, watch: await createWatch(userId, mergeInput(key, patch)) }
+    return { created: true, watch: await createWatch(actor, mergeInput(key, patch)) }
   }
   catch (err) {
     if ((err as { statusCode?: number }).statusCode !== 409) throw err
@@ -128,22 +131,22 @@ export async function upsertWatch(userId: string, key: string, patch: WatchPatch
   }
 }
 
-// The id of one of the user's watches, named by id or by key. Anything else is a 404.
-export async function watchIdOf(userId: string, ref: { id?: string, key?: string }): Promise<string> {
-  if (ref.id !== undefined) return (await ownedWatch(userId, ref.id)).id
-  if (ref.key !== undefined) return (await ownedWatchByKey(userId, ref.key)).id
+// The id of one of the team's watches, named by id or by key. Anything else is a 404.
+export async function watchIdOf(teamId: string, ref: { id?: string, key?: string }): Promise<string> {
+  if (ref.id !== undefined) return (await ownedWatch(teamId, ref.id)).id
+  if (ref.key !== undefined) return (await ownedWatchByKey(teamId, ref.key)).id
   return notFound()
 }
 
-export async function deleteWatch(userId: string, id: string) {
-  const watch = await ownedWatch(userId, id)
+export async function deleteWatch(teamId: string, id: string) {
+  const watch = await ownedWatch(teamId, id)
   await useDb().delete(schema.watches).where(eq(schema.watches.id, watch.id))
 }
 
 // The alert history of a watch, with the verdict of the relevance check, where each alert
 // ended up (`outcome`) and what the owner said about the verdict.
-export async function watchAlerts(userId: string, id: string) {
-  const watch = await ownedWatch(userId, id)
+export async function watchAlerts(teamId: string, id: string) {
+  const watch = await ownedWatch(teamId, id)
   const rows = await useDb()
     .select({
       id: schema.alerts.id,
@@ -183,16 +186,16 @@ export async function watchAlerts(userId: string, id: string) {
   }))
 }
 
-// The owner's call on a verdict: it was right, it was wrong, or null to take it back.
-// Only alerts that have a verdict can be rated; an alert of another user is a 404. The body
+// A member's call on a verdict: it was right, it was wrong, or null to take it back.
+// Only alerts that have a verdict can be rated; an alert of another team is a 404. The body
 // is read after the ownership check, so a stranger gets a 404 whatever they send.
-export async function setAlertFeedback(userId: string, alertId: string, readInput: () => Promise<{ feedback: Feedback | null }>) {
+export async function setAlertFeedback(teamId: string, alertId: string, readInput: () => Promise<{ feedback: Feedback | null }>) {
   if (!isUuid(alertId)) notFound()
   const db = useDb()
   const [alert] = await db.select({ id: schema.alerts.id, verdict: schema.alerts.verdict })
     .from(schema.alerts)
     .innerJoin(schema.watches, eq(schema.watches.id, schema.alerts.watchId))
-    .where(and(eq(schema.alerts.id, alertId), eq(schema.watches.userId, userId)))
+    .where(and(eq(schema.alerts.id, alertId), eq(schema.watches.teamId, teamId)))
   if (!alert) notFound()
   const { feedback } = await readInput()
   if (alert.verdict === null) throw createError({ statusCode: 422, statusMessage: 'This alert has no verdict to rate' })
@@ -201,7 +204,7 @@ export async function setAlertFeedback(userId: string, alertId: string, readInpu
 }
 
 // Never the secret: the hint is enough to tell channels apart.
-export async function listChannels(userId: string) {
+export async function listChannels(teamId: string) {
   return await useDb().select({
     id: schema.channels.id,
     type: schema.channels.type,
@@ -213,7 +216,7 @@ export async function listChannels(userId: string) {
     lastError: schema.channels.lastError,
     disabledAt: schema.channels.disabledAt,
     createdAt: schema.channels.createdAt,
-  }).from(schema.channels).where(eq(schema.channels.userId, userId)).orderBy(schema.channels.createdAt)
+  }).from(schema.channels).where(eq(schema.channels.teamId, teamId)).orderBy(schema.channels.createdAt)
 }
 
 function likePattern(term: string): string {

@@ -16,3 +16,13 @@ export async function entitlements(userId: string): Promise<Entitlements> {
   const plan = isPlan(row?.plan) ? row.plan : 'free'
   return { plan, limits: limitsFor(plan) }
 }
+
+// What a team may do: the plan of its owner. Moving the team to another owner moves it
+// to their plan.
+export async function teamEntitlements(teamId: string): Promise<Entitlements> {
+  const [row] = await useDb().select({ plan: schema.users.plan }).from(schema.teams)
+    .innerJoin(schema.users, eq(schema.users.id, schema.teams.ownerId))
+    .where(eq(schema.teams.id, teamId))
+  const plan = isPlan(row?.plan) ? row.plan : 'free'
+  return { plan, limits: limitsFor(plan) }
+}

@@ -46,7 +46,7 @@ Your AI agent still reads local files the way it does for any coding task, under
 
 ## Limits
 
-Calls count against fair-use limits per account, and the free plan defaults are 30 previews and 100 writes a day, reset at 00:00 UTC. An account holds up to 50 watches, each with up to 100 rules. When a limit is hit, the agent stops and tells you which one and when it resets. `get_usage` shows your numbers.
+Calls count against fair-use limits per team, and the free plan defaults are 30 previews and 100 writes a day, reset at 00:00 UTC. A team holds up to 50 watches, each with up to 100 rules. When a limit is hit, the agent stops and tells you which one and when it resets. `get_usage` shows your numbers.
 
 ## CI mode
 

@@ -6,8 +6,14 @@ import type { FairUseResult } from '../../server/utils/fair-use'
 
 describe('entitlements', () => {
   it('has the limits of the roadmap table', () => {
-    expect(defaultLimits.free).toEqual({ burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5 })
-    expect(defaultLimits.supporter).toEqual({ burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20 })
+    expect(defaultLimits.free).toEqual({
+      burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5,
+      watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, ownedTeams: 1,
+    })
+    expect(defaultLimits.supporter).toEqual({
+      burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20,
+      watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, ownedTeams: 5,
+    })
   })
 
   it('gives the supporter plan more of everything', () => {

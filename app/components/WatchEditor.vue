@@ -42,6 +42,9 @@ const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const toast = useToast()
+// A viewer sees the watch as it is; the server refuses their changes anyway.
+const team = useTeam()
+const readonly = computed(() => !team.allows('write'))
 
 const { data: channels } = await useFetch('/api/channels')
 
@@ -314,439 +317,448 @@ async function remove() {
     class="space-y-6"
     @submit.prevent="save"
   >
-    <section class="form-panel grid items-start gap-4 sm:grid-cols-[1fr_auto]">
-      <UFormField
-        :label="t('watch.name')"
-        name="name"
-        :help="t('watch.nameHelp')"
-      >
-        <UInput
-          v-model="name"
-          class="w-full"
-          maxlength="80"
-        />
-      </UFormField>
-      <div class="flex min-h-[3.75rem] items-center sm:pt-6">
-        <USwitch
-          v-model="enabled"
-          :label="t('watch.enabled')"
-        />
-      </div>
-      <UFormField
-        v-if="initial?.key"
-        :label="t('watch.key')"
-        name="key"
-        :help="t('watch.keyHelp')"
-      >
-        <UInput
-          :model-value="initial.key"
-          class="w-full font-mono"
-          readonly
-        />
-      </UFormField>
-    </section>
-
-    <section
-      aria-labelledby="rules-title"
-      class="form-panel"
+    <ViewerNotice v-if="readonly" />
+    <fieldset
+      :disabled="readonly"
+      class="min-w-0 space-y-6"
     >
-      <h2
-        id="rules-title"
-        class="text-lg font-semibold"
-      >
-        {{ t('watch.rulesTitle') }}
-      </h2>
-      <p class="mt-1 text-sm text-(--ui-text-muted)">
-        {{ t('watch.rulesHelp') }}
-      </p>
-
-      <div class="mt-4 grid items-start gap-3 sm:grid-cols-[1fr_auto]">
+      <section class="form-panel grid items-start gap-4 sm:grid-cols-[1fr_auto]">
         <UFormField
-          :label="t('watch.quickAdd')"
-          name="quick"
-          :help="t('watch.quickHelp')"
+          :label="t('watch.name')"
+          name="name"
+          :help="t('watch.nameHelp')"
         >
           <UInput
-            v-model="quickTerm"
+            v-model="name"
             class="w-full"
-            autocomplete="off"
-            @keydown.enter.prevent="addQuick"
+            maxlength="80"
           />
         </UFormField>
-        <div class="sm:pt-6">
-          <UButton
-            color="neutral"
-            variant="outline"
-            @click="addQuick"
-          >
-            {{ t('watch.add') }}
-          </UButton>
+        <div class="flex min-h-[3.75rem] items-center sm:pt-6">
+          <USwitch
+            v-model="enabled"
+            :label="t('watch.enabled')"
+          />
         </div>
-      </div>
-
-      <div
-        v-if="suggestions.length"
-        class="mt-3 rounded-(--ui-radius) bg-(--ui-bg) p-3 text-sm"
-        aria-live="polite"
-      >
-        <p class="font-medium">
-          {{ t('watch.suggestTitle') }}
-        </p>
-        <p class="text-(--ui-text-muted)">
-          {{ t('watch.suggestBody') }}
-        </p>
-        <div class="mt-2 flex flex-wrap gap-2">
-          <UButton
-            v-for="s in suggestions"
-            :key="JSON.stringify(s)"
-            size="xs"
-            color="neutral"
-            variant="outline"
-            @click="addRule(s); suggestions = suggestions.filter(x => x !== s)"
-          >
-            + {{ describe(s) }}
-          </UButton>
-        </div>
-      </div>
-
-      <ul class="mt-4 space-y-3">
-        <li
-          v-for="(r, index) in rules"
-          :key="r.key"
-          class="grid items-start gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]"
-        >
-          <USelect
-            v-model="r.type"
-            :items="typeOptions"
-            :aria-label="t('rule.type')"
-          />
-          <template v-if="r.type === 'keyword'">
-            <UInput
-              v-model="r.value"
-              class="sm:col-span-2"
-              :aria-label="t('rule.keyword')"
-              :placeholder="t('rule.keywordPlaceholder')"
-            />
-          </template>
-          <template v-else-if="r.type === 'repo'">
-            <UInput
-              v-model="r.value"
-              class="sm:col-span-2"
-              :aria-label="t('rule.repo')"
-              placeholder="keycloak/keycloak"
-            />
-          </template>
-          <template v-else-if="r.type === 'product'">
-            <UInput
-              v-model="r.vendor"
-              :aria-label="t('rule.vendor')"
-              :placeholder="t('rule.vendorPlaceholder')"
-            />
-            <UInput
-              v-model="r.product"
-              :aria-label="t('rule.product')"
-              :placeholder="t('rule.productPlaceholder')"
-            />
-          </template>
-          <template v-else>
-            <USelect
-              v-model="r.ecosystem"
-              :items="ecosystemOptions"
-              :aria-label="t('rule.ecosystem')"
-            />
-            <UInput
-              v-model="r.name"
-              :aria-label="t('rule.packageName')"
-              placeholder="lodash"
-            />
-          </template>
-          <UInput
-            v-if="r.type === 'product' || r.type === 'package'"
-            v-model="r.versions"
-            class="sm:col-span-2 sm:col-start-2 sm:row-start-2"
-            :aria-label="t('rule.versions')"
-            :placeholder="t('rule.versionsPlaceholder')"
-          />
-          <UButton
-            class="sm:col-start-4 sm:row-start-1"
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-x"
-            :aria-label="t('rule.remove')"
-            @click="rules.splice(index, 1)"
-          />
-        </li>
-      </ul>
-      <p
-        v-if="hasVersionRules"
-        class="mt-2 text-sm text-(--ui-text-muted)"
-      >
-        {{ t('watch.versionsHelp') }}
-      </p>
-      <UButton
-        class="mt-3"
-        size="sm"
-        color="neutral"
-        variant="outline"
-        @click="rules.push(toEditable({ type: 'keyword', value: '' }))"
-      >
-        {{ t('watch.addRow') }}
-      </UButton>
-    </section>
-
-    <section
-      aria-labelledby="filters-title"
-      class="form-panel"
-    >
-      <h2
-        id="filters-title"
-        class="text-lg font-semibold"
-      >
-        {{ t('watch.filtersTitle') }}
-      </h2>
-      <div class="mt-4 grid items-start gap-4 sm:grid-cols-3">
         <UFormField
-          :label="t('filter.minCvss')"
-          name="minCvss"
-        >
-          <USelectMenu
-            v-model="minCvss"
-            :items="cvssOptions"
-            value-key="value"
-            :search-input="{ placeholder: t('filter.customCvss') }"
-            :create-item="{ position: 'top', when: 'always' }"
-            class="w-full"
-            @create="setTypedCvss"
-          >
-            <template #create-item-label="{ item }">
-              {{ typedCvss(item) === null ? t('filter.cvssRange') : t('filter.useValue', { value: cvssLabel(typedCvss(item)!) }) }}
-            </template>
-          </USelectMenu>
-        </UFormField>
-        <UFormField
-          :label="t('filter.minEpss')"
-          name="minEpss"
-          :help="t('filter.minEpssHelp')"
-        >
-          <USelectMenu
-            v-model="minEpss"
-            :items="epssOptions"
-            value-key="value"
-            :search-input="{ placeholder: t('filter.customEpss') }"
-            :create-item="{ position: 'top', when: 'always' }"
-            class="w-full"
-            @create="setTypedEpss"
-          >
-            <template #create-item-label="{ item }">
-              {{ typedEpss(item) === null ? t('filter.epssRange') : t('filter.useValue', { value: epssLabel(typedEpss(item)!) }) }}
-            </template>
-          </USelectMenu>
-        </UFormField>
-        <UFormField
-          :label="t('filter.exclude')"
-          name="exclude"
-          :help="t('filter.excludeHelp')"
+          v-if="initial?.key"
+          :label="t('watch.key')"
+          name="key"
+          :help="t('watch.keyHelp')"
         >
           <UInput
-            v-model="excludeText"
-            class="w-full"
+            :model-value="initial.key"
+            class="w-full font-mono"
+            readonly
           />
         </UFormField>
-      </div>
-      <fieldset class="mt-4">
-        <legend class="text-sm font-medium">
-          {{ t('filter.vectorTitle') }}
-        </legend>
-        <div class="mt-2 grid items-start gap-3 sm:grid-cols-3">
-          <UCheckbox
-            v-model="filters.networkOnly"
-            :label="t('filter.networkOnly')"
-            :description="t('filter.networkOnlyHelp')"
-          />
-          <UCheckbox
-            v-model="filters.noPrivileges"
-            :label="t('filter.noPrivileges')"
-            :description="t('filter.noPrivilegesHelp')"
-          />
-          <UCheckbox
-            v-model="filters.noUserInteraction"
-            :label="t('filter.noUserInteraction')"
-            :description="t('filter.noUserInteractionHelp')"
-          />
-        </div>
-        <p class="mt-2 text-sm text-(--ui-text-muted)">
-          {{ t('filter.vectorHelp') }}
-        </p>
-      </fieldset>
-      <div class="mt-4 grid items-start gap-3 sm:grid-cols-2">
-        <UCheckbox
-          v-model="filters.includeUnscored"
-          :label="t('filter.includeUnscored')"
-          :description="t('filter.includeUnscoredHelp')"
-        />
-        <UCheckbox
-          v-model="filters.kevOnly"
-          :label="t('filter.kevOnly')"
-        />
-        <UCheckbox
-          v-model="filters.notifyKev"
-          :label="t('filter.notifyKev')"
-          :description="t('filter.notifyKevHelp')"
-        />
-        <UCheckbox
-          v-model="filters.notifyReleases"
-          :label="t('filter.notifyReleases')"
-          :description="t('filter.notifyReleasesHelp')"
-        />
-      </div>
-    </section>
+      </section>
 
-    <section
-      aria-labelledby="triage-title"
-      class="form-panel"
-    >
-      <h2
-        id="triage-title"
-        class="text-lg font-semibold"
+      <section
+        aria-labelledby="rules-title"
+        class="form-panel"
       >
-        {{ t('watch.triageTitle') }}
-      </h2>
-      <p class="mt-1 text-sm text-(--ui-text-muted)">
-        {{ t('watch.triageHelp') }}
-      </p>
-      <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
-        <UFormField
-          :label="t('watch.triageMode')"
-          name="aiTriage"
-          :help="t(triageHints[aiTriage])"
+        <h2
+          id="rules-title"
+          class="text-lg font-semibold"
         >
-          <USelect
-            v-model="aiTriage"
-            :items="triageOptions"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
+          {{ t('watch.rulesTitle') }}
+        </h2>
+        <p class="mt-1 text-sm text-(--ui-text-muted)">
+          {{ t('watch.rulesHelp') }}
+        </p>
 
-      <details class="mt-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)">
-        <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
-          <span class="font-medium">{{ t('profile.title') }}</span>
-          <span class="text-(--ui-text-muted)">{{ profileCount ? t('profile.countSet', { count: profileCount }) : t('profile.none') }}</span>
-        </summary>
-        <div class="space-y-4 border-t border-(--ui-border) p-3">
-          <p class="text-sm text-(--ui-text-muted)">
-            {{ t('profile.help') }}
-          </p>
-          <div class="grid items-start gap-4 sm:grid-cols-2">
-            <UFormField
-              v-for="fact in booleanFacts"
-              :key="fact.id"
-              :label="t(fact.labelKey)"
-              :name="`profile-${fact.id.replace('.', '-')}`"
-              :help="t(fact.hintKey)"
-            >
-              <USelect
-                v-model="answers[fact.id]"
-                :items="answerOptions"
-                class="w-full"
-              />
-            </UFormField>
-          </div>
-          <fieldset>
-            <legend class="text-sm font-medium">
-              {{ t(osFact.labelKey) }}
-            </legend>
-            <UCheckboxGroup
-              v-model="osSelected"
-              class="mt-2"
-              orientation="horizontal"
-              :items="osOptions"
-            />
-            <p class="mt-2 text-sm text-(--ui-text-muted)">
-              {{ t(osFact.hintKey) }}
-            </p>
-          </fieldset>
+        <div class="mt-4 grid items-start gap-3 sm:grid-cols-[1fr_auto]">
           <UFormField
-            :label="t(modulesFact.labelKey)"
-            name="profile-modules"
-            :help="t(modulesFact.hintKey)"
+            :label="t('watch.quickAdd')"
+            name="quick"
+            :help="t('watch.quickHelp')"
           >
             <UInput
-              v-model="modulesText"
+              v-model="quickTerm"
               class="w-full"
               autocomplete="off"
+              @keydown.enter.prevent="addQuick"
             />
           </UFormField>
+          <div class="sm:pt-6">
+            <UButton
+              color="neutral"
+              variant="outline"
+              @click="addQuick"
+            >
+              {{ t('watch.add') }}
+            </UButton>
+          </div>
         </div>
-      </details>
-    </section>
 
-    <section
-      aria-labelledby="delivery-title"
-      class="form-panel"
-    >
-      <h2
-        id="delivery-title"
-        class="text-lg font-semibold"
-      >
-        {{ t('watch.deliveryTitle') }}
-      </h2>
-      <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
-        <URadioGroup
-          v-model="mode"
-          :legend="t('watch.mode')"
-          :items="[{ label: t('watch.modeInstant'), value: 'instant' }, { label: t('watch.modeDaily'), value: 'daily' }]"
-        />
-        <UFormField
-          v-if="mode === 'daily'"
-          :label="t('watch.digestHour')"
-          name="digestHour"
+        <div
+          v-if="suggestions.length"
+          class="mt-3 rounded-(--ui-radius) bg-(--ui-bg) p-3 text-sm"
+          aria-live="polite"
         >
-          <USelect
-            v-model="digestHour"
-            :items="hourOptions"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
-      <fieldset class="mt-4">
-        <legend class="text-sm font-medium">
-          {{ t('watch.channels') }}
-        </legend>
-        <p
-          v-if="channels && !channels.length"
-          class="mt-1 text-sm text-(--ui-text-muted)"
-        >
-          {{ t('watch.noChannels') }}
-          <NuxtLink
-            :to="localePath('/app/channels')"
-            class="underline"
-          >{{ t('app.addChannel') }}</NuxtLink>
-        </p>
-        <ul class="mt-2 space-y-3">
+          <p class="font-medium">
+            {{ t('watch.suggestTitle') }}
+          </p>
+          <p class="text-(--ui-text-muted)">
+            {{ t('watch.suggestBody') }}
+          </p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <UButton
+              v-for="s in suggestions"
+              :key="JSON.stringify(s)"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              @click="addRule(s); suggestions = suggestions.filter(x => x !== s)"
+            >
+              + {{ describe(s) }}
+            </UButton>
+          </div>
+        </div>
+
+        <ul class="mt-4 space-y-3">
           <li
-            v-for="c in channels ?? []"
-            :key="c.id"
+            v-for="(r, index) in rules"
+            :key="r.key"
+            class="grid items-start gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]"
           >
-            <UCheckbox
-              :model-value="channelIds.includes(c.id)"
-              :label="c.name"
-              :description="`${t(`channel.types.${c.type}`)}${c.disabledAt ? ` - ${t('channel.disabled')}` : ''}`"
-              @update:model-value="(v) => channelIds = v ? [...channelIds, c.id] : channelIds.filter(id => id !== c.id)"
+            <USelect
+              v-model="r.type"
+              :items="typeOptions"
+              :aria-label="t('rule.type')"
             />
-            <ChannelRouteEditor
-              v-if="channelIds.includes(c.id) && routes[c.id]"
-              v-model="routes[c.id]!"
-              :channel-type="c.type"
-              :triage-off="aiTriage === 'off'"
-              class="mt-2 sm:ml-7"
+            <template v-if="r.type === 'keyword'">
+              <UInput
+                v-model="r.value"
+                class="sm:col-span-2"
+                :aria-label="t('rule.keyword')"
+                :placeholder="t('rule.keywordPlaceholder')"
+              />
+            </template>
+            <template v-else-if="r.type === 'repo'">
+              <UInput
+                v-model="r.value"
+                class="sm:col-span-2"
+                :aria-label="t('rule.repo')"
+                placeholder="keycloak/keycloak"
+              />
+            </template>
+            <template v-else-if="r.type === 'product'">
+              <UInput
+                v-model="r.vendor"
+                :aria-label="t('rule.vendor')"
+                :placeholder="t('rule.vendorPlaceholder')"
+              />
+              <UInput
+                v-model="r.product"
+                :aria-label="t('rule.product')"
+                :placeholder="t('rule.productPlaceholder')"
+              />
+            </template>
+            <template v-else>
+              <USelect
+                v-model="r.ecosystem"
+                :items="ecosystemOptions"
+                :aria-label="t('rule.ecosystem')"
+              />
+              <UInput
+                v-model="r.name"
+                :aria-label="t('rule.packageName')"
+                placeholder="lodash"
+              />
+            </template>
+            <UInput
+              v-if="r.type === 'product' || r.type === 'package'"
+              v-model="r.versions"
+              class="sm:col-span-2 sm:col-start-2 sm:row-start-2"
+              :aria-label="t('rule.versions')"
+              :placeholder="t('rule.versionsPlaceholder')"
+            />
+            <UButton
+              class="sm:col-start-4 sm:row-start-1"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              :aria-label="t('rule.remove')"
+              @click="rules.splice(index, 1)"
             />
           </li>
         </ul>
-      </fieldset>
-    </section>
+        <p
+          v-if="hasVersionRules"
+          class="mt-2 text-sm text-(--ui-text-muted)"
+        >
+          {{ t('watch.versionsHelp') }}
+        </p>
+        <UButton
+          class="mt-3"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          @click="rules.push(toEditable({ type: 'keyword', value: '' }))"
+        >
+          {{ t('watch.addRow') }}
+        </UButton>
+      </section>
 
-    <div class="flex flex-wrap gap-3">
+      <section
+        aria-labelledby="filters-title"
+        class="form-panel"
+      >
+        <h2
+          id="filters-title"
+          class="text-lg font-semibold"
+        >
+          {{ t('watch.filtersTitle') }}
+        </h2>
+        <div class="mt-4 grid items-start gap-4 sm:grid-cols-3">
+          <UFormField
+            :label="t('filter.minCvss')"
+            name="minCvss"
+          >
+            <USelectMenu
+              v-model="minCvss"
+              :items="cvssOptions"
+              value-key="value"
+              :search-input="{ placeholder: t('filter.customCvss') }"
+              :create-item="{ position: 'top', when: 'always' }"
+              class="w-full"
+              @create="setTypedCvss"
+            >
+              <template #create-item-label="{ item }">
+                {{ typedCvss(item) === null ? t('filter.cvssRange') : t('filter.useValue', { value: cvssLabel(typedCvss(item)!) }) }}
+              </template>
+            </USelectMenu>
+          </UFormField>
+          <UFormField
+            :label="t('filter.minEpss')"
+            name="minEpss"
+            :help="t('filter.minEpssHelp')"
+          >
+            <USelectMenu
+              v-model="minEpss"
+              :items="epssOptions"
+              value-key="value"
+              :search-input="{ placeholder: t('filter.customEpss') }"
+              :create-item="{ position: 'top', when: 'always' }"
+              class="w-full"
+              @create="setTypedEpss"
+            >
+              <template #create-item-label="{ item }">
+                {{ typedEpss(item) === null ? t('filter.epssRange') : t('filter.useValue', { value: epssLabel(typedEpss(item)!) }) }}
+              </template>
+            </USelectMenu>
+          </UFormField>
+          <UFormField
+            :label="t('filter.exclude')"
+            name="exclude"
+            :help="t('filter.excludeHelp')"
+          >
+            <UInput
+              v-model="excludeText"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+        <fieldset class="mt-4">
+          <legend class="text-sm font-medium">
+            {{ t('filter.vectorTitle') }}
+          </legend>
+          <div class="mt-2 grid items-start gap-3 sm:grid-cols-3">
+            <UCheckbox
+              v-model="filters.networkOnly"
+              :label="t('filter.networkOnly')"
+              :description="t('filter.networkOnlyHelp')"
+            />
+            <UCheckbox
+              v-model="filters.noPrivileges"
+              :label="t('filter.noPrivileges')"
+              :description="t('filter.noPrivilegesHelp')"
+            />
+            <UCheckbox
+              v-model="filters.noUserInteraction"
+              :label="t('filter.noUserInteraction')"
+              :description="t('filter.noUserInteractionHelp')"
+            />
+          </div>
+          <p class="mt-2 text-sm text-(--ui-text-muted)">
+            {{ t('filter.vectorHelp') }}
+          </p>
+        </fieldset>
+        <div class="mt-4 grid items-start gap-3 sm:grid-cols-2">
+          <UCheckbox
+            v-model="filters.includeUnscored"
+            :label="t('filter.includeUnscored')"
+            :description="t('filter.includeUnscoredHelp')"
+          />
+          <UCheckbox
+            v-model="filters.kevOnly"
+            :label="t('filter.kevOnly')"
+          />
+          <UCheckbox
+            v-model="filters.notifyKev"
+            :label="t('filter.notifyKev')"
+            :description="t('filter.notifyKevHelp')"
+          />
+          <UCheckbox
+            v-model="filters.notifyReleases"
+            :label="t('filter.notifyReleases')"
+            :description="t('filter.notifyReleasesHelp')"
+          />
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="triage-title"
+        class="form-panel"
+      >
+        <h2
+          id="triage-title"
+          class="text-lg font-semibold"
+        >
+          {{ t('watch.triageTitle') }}
+        </h2>
+        <p class="mt-1 text-sm text-(--ui-text-muted)">
+          {{ t('watch.triageHelp') }}
+        </p>
+        <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+          <UFormField
+            :label="t('watch.triageMode')"
+            name="aiTriage"
+            :help="t(triageHints[aiTriage])"
+          >
+            <USelect
+              v-model="aiTriage"
+              :items="triageOptions"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+
+        <details class="mt-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)">
+          <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+            <span class="font-medium">{{ t('profile.title') }}</span>
+            <span class="text-(--ui-text-muted)">{{ profileCount ? t('profile.countSet', { count: profileCount }) : t('profile.none') }}</span>
+          </summary>
+          <div class="space-y-4 border-t border-(--ui-border) p-3">
+            <p class="text-sm text-(--ui-text-muted)">
+              {{ t('profile.help') }}
+            </p>
+            <div class="grid items-start gap-4 sm:grid-cols-2">
+              <UFormField
+                v-for="fact in booleanFacts"
+                :key="fact.id"
+                :label="t(fact.labelKey)"
+                :name="`profile-${fact.id.replace('.', '-')}`"
+                :help="t(fact.hintKey)"
+              >
+                <USelect
+                  v-model="answers[fact.id]"
+                  :items="answerOptions"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+            <fieldset>
+              <legend class="text-sm font-medium">
+                {{ t(osFact.labelKey) }}
+              </legend>
+              <UCheckboxGroup
+                v-model="osSelected"
+                class="mt-2"
+                orientation="horizontal"
+                :items="osOptions"
+              />
+              <p class="mt-2 text-sm text-(--ui-text-muted)">
+                {{ t(osFact.hintKey) }}
+              </p>
+            </fieldset>
+            <UFormField
+              :label="t(modulesFact.labelKey)"
+              name="profile-modules"
+              :help="t(modulesFact.hintKey)"
+            >
+              <UInput
+                v-model="modulesText"
+                class="w-full"
+                autocomplete="off"
+              />
+            </UFormField>
+          </div>
+        </details>
+      </section>
+
+      <section
+        aria-labelledby="delivery-title"
+        class="form-panel"
+      >
+        <h2
+          id="delivery-title"
+          class="text-lg font-semibold"
+        >
+          {{ t('watch.deliveryTitle') }}
+        </h2>
+        <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+          <URadioGroup
+            v-model="mode"
+            :legend="t('watch.mode')"
+            :items="[{ label: t('watch.modeInstant'), value: 'instant' }, { label: t('watch.modeDaily'), value: 'daily' }]"
+          />
+          <UFormField
+            v-if="mode === 'daily'"
+            :label="t('watch.digestHour')"
+            name="digestHour"
+          >
+            <USelect
+              v-model="digestHour"
+              :items="hourOptions"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+        <fieldset class="mt-4">
+          <legend class="text-sm font-medium">
+            {{ t('watch.channels') }}
+          </legend>
+          <p
+            v-if="channels && !channels.length"
+            class="mt-1 text-sm text-(--ui-text-muted)"
+          >
+            {{ t('watch.noChannels') }}
+            <NuxtLink
+              :to="localePath('/app/channels')"
+              class="underline"
+            >{{ t('app.addChannel') }}</NuxtLink>
+          </p>
+          <ul class="mt-2 space-y-3">
+            <li
+              v-for="c in channels ?? []"
+              :key="c.id"
+            >
+              <UCheckbox
+                :model-value="channelIds.includes(c.id)"
+                :label="c.name"
+                :description="`${t(`channel.types.${c.type}`)}${c.disabledAt ? ` - ${t('channel.disabled')}` : ''}`"
+                @update:model-value="(v) => channelIds = v ? [...channelIds, c.id] : channelIds.filter(id => id !== c.id)"
+              />
+              <ChannelRouteEditor
+                v-if="channelIds.includes(c.id) && routes[c.id]"
+                v-model="routes[c.id]!"
+                :channel-type="c.type"
+                :triage-off="aiTriage === 'off'"
+                class="mt-2 sm:ml-7"
+              />
+            </li>
+          </ul>
+        </fieldset>
+      </section>
+    </fieldset>
+
+    <div
+      v-if="!readonly"
+      class="flex flex-wrap gap-3"
+    >
       <UButton
         type="submit"
         :loading="saving"

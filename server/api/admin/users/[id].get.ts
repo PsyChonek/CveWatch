@@ -1,16 +1,18 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import { adminTargetUser, requireAdmin } from '../../../utils/admin'
 import { useDb, schema } from '../../../utils/db'
 
 const apiDays = 30
 
-// One user for the admin detail page: their watches, channels with delivery health,
-// and daily API use. Channel secrets never leave the server; the hint is enough.
+// One user for the admin detail page: the teams they are in, the watches and channels
+// (with delivery health) of the teams they own, and daily API use. Channel secrets never
+// leave the server; the hint is enough.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const target = await adminTargetUser(getRouterParam(event, 'id'))
   const db = useDb()
-  const { watches, channels, watchChannels, alerts, deliveries, userApiUsage } = schema
+  const { teams, teamMembers, watches, channels, watchChannels, alerts, deliveries, userApiUsage } = schema
+  const owned = useDb().select({ id: teams.id }).from(teams).where(eq(teams.ownerId, target.id))
   const since = new Date(Date.now() - (apiDays - 1) * 86400000)
   const sinceDay = since.toISOString().slice(0, 10)
 
@@ -19,7 +21,15 @@ export default defineEventHandler(async (event) => {
   const watchId = sql.raw('"watches"."id"')
   const channelId = sql.raw('"channels"."id"')
 
-  const [watchRows, channelRows, apiRows] = await Promise.all([
+  const teamId = sql.raw('"teams"."id"')
+  const [teamRows, watchRows, channelRows, apiRows] = await Promise.all([
+    db.select({
+      id: teams.id,
+      name: teams.name,
+      role: teamMembers.role,
+      members: sql<number>`(select count(*) from ${teamMembers} m where m.team_id = ${teamId})::int`,
+      joinedAt: teamMembers.createdAt,
+    }).from(teamMembers).innerJoin(teams, eq(teams.id, teamMembers.teamId)).where(eq(teamMembers.userId, target.id)).orderBy(teamMembers.createdAt),
     db.select({
       id: watches.id,
       name: watches.name,
@@ -30,7 +40,7 @@ export default defineEventHandler(async (event) => {
       alerts30d: sql<number>`(select count(*) from ${alerts} a where a.watch_id = ${watchId} and a.created_at > now() - interval '30 days')::int`,
       lastAlertAt: sql<Date | null>`(select max(a.created_at) from ${alerts} a where a.watch_id = ${watchId})`,
       createdAt: watches.createdAt,
-    }).from(watches).where(eq(watches.userId, target.id)).orderBy(desc(watches.createdAt)),
+    }).from(watches).where(inArray(watches.teamId, owned)).orderBy(desc(watches.createdAt)),
     db.select({
       id: channels.id,
       type: channels.type,
@@ -45,7 +55,7 @@ export default defineEventHandler(async (event) => {
       sent30d: sql<number>`(select count(*) from ${deliveries} d where d.channel_id = ${channelId} and d.status = 'sent' and d.created_at > now() - interval '30 days')::int`,
       failed30d: sql<number>`(select count(*) from ${deliveries} d where d.channel_id = ${channelId} and d.status = 'failed' and d.created_at > now() - interval '30 days')::int`,
       createdAt: channels.createdAt,
-    }).from(channels).where(eq(channels.userId, target.id)).orderBy(desc(channels.createdAt)),
+    }).from(channels).where(inArray(channels.teamId, owned)).orderBy(desc(channels.createdAt)),
     db.select({ day: userApiUsage.day, requests: userApiUsage.requests, errors: userApiUsage.errors })
       .from(userApiUsage).where(and(eq(userApiUsage.userId, target.id), eq(userApiUsage.metric, 'requests'), gte(userApiUsage.day, sinceDay))),
   ])
@@ -69,6 +79,7 @@ export default defineEventHandler(async (event) => {
       plan: target.plan,
       admin: target.admin,
     },
+    teams: teamRows,
     watches: watchRows,
     channels: channelRows,
     api,

@@ -13,14 +13,14 @@ const query = z.object({
   q: z.string().trim().max(100).default(''),
 })
 
-// Every channel with its owner and delivery health. The encrypted secret is not
+// Every channel with its team and the team's owner and delivery health. The encrypted secret is not
 // selected: the full URL or chat id only comes from the reveal route, one channel
 // at a time, and that call is logged.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const { page, sort, dir, status, type, q } = await getValidatedQuery(event, query.parse)
   const db = useDb()
-  const { users, channels, watchChannels, deliveries } = schema
+  const { users, teams, channels, watchChannels, deliveries } = schema
 
   // Qualified on purpose: inside a subquery a bare "id" binds to the subquery's own table.
   const channelId = sql.raw('"channels"."id"')
@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
 
   const like = `%${q.replace(/[\\%_]/g, m => `\\${m}`)}%`
   const filters = [
-    q ? sql`(${channels.name} ilike ${like} or ${users.name} ilike ${like})` : undefined,
+    q ? sql`(${channels.name} ilike ${like} or ${users.name} ilike ${like} or ${teams.name} ilike ${like})` : undefined,
     type !== 'all' ? eq(channels.type, type) : undefined,
     status === 'ok' ? and(isNull(channels.disabledAt), eq(channels.consecutiveFailures, 0)) : undefined,
     status === 'failing' ? and(isNull(channels.disabledAt), gt(channels.consecutiveFailures, 0)) : undefined,
@@ -64,13 +64,15 @@ export default defineEventHandler(async (event) => {
       sent30d,
       failed30d,
       createdAt: channels.createdAt,
+      teamId: teams.id,
+      teamName: teams.name,
       ownerId: users.id,
       ownerName: users.name,
       ownerSuspendedAt: users.suspendedAt,
-    }).from(channels).innerJoin(users, eq(users.id, channels.userId))
+    }).from(channels).innerJoin(teams, eq(teams.id, channels.teamId)).innerJoin(users, eq(users.id, teams.ownerId))
       .where(where).orderBy(order).limit(limit).offset(offset),
     db.select({ count: sql<number>`count(*)::int` })
-      .from(channels).innerJoin(users, eq(users.id, channels.userId)).where(where),
+      .from(channels).innerJoin(teams, eq(teams.id, channels.teamId)).innerJoin(users, eq(users.id, teams.ownerId)).where(where),
   ])
 
   return { items, total: total?.count ?? 0, page, pageSize: adminPageSize }

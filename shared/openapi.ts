@@ -111,7 +111,7 @@ export const operations: Operation[] = [
   },
   {
     id: 'rateAlertVerdict', method: 'post', path: '/api/v1/alerts/{id}/feedback', summary: 'Say whether the verdict on an alert was right', tag: 'Watches', scope: 'write', limit: 'writes',
-    description: 'Stores `correct` or `wrong` on one of your alerts, or `null` to take it back. Only an alert that has a verdict can be rated (422 otherwise). The label is kept with the alert and included in your account export.',
+    description: 'Stores `correct` or `wrong` on one of your alerts, or `null` to take it back. Only an alert that has a verdict can be rated (422 otherwise). The label is kept with the alert and included in the export of the team owner\'s account.',
     parameters: [alertIdParam], body: 'AlertFeedbackInput', response: { status: '200', schema: ref('AlertFeedback'), description: 'The stored feedback.' }, notFound: true,
   },
   {
@@ -226,7 +226,7 @@ function schemas(): Record<string, unknown> {
       additionalProperties: true,
       properties: {
         id: { type: 'string', format: 'uuid' },
-        key: nullable({ type: 'string', pattern: watchKeyPattern.source, description: 'Your own handle for the watch, unique per account, for example stack:api-prod. Null when none is set.' }),
+        key: nullable({ type: 'string', pattern: watchKeyPattern.source, description: 'Your own handle for the watch, unique per team, for example stack:api-prod. Null when none is set.' }),
         name: { type: 'string' },
         enabled: { type: 'boolean' },
         rules: { type: 'array', items: { type: 'object' } },
@@ -332,6 +332,7 @@ function schemas(): Record<string, unknown> {
           type: 'object',
           properties: {
             burstPerMinute: { type: 'integer' }, readsPerDay: { type: 'integer' }, heavyPerDay: { type: 'integer' }, writesPerDay: { type: 'integer' }, activeTokens: { type: 'integer' },
+            watchesPerTeam: { type: 'integer' }, channelsPerTeam: { type: 'integer' }, membersPerTeam: { type: 'integer' }, pendingInvites: { type: 'integer' }, ownedTeams: { type: 'integer' },
           },
         },
         usage: { type: 'object', properties: { reads: { type: 'integer' }, heavy: { type: 'integer' }, writes: { type: 'integer' } } },
@@ -399,12 +400,13 @@ export function buildOpenApi(serverUrl: string) {
     info: {
       title: 'CVEWatch API',
       version: apiVersion,
-      summary: 'Search CVEs and KEV, and manage your watches with a personal access token.',
+      summary: 'Search CVEs and KEV, and manage your team\'s watches with a personal access token.',
       description: [
         'Create a token on the API tokens page of the web app and send it as `Authorization: Bearer cvw_...`.',
         'The cookie session is not accepted here. The same token also works with the MCP server at `/mcp`, for AI agents.',
+        'A token acts as you in the team it was created in, with at most your current role there: a viewer can only read, and the token stops working when you leave the team.',
         '',
-        `Fair use is counted per user, not per token. Free plan: ${defaultLimits.free.burstPerMinute} calls a minute, ${defaultLimits.free.readsPerDay} reads, ${defaultLimits.free.heavyPerDay} previews and ${defaultLimits.free.writesPerDay} writes a day (UTC), ${defaultLimits.free.activeTokens} active tokens.`,
+        `Fair use is counted per team, not per token or member, on the plan of the team's owner. Free plan: ${defaultLimits.free.burstPerMinute} calls a minute, ${defaultLimits.free.readsPerDay} reads, ${defaultLimits.free.heavyPerDay} previews and ${defaultLimits.free.writesPerDay} writes a day (UTC), ${defaultLimits.free.activeTokens} active tokens.`,
         'The supporter plan raises each of them. Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Resource`; a refused call is a 429 with `Retry-After`.',
         'GET /api/v1/account/usage shows your live numbers. Alerts to your channels are never limited.',
       ].join('\n'),

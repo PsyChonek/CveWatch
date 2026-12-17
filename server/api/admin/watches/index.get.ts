@@ -11,13 +11,13 @@ const query = z.object({
   q: z.string().trim().max(100).default(''),
 })
 
-// Every watch with its owner. Rules and filters go out in full: they are not
+// Every watch with its team and the team's owner. Rules and filters go out in full: they are not
 // credentials, and the page keeps them covered until the admin asks for them.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const { page, sort, dir, status, q } = await getValidatedQuery(event, query.parse)
   const db = useDb()
-  const { users, watches, watchChannels, alerts } = schema
+  const { users, teams, watches, watchChannels, alerts } = schema
 
   // Qualified on purpose: inside a subquery a bare "id" binds to the subquery's own table.
   const watchId = sql.raw('"watches"."id"')
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
 
   const like = `%${q.replace(/[\\%_]/g, m => `\\${m}`)}%`
   const filters = [
-    q ? sql`(${watches.name} ilike ${like} or ${users.name} ilike ${like})` : undefined,
+    q ? sql`(${watches.name} ilike ${like} or ${users.name} ilike ${like} or ${teams.name} ilike ${like})` : undefined,
     status === 'enabled' ? eq(watches.enabled, true) : undefined,
     status === 'paused' ? eq(watches.enabled, false) : undefined,
   ].filter(Boolean)
@@ -57,13 +57,15 @@ export default defineEventHandler(async (event) => {
       lastAlertAt,
       createdAt: watches.createdAt,
       updatedAt: watches.updatedAt,
+      teamId: teams.id,
+      teamName: teams.name,
       ownerId: users.id,
       ownerName: users.name,
       ownerSuspendedAt: users.suspendedAt,
-    }).from(watches).innerJoin(users, eq(users.id, watches.userId))
+    }).from(watches).innerJoin(teams, eq(teams.id, watches.teamId)).innerJoin(users, eq(users.id, teams.ownerId))
       .where(where).orderBy(order).limit(limit).offset(offset),
     db.select({ count: sql<number>`count(*)::int` })
-      .from(watches).innerJoin(users, eq(users.id, watches.userId)).where(where),
+      .from(watches).innerJoin(teams, eq(teams.id, watches.teamId)).innerJoin(users, eq(users.id, teams.ownerId)).where(where),
   ])
 
   return { items, total: total?.count ?? 0, page, pageSize: adminPageSize }

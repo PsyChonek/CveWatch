@@ -12,7 +12,9 @@ type Access = 'read' | 'write'
 // The select works with strings; "never" is sent as null.
 const expiryChoices = ['never', '30', '90', '365'] as const
 const form = reactive({ name: '', access: 'read' as Access, expiry: 'never' as typeof expiryChoices[number] })
-const accessOptions = computed(() => (['read', 'write'] as const).map(value => ({ value, label: t(`tokens.access.${value}`) })))
+// A viewer's tokens can only read, whatever the form says, so the form offers read only.
+const accessOptions = computed(() => (tokens.value?.readOnly ? ['read'] as const : ['read', 'write'] as const).map(value => ({ value, label: t(`tokens.access.${value}`) })))
+const { current } = useTeam()
 const expiryOptions = computed(() => expiryChoices.map(value => ({ value, label: t(`tokens.expiry.${value}`) })))
 const siteUrl = useRuntimeConfig().public.siteUrl
 
@@ -100,6 +102,12 @@ function expired(expiresAt: string | null) {
     </h1>
     <p class="mt-1 max-w-2xl text-(--ui-text-muted)">
       {{ t('tokens.lead') }}
+    </p>
+    <p
+      v-if="current"
+      class="mt-2 max-w-2xl text-sm text-(--ui-text-muted)"
+    >
+      {{ t('tokens.teamScope', { team: current.name }) }}
     </p>
     <p class="mt-2 text-sm">
       <a

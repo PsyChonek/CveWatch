@@ -14,13 +14,13 @@ export default defineEventHandler(async (event): Promise<RevealedChannel> => {
   const id = getRouterParam(event, 'id')
   if (!id || !isUuid(id)) notFound()
   const [channel] = await useDb()
-    .select({ secret: schema.channels.secret, userId: schema.channels.userId })
+    .select({ secret: schema.channels.secret, teamId: schema.channels.teamId })
     .from(schema.channels)
     .where(eq(schema.channels.id, id))
   if (!channel) notFound()
 
   const secret = decryptJson<ChannelSecret>(channel.secret)
-  logger.info('admin revealed channel destination', { adminId, channelId: id, ownerId: channel.userId })
+  logger.info('admin revealed channel destination', { adminId, channelId: id, teamId: channel.teamId })
   setResponseHeader(event, 'cache-control', 'no-store')
   return {
     url: secret.url ?? null,

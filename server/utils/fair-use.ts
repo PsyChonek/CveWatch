@@ -6,8 +6,9 @@ import { useDb, schema } from './db'
 import { limitsFor } from './entitlements'
 import { errorMessage, logger } from './logger'
 
-// Fair use of the API and MCP, counted per user (never per token, so more tokens do not
-// raise the limit) and only for bearer-token calls. Alert delivery never goes through
+// Fair use of the API and MCP, counted per team (never per token or member, so more
+// tokens or more accounts do not raise the limit; the limits are the plan of the team's
+// owner) and only for bearer-token calls. Alert delivery never goes through
 // here. The one entry point is consumeFairUse: /api/v1 handlers reach it through
 // requireApi, MCP tool handlers call it directly.
 
@@ -64,19 +65,19 @@ export function deniedFrom(result: FairUseResult): FairUseDenied {
   }
 }
 
-// Counts one call for the user and says whether it may go ahead. The burst bucket is
+// Counts one call for the team and says whether it may go ahead. The burst bucket is
 // checked first and costs nothing; then the daily counter of the call's class is
 // incremented, but only while below the limit, in one statement, so concurrent calls
 // cannot pass it together. A call refused by a daily limit does not count. If the
 // counter cannot be written the call goes ahead: a broken quota table must not take
 // the API down.
 export async function consumeFairUse(
-  user: { userId: string, plan: Plan },
+  team: { teamId: string, plan: Plan },
   cls: CallClass,
   // Tests pass their own clock and limits; callers leave both out.
-  { now = new Date(), limits = limitsFor(user.plan) }: { now?: Date, limits?: Limits } = {},
+  { now = new Date(), limits = limitsFor(team.plan) }: { now?: Date, limits?: Limits } = {},
 ): Promise<FairUseResult> {
-  const bucket = burst.take(user.userId, limits.burstPerMinute, now.getTime())
+  const bucket = burst.take(team.teamId, limits.burstPerMinute, now.getTime())
   const burstResult: FairUseResult = {
     allowed: bucket.allowed,
     resource: 'burst',
@@ -84,7 +85,7 @@ export async function consumeFairUse(
     remaining: bucket.remaining,
     resetSeconds: bucket.resetSeconds,
     resetAt: resetAt(now, bucket.resetSeconds),
-    plan: user.plan,
+    plan: team.plan,
   }
   if (!bucket.allowed || cls === 'meta') return burstResult
 
@@ -97,22 +98,22 @@ export async function consumeFairUse(
     remaining,
     resetSeconds: secondsUntil(nextReset, now),
     resetAt: nextReset.toISOString(),
-    plan: user.plan,
+    plan: team.plan,
   })
   if (limit <= 0) return daily(false, 0)
   try {
-    const [row] = await useDb().insert(schema.userApiUsage)
-      .values({ day: utcDay(now), userId: user.userId, metric: cls, requests: 1, errors: 0 })
+    const [row] = await useDb().insert(schema.teamApiUsage)
+      .values({ day: utcDay(now), teamId: team.teamId, metric: cls, requests: 1 })
       .onConflictDoUpdate({
-        target: [schema.userApiUsage.day, schema.userApiUsage.userId, schema.userApiUsage.metric],
-        set: { requests: sql`${schema.userApiUsage.requests} + 1` },
-        setWhere: lt(schema.userApiUsage.requests, limit),
+        target: [schema.teamApiUsage.day, schema.teamApiUsage.teamId, schema.teamApiUsage.metric],
+        set: { requests: sql`${schema.teamApiUsage.requests} + 1` },
+        setWhere: lt(schema.teamApiUsage.requests, limit),
       })
-      .returning({ requests: schema.userApiUsage.requests })
+      .returning({ requests: schema.teamApiUsage.requests })
     return row ? daily(true, Math.max(0, limit - row.requests)) : daily(false, 0)
   }
   catch (err) {
-    logger.warn('could not count an api call', { userId: user.userId, error: errorMessage(err) })
+    logger.warn('could not count an api call', { teamId: team.teamId, error: errorMessage(err) })
     return daily(true, limit)
   }
 }
@@ -138,16 +139,16 @@ export interface UsageSnapshot {
   resetsAt: string
 }
 
-// Today's counted calls against the plan's limits, for the account page and the
+// Today's counted calls of the team against its plan's limits, for the team page and the
 // usage endpoint. Never counts as a call of its own class.
 export async function usageSnapshot(
-  userId: string,
+  teamId: string,
   plan: Plan,
   { now = new Date(), limits = limitsFor(plan) }: { now?: Date, limits?: Limits } = {},
 ): Promise<UsageSnapshot> {
-  const rows = await useDb().select({ metric: schema.userApiUsage.metric, requests: schema.userApiUsage.requests })
-    .from(schema.userApiUsage)
-    .where(and(eq(schema.userApiUsage.userId, userId), eq(schema.userApiUsage.day, utcDay(now)), inArray(schema.userApiUsage.metric, [...usageClasses])))
+  const rows = await useDb().select({ metric: schema.teamApiUsage.metric, requests: schema.teamApiUsage.requests })
+    .from(schema.teamApiUsage)
+    .where(and(eq(schema.teamApiUsage.teamId, teamId), eq(schema.teamApiUsage.day, utcDay(now)), inArray(schema.teamApiUsage.metric, [...usageClasses])))
   const usage = { reads: 0, heavy: 0, writes: 0 }
   for (const row of rows) usage[row.metric as UsageClass] = row.requests
   return { plan, limits, usage, resetsAt: nextUtcMidnight(now).toISOString() }

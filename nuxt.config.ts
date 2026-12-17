@@ -89,6 +89,10 @@ export default defineNuxtConfig({
     '/api/tokens': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
     '/api/telegram/link': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     '/api/account/export': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    // Invite links are credentials too: a team hands out a few, and a person opens a few.
+    '/api/teams/*/invites': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
+    '/api/invites/**': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
+    '/api/teams': { security: { rateLimiter: { tokensPerInterval: 30, interval: 300000 } } },
     // Decrypts a channel destination for an admin, so it is not something to loop over.
     '/api/admin/channels/*/reveal': { security: { rateLimiter: { tokensPerInterval: 30, interval: 300000 } } },
   },

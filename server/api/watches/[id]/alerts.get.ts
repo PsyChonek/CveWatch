@@ -1,6 +1,6 @@
-import { requireUserId } from '../../../utils/auth'
+import { requireTeam } from '../../../utils/auth'
 import { watchAlerts } from '../../../utils/watch-api'
 
 export default defineEventHandler(async (event) => {
-  return await watchAlerts(await requireUserId(event), getRouterParam(event, 'id')!)
+  return await watchAlerts((await requireTeam(event)).teamId, getRouterParam(event, 'id')!)
 })

@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { channelPatchSchema } from '../../../shared/validation'
-import { ownedChannel, requireUserId } from '../../utils/auth'
+import { ownedChannel, requireTeam } from '../../utils/auth'
 import { useDb, schema } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event)
-  const channel = await ownedChannel(userId, getRouterParam(event, 'id')!)
+  const { teamId } = await requireTeam(event, 'write')
+  const channel = await ownedChannel(teamId, getRouterParam(event, 'id')!)
   const input = await readValidatedBody(event, channelPatchSchema.parse)
   await useDb().update(schema.channels).set({
     ...(input.name !== undefined && { name: input.name }),

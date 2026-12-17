@@ -1,14 +1,14 @@
 import { channelInputSchema } from '../../../shared/validation'
-import { requireUserId } from '../../utils/auth'
+import { requireTeam } from '../../utils/auth'
 import { assertChannelLimit, channelLimitError, insertChannelWithinLimit } from '../../utils/channel-write'
 import { channelHint, validateChannelUrl } from '../../utils/channels'
 import type { ChannelSecret } from '../../utils/channels'
 import { encryptJson, randomToken } from '../../utils/crypto'
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event)
+  const { teamId, userId } = await requireTeam(event, 'write')
   const input = await readValidatedBody(event, channelInputSchema.parse)
-  await assertChannelLimit(userId)
+  await assertChannelLimit(teamId)
   let url: URL
   try {
     url = validateChannelUrl(input.type, input.url)
@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
   }
   const secret: ChannelSecret = { url: url.toString() }
   if (input.type === 'webhook') secret.signingSecret = randomToken(32)
-  const channel = await insertChannelWithinLimit({
+  const { channel, limit } = await insertChannelWithinLimit({
+    teamId,
     userId,
     type: input.type,
     name: input.name,
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
     secret: encryptJson(secret),
     hint: channelHint(input.type, secret),
   })
-  if (!channel) throw channelLimitError()
+  if (!channel) throw channelLimitError(limit)
   setResponseStatus(event, 201)
   // The signing secret is shown once, at creation.
   return { ...channel, signingSecret: secret.signingSecret ?? null }

@@ -21,6 +21,8 @@ export interface AlertVerdictModel {
 const props = defineProps<{ alert: AlertVerdictModel }>()
 const { t, te } = useI18n()
 const toast = useToast()
+const team = useTeam()
+const canRate = computed(() => team.allows('write'))
 
 const feedback = ref<Feedback | null>(props.alert.feedback)
 const saving = ref(false)
@@ -87,7 +89,7 @@ async function rate(answer: Feedback) {
       {{ t('alertVerdict.basedOn') }}: {{ facts.join(', ') }}
     </p>
     <div
-      v-if="alert.verdict"
+      v-if="alert.verdict && canRate"
       role="group"
       :aria-label="t('alertVerdict.feedbackTitle')"
       class="flex flex-wrap items-center gap-2 pt-0.5"
