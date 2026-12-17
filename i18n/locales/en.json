@@ -404,7 +404,7 @@
     "suggestTitle": "Vendors also file this under other names",
     "suggestBody": "Add these too, or CVEs filed under them will not reach you.",
     "addRow": "Add rule",
-    "versionsHelp": "Versions you run are optional, comma separated. A CVE is skipped only when its data clearly rules out every one of them. If the data is missing or unclear, you still get the alert.",
+    "versionsHelp": "Versions you run are optional, comma separated. A CVE is skipped only when its data clearly rules out every one of them. If the data is missing or unclear, you still get the alert. Write the full release, for example 4.17.20: a short one like 4 never rules anything out, and a tag like latest is refused.",
     "filtersTitle": "Filters",
     "deliveryTitle": "Delivery",
     "mode": "When to send",

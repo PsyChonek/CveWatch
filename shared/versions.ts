@@ -1,5 +1,5 @@
 import type { AffectedEntry, AffectedRange } from './types'
-import { compareVersions, schemeForEcosystem } from './version-schemes'
+import { compareVersions, isExactVersion, schemeForEcosystem } from './version-schemes'
 import type { VersionScheme } from './version-schemes'
 
 // Is a version inside what a CVE says is affected? Three answers, and only "out" can
@@ -37,7 +37,10 @@ function holds(op: Operator, order: number): boolean {
   }
 }
 
+// `version` is the one the user runs. A partial or floating one cannot be placed
+// against a range, whatever the range says.
 function allClauses(scheme: VersionScheme, clauses: Clause[], version: string): Containment {
+  if (!isExactVersion(scheme, version)) return 'unknown'
   let inside = true
   for (const clause of clauses) {
     const order = compareVersions(scheme, version, clause.version)

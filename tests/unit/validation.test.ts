@@ -45,6 +45,20 @@ describe('ruleSchema versions', () => {
     expect(ruleSchema.safeParse(rule([''])).success).toBe(false)
   })
 
+  it('refuses tags, wildcards and ranges, which never filter anything', () => {
+    const rule = (versions: string[]) => ({ type: 'package', ecosystem: 'npm', name: 'lodash', versions })
+    for (const bad of ['latest', 'lts', '24.x', '24.*', '*', '^4.17.0', '~4.17', '>=4']) {
+      const result = ruleSchema.safeParse(rule(['4.17.20', bad]))
+      expect(result.success, bad).toBe(false)
+      expect(result.error?.issues[0]?.message).toContain('not a tag, wildcard or range')
+    }
+    expect(ruleSchema.safeParse({ type: 'product', product: 'keycloak', versions: ['26.x'] }).success).toBe(false)
+  })
+
+  it('still accepts a short version, which simply never rules a CVE out', () => {
+    expect(ruleSchema.safeParse({ type: 'package', ecosystem: 'npm', name: 'lodash', versions: ['4', '4.17'] }).success).toBe(true)
+  })
+
   it('ignores versions on keyword and repo rules', () => {
     expect(ruleSchema.parse({ type: 'keyword', value: 'keycloak', versions: ['1.0'] })).toEqual({ type: 'keyword', value: 'keycloak' })
   })

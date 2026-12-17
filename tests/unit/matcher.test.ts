@@ -196,6 +196,18 @@ describe('version-aware package rules', () => {
     expect(matchCve(action, defaultFilters, checkout).matched).toBe(true)
   })
 
+  it('keeps the alert for a listed version that is only a release line or a tag', () => {
+    // The range starts at 24.2.0, so a bare "24" read as 24.0.0 would drop it.
+    const late = lodash([range('>= 24.2.0, < 24.4.0')])
+    expect(matched(['24'], late)).toBe(true)
+    expect(matched(['24.1'], late)).toBe(true)
+    expect(matched(['24.x'], late)).toBe(true)
+    expect(matched(['lts'], late)).toBe(true)
+    expect(matched(['24.1.0'], late)).toBe(false)
+    // One exact version that is out does not hide a second one that is only a line.
+    expect(matched(['24.1.0', '24'], late)).toBe(true)
+  })
+
   it('uses the ecosystem comparator, not semver for everything', () => {
     const maven: WatchRule[] = [{ type: 'package', ecosystem: 'maven', name: 'org.apache.logging.log4j:log4j-core', versions: ['2.17.1'] }]
     const log4j = (r: string) => cve({ packages: [{ ecosystem: 'maven', name: 'org.apache.logging.log4j:log4j-core', vulnerableRange: r }] })
@@ -266,6 +278,14 @@ describe('version-aware product rules', () => {
     expect(matched(['2.4.58'], apache({ ranges: undefined }))).toBe(true)
     expect(matched(['2.4.58'], apache({ ranges: [{ fixed: '2.4.58', versionType: 'custom', status: 'affected' }] }))).toBe(true)
     expect(matched(['not a version'], apache())).toBe(true)
+  })
+
+  it('keeps the alert for a listed version that is only a release line', () => {
+    const late = apache({ ranges: [{ introduced: '2.4.10', fixed: '2.4.58', versionType: 'semver', status: 'affected' }] })
+    expect(matched(['2'], late)).toBe(true)
+    expect(matched(['2.4'], late)).toBe(true)
+    expect(matched(['2.4.x'], late)).toBe(true)
+    expect(matched(['2.4.5'], late)).toBe(false)
   })
 
   it('alerts when the product matched only through a CPE', () => {

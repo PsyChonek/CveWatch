@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions, schemeForEcosystem } from '../../shared/version-schemes'
+import { compareVersions, isExactVersion, isFloatingVersion, schemeForEcosystem } from '../../shared/version-schemes'
 import type { VersionScheme } from '../../shared/version-schemes'
 import { allOut, entryContains, parseVulnerableRange, rangeContains } from '../../shared/versions'
 
@@ -297,5 +297,62 @@ describe('allOut', () => {
     expect(allOut(['out', 'out'])).toBe(true)
     expect(allOut(['out', 'unknown'])).toBe(false)
     expect(allOut(['out', 'in'])).toBe(false)
+  })
+})
+
+describe('running versions that do not name one release', () => {
+  // The range starts at 24.2.0. "24" parses as 24.0.0, which would be "out", but a user
+  // who writes 24 may run 24.3.1, so every case here has to keep the alert.
+  const cases: Array<{ ecosystem: string, range: string, partial: string[], floating: string[], exact: string }> = [
+    { ecosystem: 'npm', range: '>= 24.2.0, < 24.4.0', partial: ['24', '24.1', 'v24'], floating: ['latest', 'lts', '24.x', '24.*', '*', '^24.1.0', '~24.1', '>=24'], exact: '24.1.0' },
+    { ecosystem: 'go', range: '>= 1.24.2, < 1.24.4', partial: ['1', '1.24', 'v1.24'], floating: ['latest', '1.24.x'], exact: 'v1.24.1' },
+    { ecosystem: 'rust', range: '>= 0.24.2, < 0.24.4', partial: ['0', '0.24'], floating: ['*', '0.24.*'], exact: '0.24.1' },
+    { ecosystem: 'nuget', range: '>= 24.2.0, < 24.4.0', partial: ['24', '24.1'], floating: ['24.*', 'latest'], exact: '24.1.0' },
+    { ecosystem: 'composer', range: '>= 24.2.0, < 24.4.0', partial: ['24', 'v24.1'], floating: ['24.x', 'dev-main', 'stable'], exact: '24.1.0' },
+    { ecosystem: 'maven', range: '>= 24.2, < 24.4', partial: ['24'], floating: ['24.x', 'latest', 'RELEASE'], exact: '24.1' },
+    { ecosystem: 'pip', range: '>= 24.2, < 24.4', partial: ['24', '1!24'], floating: ['24.*', 'latest', '24.x'], exact: '24.1' },
+    { ecosystem: 'rubygems', range: '>= 24.2, < 24.4', partial: ['24'], floating: ['24.x', 'latest', '~> 24.1'], exact: '24.1' },
+  ]
+
+  for (const c of cases) {
+    it(`gives no answer for a partial or floating ${c.ecosystem} version`, () => {
+      for (const version of [...c.partial, ...c.floating]) {
+        expect(rangeContains(c.ecosystem, c.range, version), `${c.ecosystem} ${version}`).toBe('unknown')
+      }
+    })
+
+    it(`still decides for a full ${c.ecosystem} version`, () => {
+      expect(rangeContains(c.ecosystem, c.range, c.exact)).toBe('out')
+    })
+  }
+
+  it('does not read 24 as 24.0.0 against a CVE List range that starts at 24.2.0', () => {
+    const entry = {
+      defaultStatus: 'unaffected' as const,
+      ranges: [{ introduced: '24.2.0', fixed: '24.4.0', versionType: 'semver', status: 'affected' as const }],
+    }
+    expect(entryContains(entry, '24')).toBe('unknown')
+    expect(entryContains(entry, '24.2')).toBe('unknown')
+    expect(entryContains(entry, '24.x')).toBe('unknown')
+    expect(entryContains(entry, 'lts')).toBe('unknown')
+    expect(entryContains(entry, '24.1.0')).toBe('out')
+    expect(entryContains(entry, '24.3.1')).toBe('in')
+  })
+
+  it('accepts pre-release and build labels on a full version', () => {
+    expect(isExactVersion('npm', '24.3.1-beta.1')).toBe(true)
+    expect(isExactVersion('npm', '24.3.1+build5')).toBe(true)
+    expect(isExactVersion('maven', '2.0-SNAPSHOT')).toBe(true)
+    expect(isExactVersion('pip', '2.31.0.post1')).toBe(true)
+    expect(isExactVersion('npm', '1.0.0-x86')).toBe(true)
+  })
+
+  it('knows a floating spelling when it sees one', () => {
+    for (const text of ['latest', 'LTS', 'stable', 'main', '*', 'x', '24.x', '24.X.1', '1.*', '^1.2.3', '~1.2', '>=2', '<3', '= 2']) {
+      expect(isFloatingVersion(text), text).toBe(true)
+    }
+    for (const text of ['24', '24.2', '4.17.20', 'v1.2.3', '1.0.0-rc.1', '1.0.0-x86', 'not a version']) {
+      expect(isFloatingVersion(text), text).toBe(false)
+    }
   })
 })

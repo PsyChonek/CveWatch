@@ -20,6 +20,42 @@ export function schemeForEcosystem(ecosystem: string): VersionScheme | null {
   return ecosystemSchemes[ecosystem.toLowerCase()] ?? null
 }
 
+// The version a user lists is what they run, so it has to name one release. Comparing
+// "24" as if it were 24.0.0 would drop a CVE that starts at 24.2.0 from someone who
+// runs 24.3.1, so a release line or a moving tag never decides anything (callers get
+// "unknown" and keep the alert).
+const floatingWords = /^(?:latest|lts|stable|current|newest|edge|next|nightly|canary|main|master|head|trunk|dev|snapshot|release)$/i
+
+// A tag, a wildcard ("24.x", "*") or a range ("^24.1.0", ">=2"): text that points at
+// more than one release. Anything else, even odd text, is left to the parsers.
+export function isFloatingVersion(input: string): boolean {
+  const text = input.trim()
+  return floatingWords.test(text)
+    || /^[~^<>=*]/.test(text)
+    || /(?:^|[.\-_+])[x*](?:[.\-_+]|$)/i.test(text)
+}
+
+// Numbers an exact release carries. semver requires three, so "24.2" is a line there;
+// PyPI, Maven and RubyGems publish two-number releases, NuGet and Composer mostly three.
+const exactParts: Record<VersionScheme, number> = {
+  semver: 3,
+  npm: 3,
+  go: 3,
+  rust: 3,
+  nuget: 3,
+  composer: 3,
+  maven: 2,
+  pip: 2,
+  rubygems: 2,
+}
+
+export function isExactVersion(versionScheme: VersionScheme, input: string): boolean {
+  const text = input.trim()
+  if (isFloatingVersion(text)) return false
+  const m = text.match(/^v?(?:\d+!)?(\d+(?:\.\d+)*)/i)
+  return m !== null && m[1]!.split('.').length >= exactParts[versionScheme]
+}
+
 const sign = (n: number) => (n < 0 ? -1 : n > 0 ? 1 : 0)
 
 function compareNumbers(a: number[], b: number[]): number {

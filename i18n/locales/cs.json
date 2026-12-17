@@ -404,7 +404,7 @@
     "suggestTitle": "Výrobci to vedou i pod jinými názvy",
     "suggestBody": "Přidejte je také, jinak vám CVE vedené pod nimi nepřijdou.",
     "addRow": "Přidat pravidlo",
-    "versionsHelp": "Verze, které provozujete, jsou nepovinné a oddělují se čárkou. CVE se přeskočí, jen když z jeho údajů jasně vyplývá, že se vás žádná z nich netýká. Když údaje chybí nebo jsou nejasné, upozornění dostanete.",
+    "versionsHelp": "Verze, které provozujete, jsou nepovinné a oddělují se čárkou. CVE se přeskočí, jen když z jeho údajů jasně vyplývá, že se vás žádná z nich netýká. Když údaje chybí nebo jsou nejasné, upozornění dostanete. Pište celé vydání, třeba 4.17.20: zkrácená verze jako 4 nikdy nic nevylučuje a štítek jako latest se odmítne.",
     "filtersTitle": "Filtry",
     "deliveryTitle": "Doručení",
     "mode": "Kdy posílat",

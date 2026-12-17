@@ -28,7 +28,7 @@ You describe your stack as rules, add filters, and pick where alerts go. CVEWatc
 
 - **Rules that match how CVE records name things.** Keywords, vendor and product, package and ecosystem (npm, NuGet, Maven, pip, Go, RubyGems, Composer, Rust and more) and GitHub repositories. Add "IIS" and the editor suggests ".NET Framework", because that is where the December 2026 IIS bug (CVE-2026-142748) was filed.
 - **Filters against noise.** Minimum CVSS, minimum EPSS, known-exploited only, exclusion terms, a switch for CVEs nobody has scored yet, and attack-path filters read from the CVSS vector (network only, no account needed, no user action needed). A CVE without a vector always passes.
-- **Version-aware rules.** List the versions you run on a product or package rule and CVEWatch skips a CVE only when its version data clearly rules out every one of them. Missing or unclear data still alerts.
+- **Version-aware rules.** List the versions you run on a product or package rule and CVEWatch skips a CVE only when its version data clearly rules out every one of them. Missing or unclear data still alerts, and so does a listed version that is only a release line (`24`) or a tag (`latest`, `24.x`).
 - **No waiting for NVD.** Matching runs on the CVE record as soon as it is published, before NVD has enriched it.
 - **Fixes before the CVE.** For watched GitHub repositories CVEWatch also posts new releases, since a fix often ships before its CVE is published.
 - **Instant or daily.** Each watch alerts right away or once a day at the hour you choose. A burst of matches becomes one message per channel.

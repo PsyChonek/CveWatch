@@ -8,12 +8,16 @@ import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, un
 import type { ProfileFactId } from './profile'
 import { maxTemplateLength, unknownPlaceholders } from './template'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
+import { isFloatingVersion } from './version-schemes'
 
 const term = z.string().trim().min(2).max(100)
 
 // Versions the user runs, for example "4.17.20". Each one is compared in the rule's
-// ecosystem; text that is not a version of it never excludes an alert.
-const runningVersions = z.array(z.string().trim().min(1).max(64)).max(20).optional()
+// ecosystem; text that is not a full version of it never excludes an alert. Tags and
+// wildcards are refused outright, because they look like a filter and never act as one.
+const runningVersion = z.string().trim().min(1).max(64)
+  .refine(v => !isFloatingVersion(v), 'Use the release you run, such as 4.17.20, not a tag, wildcard or range (latest, 24.x, ^1.2.0)')
+const runningVersions = z.array(runningVersion).max(20).optional()
 
 export const ruleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('keyword'), value: term }),
