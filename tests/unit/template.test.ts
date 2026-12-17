@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatDiscord, formatSlack, formatTeams, formatTelegram, formatWebhook } from '../../server/utils/channels'
 import type { AlertItem } from '../../server/utils/channels'
-import { identityEscaping, renderTemplate, sampleTemplateItem, templateProblems, templateVariableNames, templateVariables, unknownPlaceholders } from '../../shared/template'
+import { identityEscaping, renderTemplate, sampleTemplateItem, templateProblems, templateSamples, templateVariableNames, templateVariables, unknownPlaceholders } from '../../shared/template'
 import type { TemplateItem } from '../../shared/template'
 import { channelRouteSchema, templateSchema } from '../../shared/validation'
 
@@ -169,6 +169,21 @@ describe('sections', () => {
     expect(templateProblems('{{#kev}}a')).toEqual([{ code: 'unclosedSection', names: ['kev'] }])
     expect(templateProblems('a{{/kev}}')).toEqual([{ code: 'strayClose', names: ['kev'] }])
     expect(templateProblems('{{#kev}}{{#high}}x{{/kev}}{{/high}}')).toEqual([{ code: 'strayClose', names: ['kev'] }])
+  })
+
+  it('refuses a section inside one of the same name, which cannot render right', () => {
+    expect(templateProblems('{{#kev}}A{{^kev}}B{{/kev}}C{{/kev}}')).toEqual([{ code: 'nestedSection', names: ['kev'] }])
+    expect(templateProblems('{{#kev}}{{#high}}{{#kev}}x{{/kev}}{{/high}}{{/kev}}')).toEqual([{ code: 'nestedSection', names: ['kev'] }])
+    // Side by side is fine, and so is nesting of different flags.
+    expect(templateProblems('{{#kev}}A{{/kev}}{{^kev}}B{{/kev}}')).toEqual([])
+    expect(templateProblems('{{#kev}}{{^high}}x{{/high}}{{/kev}}')).toEqual([])
+  })
+
+  it('expands nested sections of different flags on each sample', () => {
+    const text = '{{#kev}}K{{#critical}}C{{/critical}}{{/kev}}{{^kev}}N{{^scored}}U{{/scored}}{{/kev}}'
+    expect(renderTemplate(text, templateSamples.kev)).toBe('KC')
+    expect(renderTemplate(text, templateSamples.cve)).toBe('N')
+    expect(renderTemplate(text, templateSamples.release)).toBe('NU')
   })
 })
 

@@ -1,35 +1,44 @@
 import { and, eq } from 'drizzle-orm'
-import { sampleTemplateItem } from '../../shared/template'
+import { templateSamples } from '../../shared/template'
+import type { TemplateSampleId } from '../../shared/template'
+import type { VerdictValue } from '../../shared/verdict'
 import { ownedChannel, ownedWatch } from './auth'
 import type { AlertItem } from './channels'
 import { useDb, schema } from './db'
 import { sendToChannelRow } from './dispatch'
 
-// A test message to one of the team's channels: a fixed sample CVE, rendered with the
+// A test message to one of the team's channels: a fixed sample alert, rendered with the
 // text the caller is checking. Nothing here reads a real CVE or creates an alert, and the
 // send counts toward the channel's health like a real one (a broken URL shows up).
 //
 // Which text: the `template` given (an unsaved draft), else the watch's own text for this
 // channel, else the channel's default, else the built-in body. Null or blank in `template`
 // means "the stored text", not "no text".
+//
+// Which alert: `sample` picks one of `templateSamples` (a critical KEV entry by default, a
+// plain high-severity CVE or a release), so the sections that are off for one can be seen
+// on another.
 
 function siteUrl(): string {
   return (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 }
 
-function sampleAlert(watchName: string, template: string | null): AlertItem {
+// The rule a real verdict of that kind would carry.
+const sampleRules: Record<TemplateSampleId, string> = { kev: 'no_rule', cve: 'no_insight', release: 'no_rule' }
+
+function sampleAlert(sample: TemplateSampleId, watchName: string, template: string | null): AlertItem {
+  const item = templateSamples[sample]
   return {
-    ...sampleTemplateItem,
-    kind: 'kev',
-    title: `Test alert from CVEWatch: ${sampleTemplateItem.title}`,
+    ...item,
+    title: `Test alert from CVEWatch: ${item.title}`,
     url: `${siteUrl()}/app/channels`,
     kevDueDate: null,
     ransomware: null,
-    cveIds: [],
+    cveIds: sample === 'release' ? ['CVE-2026-12345'] : [],
     watchName,
     publishedAt: new Date().toISOString(),
     // The verdict view of a real alert carries its rule and facts too.
-    verdict: sampleTemplateItem.verdict ? { value: 'relevant', rule: 'no_rule', reason: sampleTemplateItem.verdict.reason, facts: [] } : null,
+    verdict: item.verdict ? { value: item.verdict.value as VerdictValue, rule: sampleRules[sample], reason: item.verdict.reason, facts: [] } : null,
     insight: null,
     template,
   }
@@ -40,6 +49,7 @@ export interface TestMessage {
   // A watch of the team, by id, whose text for this channel is used when no template is given.
   watchId?: string
   template?: string | null
+  sample?: TemplateSampleId
 }
 
 export async function sendTestMessage(teamId: string, input: TestMessage) {
@@ -54,6 +64,6 @@ export async function sendTestMessage(teamId: string, input: TestMessage) {
     stored = link?.template ?? channel.template
   }
   const template = input.template?.trim() || stored
-  const result = await sendToChannelRow(channel, [sampleAlert(watchName, template)])
+  const result = await sendToChannelRow(channel, [sampleAlert(input.sample ?? 'kev', watchName, template)])
   return { ok: result.ok, error: result.ok ? null : (result.error ?? 'unknown error'), usedTemplate: template !== null }
 }

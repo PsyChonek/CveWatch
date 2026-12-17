@@ -102,3 +102,30 @@ export function fillCountBuckets(rows: { bucket: string, count: number }[], star
   const byBucket = new Map(rows.map(r => [r.bucket, r.count]))
   return starts.map(start => ({ start, count: byBucket.get(start) ?? 0 }))
 }
+
+// A team's alerts per bucket: CVE and KEV alerts by the CVE's severity, releases apart,
+// since a release has no score.
+export const alertSeriesKeys = [...severityKeys, 'release'] as const
+export type AlertSeriesKey = typeof alertSeriesKeys[number]
+
+export function fillAlertBuckets(rows: { bucket: string, kind: string, severity: string | null, count: number }[], starts: string[]): { start: string, counts: Record<AlertSeriesKey, number> }[] {
+  const byBucket = new Map<string, Record<AlertSeriesKey, number>>()
+  for (const r of rows) {
+    const counts = byBucket.get(r.bucket) ?? { ...emptyCounts(), release: 0 }
+    counts[r.kind === 'release' ? 'release' : severityKey(r.severity)] += r.count
+    byBucket.set(r.bucket, counts)
+  }
+  return starts.map(start => ({ start, counts: byBucket.get(start) ?? { ...emptyCounts(), release: 0 } }))
+}
+
+// Deliveries per bucket by outcome. Pending ones are still being retried and stay out.
+export function fillDeliveryBuckets(rows: { bucket: string, status: string, count: number }[], starts: string[]): { start: string, sent: number, failed: number }[] {
+  const byBucket = new Map<string, { sent: number, failed: number }>()
+  for (const r of rows) {
+    if (r.status !== 'sent' && r.status !== 'failed') continue
+    const counts = byBucket.get(r.bucket) ?? { sent: 0, failed: 0 }
+    counts[r.status] += r.count
+    byBucket.set(r.bucket, counts)
+  }
+  return starts.map(start => ({ start, ...(byBucket.get(start) ?? { sent: 0, failed: 0 }) }))
+}

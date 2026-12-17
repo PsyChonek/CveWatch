@@ -88,7 +88,9 @@ export const templateSectionNames = Object.keys(templateSections)
 
 const placeholder = /\{\{\s*([A-Za-z][\w.]*)\s*\}\}/g
 const sectionTag = /\{\{\s*([#^/])\s*([A-Za-z][\w.]*)\s*\}\}/g
-// One innermost-first pass: an opening tag, the text up to its own closing tag.
+// An opening tag and the text up to the next closing tag of the same name. Outer sections
+// are expanded first and their inner ones on the next pass; that pairs tags correctly
+// because a section never sits inside one of the same name (templateProblems refuses it).
 const sectionBlock = /\{\{\s*([#^])\s*([A-Za-z][\w.]*)\s*\}\}([\s\S]*?)\{\{\s*\/\s*\2\s*\}\}/g
 
 // Placeholder names in a template that are not in the variable list.
@@ -103,6 +105,7 @@ export type TemplateProblem
     | { code: 'unknownSection', names: string[] }
     | { code: 'unclosedSection', names: [string] }
     | { code: 'strayClose', names: [string] }
+    | { code: 'nestedSection', names: [string] }
 
 export function templateProblems(template: string): TemplateProblem[] {
   const problems: TemplateProblem[] = []
@@ -113,6 +116,9 @@ export function templateProblems(template: string): TemplateProblem[] {
   const open: string[] = []
   for (const [, sign, name] of template.matchAll(sectionTag)) {
     if (!sections.has(name!)) badSections.add(name!)
+    // A section inside one of the same name cannot be told apart from its parent's end
+    // (expandSections pairs an opening tag with the next closing tag of that name).
+    if (sign !== '/' && open.includes(name!)) return [...problems, { code: 'nestedSection', names: [name!] }]
     if (sign !== '/') open.push(name!)
     else if (open.at(-1) === name) open.pop()
     else return [...problems, { code: 'strayClose', names: [name!] }]
@@ -130,11 +136,12 @@ export function templateProblemText(problem: TemplateProblem): string {
     case 'unknownSection': return `Unknown section: ${problem.names.join(', ')}. Use one of ${templateSectionNames.join(', ')}, as {{#kev}}...{{/kev}} or {{^kev}}...{{/kev}}`
     case 'unclosedSection': return `Section {{#${first}}} is not closed with {{/${first}}}`
     case 'strayClose': return `{{/${first}}} closes a section that is not open`
+    case 'nestedSection': return `A ${first} section cannot open inside another ${first} section. Close it with {{/${first}}} first`
   }
 }
 
-// Keeps or drops each section's text by its flag. Innermost sections go first, so nested
-// sections of different flags work; an unknown flag counts as off.
+// Keeps or drops each section's text by its flag, outermost first, so nested sections of
+// different flags work; an unknown flag counts as off.
 function expandSections(template: string, item: TemplateItem): string {
   let text = template
   for (let pass = 0; pass < 50; pass++) {
@@ -186,20 +193,62 @@ export function renderTemplate(template: string, item: TemplateItem, escaping: T
   return `${out.trimEnd()}...`
 }
 
-// A fixed CVE for the live preview in the editor.
-export const sampleTemplateItem: TemplateItem = {
-  kind: 'cve',
-  id: 'CVE-2026-12345',
-  title: 'Remote code execution in Example Server',
-  url: 'https://cve.vazac.dev/cve/CVE-2026-12345',
-  summary: 'Example Server before 2.4.1 lets an unauthenticated attacker run code through a crafted request.',
-  severity: 'CRITICAL',
-  score: 9.8,
-  epss: 0.42,
-  kevAddedAt: '2026-12-16',
-  products: ['Example vendor Example Server'],
-  watchName: 'Production stack',
-  matchedBy: 'product example server',
-  verdict: { value: 'relevant', reason: 'It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.' },
-  insight: { summary: 'A crafted request lets an unauthenticated attacker run code on the server.' },
+// Fixed alerts for the live preview in the editor and the test message, one per kind of
+// alert, so every section of a template can be seen switched on and off: `kev` is a
+// critical KEV entry judged relevant, `cve` a plain high-severity CVE judged unsure and
+// `release` a release, which has no score, severity or verdict.
+export const templateSampleIds = ['kev', 'cve', 'release'] as const
+export type TemplateSampleId = typeof templateSampleIds[number]
+
+export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'kev' | 'cve' | 'release' }> = {
+  kev: {
+    kind: 'kev',
+    id: 'CVE-2026-12345',
+    title: 'Remote code execution in Example Server',
+    url: 'https://cve.vazac.dev/cve/CVE-2026-12345',
+    summary: 'Example Server before 2.4.1 lets an unauthenticated attacker run code through a crafted request.',
+    severity: 'CRITICAL',
+    score: 9.8,
+    epss: 0.42,
+    kevAddedAt: '2026-12-16',
+    products: ['Example vendor Example Server'],
+    watchName: 'Production stack',
+    matchedBy: 'product example server',
+    verdict: { value: 'relevant', reason: 'It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.' },
+    insight: { summary: 'A crafted request lets an unauthenticated attacker run code on the server.' },
+  },
+  cve: {
+    kind: 'cve',
+    id: 'CVE-2026-23456',
+    title: 'Path traversal in Example Library file upload',
+    url: 'https://cve.vazac.dev/cve/CVE-2026-23456',
+    summary: 'The upload handler of Example Library before 3.1.2 lets a signed-in user write files outside the upload folder.',
+    severity: 'HIGH',
+    score: 8.1,
+    epss: 0.004,
+    kevAddedAt: null,
+    products: ['npm example-library'],
+    watchName: 'Production stack',
+    matchedBy: 'package npm example-library',
+    verdict: { value: 'unsure', reason: 'There is no analysis of the CVE text yet, so nothing can rule it out.' },
+    insight: null,
+  },
+  release: {
+    kind: 'release',
+    id: 'example/server v2.4.1',
+    title: 'Example Server 2.4.1',
+    url: 'https://github.com/example/server/releases/tag/v2.4.1',
+    summary: 'Security release: fixes CVE-2026-12345 in the request parser.',
+    severity: null,
+    score: null,
+    epss: null,
+    kevAddedAt: null,
+    products: [],
+    watchName: 'Production stack',
+    matchedBy: 'repo example/server',
+    verdict: null,
+    insight: null,
+  },
 }
+
+export const sampleTemplateItem: TemplateItem = templateSamples.kev

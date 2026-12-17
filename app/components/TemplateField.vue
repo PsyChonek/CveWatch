@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { previewSpans } from '~~/shared/message-preview'
 import type { PreviewStyle } from '~~/shared/message-preview'
-import { identityEscaping, maxTemplateLength, renderTemplate, sampleTemplateItem, templateProblems, templateSectionNames, templateVariableNames } from '~~/shared/template'
-import type { TemplateEscaping } from '~~/shared/template'
+import { identityEscaping, maxTemplateLength, renderTemplate, templateProblems, templateSampleIds, templateSamples, templateSectionNames, templateVariableNames } from '~~/shared/template'
+import type { TemplateEscaping, TemplateSampleId } from '~~/shared/template'
 import { presetTemplate, templatePresetIds } from '~~/shared/template-presets'
 import type { TemplatePresetId } from '~~/shared/template-presets'
 import type { ChannelType } from '~~/shared/types'
@@ -27,6 +27,7 @@ const problemText = computed(() => {
       case 'unknownSection': return t('route.unknownSection', { names: p.names.join(', ') })
       case 'unclosedSection': return t('route.unclosedSection', { name: `{{#${p.names[0]}}}` })
       case 'strayClose': return t('route.strayClose', { name: `{{/${p.names[0]}}}` })
+      case 'nestedSection': return t('route.nestedSection', { flag: p.names[0], close: `{{/${p.names[0]}}}` })
     }
   })
   return problems.length ? problems.join(' ') : undefined
@@ -35,7 +36,11 @@ const problemText = computed(() => {
 const usesFallback = computed(() => !text.value.trim() && Boolean(props.fallback?.trim()))
 // Chat channels turn {{link}} into a link on the CVE id; the preview shows the id.
 const previewEscaping: TemplateEscaping = { ...identityEscaping, link: (_url, label) => label }
-const preview = computed(() => renderTemplate((usesFallback.value ? props.fallback! : text.value).trim(), sampleTemplateItem, props.channelType === 'webhook' ? identityEscaping : previewEscaping))
+// Which sample alert the preview and the test message use, so sections that are off for
+// a KEV entry ({{^kev}}, the other severities) can be checked too.
+const sample = ref<TemplateSampleId>('kev')
+const sampleItems = computed(() => templateSampleIds.map(value => ({ value, label: t(`route.sample.${value}`) })))
+const preview = computed(() => renderTemplate((usesFallback.value ? props.fallback! : text.value).trim(), templateSamples[sample.value], props.channelType === 'webhook' ? identityEscaping : previewEscaping))
 // Styled like the channel shows it, as elements rather than HTML.
 const previewText = computed(() => previewSpans(preview.value, props.channelType))
 const spanTags: Record<PreviewStyle | 'plain', string> = { plain: 'span', bold: 'strong', italic: 'em', strike: 's', code: 'code' }
@@ -86,7 +91,7 @@ async function sendTest() {
   testing.value = true
   try {
     const template = (usesFallback.value ? props.fallback! : text.value).trim() || null
-    const res = await $fetch<{ ok: boolean, error: string | null }>(`/api/channels/${props.testChannelId}/test`, { method: 'POST', body: { template } })
+    const res = await $fetch<{ ok: boolean, error: string | null }>(`/api/channels/${props.testChannelId}/test`, { method: 'POST', body: { template, sample: sample.value } })
     toast.add(res.ok ? { title: t('channel.testOk'), color: 'success' } : { title: t('channel.testFailed'), description: res.error ?? undefined, color: 'error' })
   }
   catch (err) {
@@ -186,9 +191,18 @@ function insert(name: string) {
       class="mt-3"
       aria-live="polite"
     >
-      <p class="text-sm font-medium">
-        {{ t(usesFallback ? 'route.previewFallback' : 'route.preview', { channel: t(`channel.types.${props.channelType}`) }) }}
-      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm font-medium">
+          {{ t(usesFallback ? 'route.previewFallback' : 'route.preview', { channel: t(`channel.types.${props.channelType}`) }) }}
+        </p>
+        <USelect
+          v-model="sample"
+          :items="sampleItems"
+          :aria-label="t('route.sample.label')"
+          size="xs"
+          class="w-full sm:w-64"
+        />
+      </div>
       <div
         v-if="preview"
         class="mt-1 whitespace-pre-wrap break-words border border-(--ui-border) bg-(--ui-bg) p-3 text-sm"

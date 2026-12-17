@@ -30,7 +30,7 @@ Sections keep a part of the text only for some alerts:
 {{#critical}}Page the on-call engineer.{{/critical}}
 ```
 
-`{{#flag}}...{{/flag}}` keeps its text when the flag holds, `{{^flag}}...{{/flag}}` when it does not. Flags: `kev`, `critical`, `high`, `medium`, `low` (the CVSS severity), `scored` (has a CVSS score), `release`, `relevant` (the verdict). Sections of different flags can nest. An unknown placeholder or flag, or a section that is not closed, is refused when you save.
+`{{#flag}}...{{/flag}}` keeps its text when the flag holds, `{{^flag}}...{{/flag}}` when it does not. Flags: `kev`, `critical`, `high`, `medium`, `low` (the CVSS severity), `scored` (has a CVSS score), `release`, `relevant` (the verdict). Sections of different flags can nest; a section inside one of the same flag (`{{#kev}}...{{^kev}}...{{/kev}}...{{/kev}}`) cannot, so put them side by side instead. An unknown placeholder or flag, a section that is not closed or one nested inside the same flag is refused when you save.
 
 ## Formatting per channel
 
@@ -47,4 +47,4 @@ Write the body in the channel's own format. Everything a placeholder inserts is 
 
 ## Checking a template
 
-The editor shows a preview with a sample CVE as the channel would format it. To see the real thing, press "Send a test with this text": it posts the sample CVE to the channel with the text as it is in the editor, saved or not. Agents can do the same with the MCP tool `send_test_message`. Both post a real message the channel's members will see.
+The editor shows a preview as the channel would format it, on one of three sample alerts: a critical KEV entry, a high-severity CVE that is not on KEV, or a release. Switch the sample to see the sections that are off for the first one, such as `{{^kev}}` or `{{#high}}`. To see the real thing, press "Send a test with this text": it posts the chosen sample to the channel with the text as it is in the editor, saved or not. Agents can do the same with the MCP tool `send_test_message` and its `sample` argument (`kev`, `cve` or `release`). Both post a real message the channel's members will see.

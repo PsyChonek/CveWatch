@@ -8,7 +8,7 @@ import { cveSorts } from './cve-filters'
 import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
-import { maxTemplateLength, templateProblems, templateProblemText } from './template'
+import { maxTemplateLength, templateProblems, templateProblemText, templateSampleIds } from './template'
 import { feedbackValues } from './triage'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
 import { isFloatingVersion } from './version-schemes'
@@ -226,10 +226,12 @@ export const channelPatchSchema = z.object({
   enable: z.literal(true).optional(),
 })
 
-// A test message to a channel: an unsaved text to check, or a watch whose text to use.
+// A test message to a channel: an unsaved text to check, or a watch whose text to use, on
+// one of the sample alerts (a critical KEV entry when left out).
 export const channelTestSchema = z.object({
   template: templateSchema.optional(),
   watchId: z.uuid().optional(),
+  sample: z.enum(templateSampleIds).optional(),
 })
 
 export const telegramLinkSchema = z.object({

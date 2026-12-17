@@ -5,7 +5,7 @@ import type { CallClass } from './entitlements'
 import type { InsightView } from './insight'
 import { feedMaxPage } from './paging'
 import { osNames, profileFacts } from './profile'
-import { templateSectionNames, templateVariableNames } from './template'
+import { templateSampleIds, templateSectionNames, templateVariableNames } from './template'
 import { aiTriageInfo } from './triage'
 import { aiTriageModes, defaultAiTriage, normalizeFilters } from './types'
 import { verdictRuleIds, verdictRuleInfo } from './verdict'
@@ -35,7 +35,8 @@ export interface McpToolMeta {
   scope: TokenScope
   // The fair-use class every call is counted in.
   cls: CallClass
-  annotations: { readOnlyHint: boolean, destructiveHint?: boolean, idempotentHint?: boolean, openWorldHint: false }
+  // openWorldHint: whether the tool reaches outside CveWatch (send_test_message posts to the channel's service).
+  annotations: { readOnlyHint: boolean, destructiveHint?: boolean, idempotentHint?: boolean, openWorldHint: boolean }
   input: z.ZodObject
 }
 
@@ -277,19 +278,21 @@ export const mcpTools = {
   send_test_message: {
     title: 'Send a test message',
     description: [
-      'Send one sample CVE (a made-up critical KEV entry) to one of the team\'s channels, so you and the user can see a message template as the channel really shows it, without waiting for a real CVE.',
+      'Send one made-up sample alert to one of the team\'s channels, so you and the user can see a message template as the channel really shows it, without waiting for a real CVE.',
+      '`sample` picks the alert: "kev" (default, a critical CISA KEV entry judged relevant), "cve" (a plain high-severity CVE, not on KEV, judged unsure) or "release" (a release, with no score or verdict). Use a second sample to check {{^kev}} and the other sections that are off for the first one.',
       'Text used: `template` when given (check a draft before upsert_watch), else the watch\'s own text for that channel (give the watch id or key), else the channel\'s default text, else the built-in body.',
       'It posts a real message the channel\'s members will see, so ask the user first and send one, not a series. Answers ok, or the error the channel returned.',
       'Needs the write scope and counts as a write call.',
     ].join(' '),
     scope: 'write',
     cls: 'writes',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     input: z.object({
       channelId: z.uuid().describe('A channel id from list_channels.'),
       id: watchRef.shape.id,
       key: watchRef.shape.key,
       template: channelRouteSchema.shape.template.optional().describe('A template to try, with the same placeholders and sections as upsert_watch. Leave out to use the stored text.'),
+      sample: z.enum(templateSampleIds).optional().describe('Which sample alert to send: "kev" (default), "cve" or "release".'),
     }).refine(ref => ref.id === undefined || ref.key === undefined, 'Give at most one of id or key'),
   },
   delete_watch: {

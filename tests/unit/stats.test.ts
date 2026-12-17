@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillCountBuckets, fillRunBuckets, fillSeverityBuckets, periodBuckets, severityKey, weekStart } from '../../shared/stats'
+import { fillAlertBuckets, fillCountBuckets, fillDeliveryBuckets, fillRunBuckets, fillSeverityBuckets, periodBuckets, severityKey, weekStart } from '../../shared/stats'
 
 describe('severityKey', () => {
   it('maps NVD severities and folds the rest into unscored', () => {
@@ -83,6 +83,32 @@ describe('fillCountBuckets', () => {
     expect(fillCountBuckets([{ bucket: '2026-12-15', count: 3 }], ['2026-12-14', '2026-12-15'])).toEqual([
       { start: '2026-12-14', count: 0 },
       { start: '2026-12-15', count: 3 },
+    ])
+  })
+})
+
+describe('fillAlertBuckets', () => {
+  it('counts releases apart from the severity of CVE and KEV alerts', () => {
+    const out = fillAlertBuckets([
+      { bucket: '2026-12-15', kind: 'cve', severity: 'HIGH', count: 2 },
+      { bucket: '2026-12-15', kind: 'kev', severity: 'HIGH', count: 1 },
+      { bucket: '2026-12-15', kind: 'release', severity: null, count: 4 },
+      { bucket: '2026-12-15', kind: 'cve', severity: null, count: 1 },
+    ], ['2026-12-14', '2026-12-15'])
+    expect(out[0]!.counts).toEqual({ critical: 0, high: 0, medium: 0, low: 0, unscored: 0, release: 0 })
+    expect(out[1]!.counts).toEqual({ critical: 0, high: 3, medium: 0, low: 0, unscored: 1, release: 4 })
+  })
+})
+
+describe('fillDeliveryBuckets', () => {
+  it('counts sent and failed, leaves pending out and fills gaps', () => {
+    expect(fillDeliveryBuckets([
+      { bucket: '2026-12-15', status: 'sent', count: 5 },
+      { bucket: '2026-12-15', status: 'failed', count: 1 },
+      { bucket: '2026-12-15', status: 'pending', count: 2 },
+    ], ['2026-12-14', '2026-12-15'])).toEqual([
+      { start: '2026-12-14', sent: 0, failed: 0 },
+      { start: '2026-12-15', sent: 5, failed: 1 },
     ])
   })
 })

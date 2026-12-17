@@ -137,6 +137,17 @@ describe('tool table', () => {
     expect(mcpTools.send_test_message).toMatchObject({ scope: 'write', cls: 'writes' })
   })
 
+  it('marks only send_test_message as reaching outside CveWatch', () => {
+    expect(mcpToolNames.filter(name => mcpTools[name].annotations.openWorldHint)).toEqual(['send_test_message'])
+  })
+
+  it('lets send_test_message pick a sample alert', () => {
+    const input = mcpTools.send_test_message.input
+    const channelId = '00000000-0000-4000-8000-000000000000'
+    expect(input.parse({ channelId, sample: 'release' }).sample).toBe('release')
+    expect(input.safeParse({ channelId, sample: 'other' }).success).toBe(false)
+  })
+
   it.each(mcpToolNames)('%s has a description, a title, a schema, a scope and a class', (name) => {
     const tool = mcpTools[name]
     expect(tool.title.length).toBeGreaterThan(5)

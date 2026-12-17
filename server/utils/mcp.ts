@@ -111,7 +111,7 @@ const handlers: Handlers = {
 
   async send_test_message({ teamId }, args) {
     const watchId = args.id !== undefined || args.key !== undefined ? await watchIdOf(teamId, args) : undefined
-    const result = await sendTestMessage(teamId, { channelId: args.channelId, watchId, template: args.template })
+    const result = await sendTestMessage(teamId, { channelId: args.channelId, watchId, template: args.template, sample: args.sample })
     return result.ok
       ? { sent: true, usedTemplate: result.usedTemplate }
       : { sent: false, error: result.error }
