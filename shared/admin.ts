@@ -11,6 +11,7 @@ export const adminTasks = [
   'dispatch:retry',
   'dispatch:digest',
   'dispatch:heartbeat',
+  'triage:insight',
   'health:check',
   'maintenance:prune',
 ] as const

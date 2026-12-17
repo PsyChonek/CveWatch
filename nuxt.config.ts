@@ -30,6 +30,10 @@ export default defineNuxtConfig({
     githubToken: '',
     telegramBotToken: '',
     telegramWebhookSecret: '',
+    // Optional. Turns on the model insight of CVE text (server/utils/insight.ts); empty
+    // means no calls and no insight. The model, run cap and daily cap are NUXT_AI_MODEL,
+    // NUXT_AI_INSIGHT_RUN_CAP and NUXT_AI_INSIGHT_DAILY_CAP, read there from the environment.
+    anthropicApiKey: '',
     // Optional Slack/Discord webhook that gets source-stale and error alerts.
     adminAlertWebhook: '',
     // Comma-separated "provider:providerId" list of admins, e.g. "github:123456".
@@ -98,7 +102,7 @@ export default defineNuxtConfig({
       cache: { driver: 'lru-cache', max: 2000, maxSize: 24 * 1024 * 1024 },
     },
     scheduledTasks: {
-      '*/5 * * * *': ['ingest:cvelist', 'dispatch:retry'],
+      '*/5 * * * *': ['ingest:cvelist', 'dispatch:retry', 'triage:insight'],
       '*/10 * * * *': ['ingest:ghsa', 'ingest:releases'],
       '15 * * * *': ['ingest:kev'],
       '25 * * * *': ['ingest:names'],
