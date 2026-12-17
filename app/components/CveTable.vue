@@ -43,6 +43,12 @@ function products(item: CveListItem): string {
 
 const compact = computed(() => props.variant === 'compact')
 const kevList = computed(() => props.variant === 'kev' || props.allExploited)
+
+// Compact rows have no date column, so the date rides on the second line: when the CVE
+// was published, or on a list of exploited CVEs, when it was added to KEV.
+function rowDate(item: CveListItem): string | null {
+  return kevList.value ? item.kevAddedAt : item.publishedAt
+}
 </script>
 
 <template>
@@ -133,6 +139,15 @@ const kevList = computed(() => props.variant === 'kev' || props.allExploited)
             >
               {{ item.id }}
             </NuxtLink>
+            <time
+              v-if="compact && rowDate(item)"
+              :datetime="rowDate(item)!"
+              :title="kevList ? t('table.kevAdded') : t('table.published')"
+              class="shrink-0 whitespace-nowrap"
+            >
+              <span class="sr-only">{{ kevList ? t('table.kevAdded') : t('table.published') }}:</span>
+              {{ date(rowDate(item)) }}
+            </time>
             <KevMark
               v-if="!kevList || item.kevRansomware"
               :added-at="item.kevAddedAt"
