@@ -6,3 +6,18 @@
 export function publicCache(name: string, maxAge: number) {
   return { name, maxAge, swr: false }
 }
+
+// Drops every cached response of the named handlers, for data that changes in one batch
+// (a job run) and should show at once instead of after maxAge. Nitro keys handler
+// entries as `nitro:handlers:<name>:<path>.<hash>.json` in the cache storage.
+export async function clearPublicCache(names: string[]): Promise<number> {
+  const storage = useStorage('cache')
+  let removed = 0
+  for (const name of names) {
+    for (const key of await storage.getKeys(`nitro:handlers:${name}`)) {
+      await storage.removeItem(key)
+      removed++
+    }
+  }
+  return removed
+}

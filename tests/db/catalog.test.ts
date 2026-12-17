@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { catalogKey, getCatalogProduct, listCatalog, productSlugsForCve, refreshCatalog } from '../../server/utils/catalog'
 import { searchCves } from '../../server/utils/cve-feed'
 import { schema, useDb } from '../../server/utils/db'
+import { api, base, login } from './helpers'
 
 // Talks to the database directly, like dispatch.test.ts:
 //   NUXT_DATABASE_URL=postgres://... pnpm test:db
@@ -72,5 +73,35 @@ run('product catalog', () => {
     const list = await listCatalog({ q: tag, sort: 'cves', page: 1 })
     expect(list.items.some(p => p.slug === dotted!.slug)).toBe(false)
     expect((await getCatalogProduct(`${tag}-corp-widget-server-pro`))?.cveCount).toBe(2)
+  })
+})
+
+// Over HTTP: a catalog run must show at once on the cached public list, not after the
+// cache's 10 minutes. Needs a live server, the database and a listed admin to run the task:
+//   CVEWATCH_TEST_URL=http://localhost:3000 CVEWATCH_TEST_ADMIN=admin NUXT_DATABASE_URL=... pnpm test:db
+const runLive = base && process.env.CVEWATCH_TEST_ADMIN && (process.env.NUXT_DATABASE_URL || process.env.DATABASE_URL) ? describe : describe.skip
+
+runLive('product catalog cache', () => {
+  const db = useDb()
+  const liveTag = `zzlive${Date.now().toString(36)}`
+  const liveId = `CVE-2091-${n}`
+
+  afterAll(async () => {
+    await db.delete(schema.cves).where(inArray(schema.cves.id, [liveId]))
+    await db.delete(schema.products).where(like(schema.products.key, `%${liveTag}%`))
+  })
+
+  it('drops the cached lists when the catalog task runs', async () => {
+    const path = `/api/catalog/products?q=${liveTag}&sort=cves&page=1`
+    await db.insert(schema.cves).values({ id: liveId, state: 'PUBLISHED', description: liveTag, haystack: liveTag, publishedAt: new Date(), affected: [{ vendor: `${liveTag} Corp`, product: 'Gadget' }] })
+    // Not in the catalog before a run; this answer is now cached.
+    expect((await (await api(null, path)).json()).total).toBe(0)
+
+    const admin = await login(process.env.CVEWATCH_TEST_ADMIN!)
+    expect(await (await api(admin, '/api/admin/tasks/maintenance:catalog', { method: 'POST' })).json()).toEqual({ result: 'ok' })
+
+    const after = await (await api(null, path)).json() as { total: number, items: { key: string }[] }
+    expect(after.total).toBe(1)
+    expect(after.items[0]?.key).toBe(`${liveTag} corp|gadget`)
   })
 })

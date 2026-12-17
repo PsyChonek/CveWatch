@@ -3,8 +3,9 @@ import type { SQL } from 'drizzle-orm'
 import { catalogPageSize, catalogSlugs } from '../../shared/catalog'
 import type { CatalogProduct, CatalogSort } from '../../shared/catalog'
 import { likeEscape } from '../../shared/cve-search'
+import { clearPublicCache } from './cache'
 import { useDb, schema } from './db'
-import { logger } from './logger'
+import { errorMessage, logger } from './logger'
 
 type Db = ReturnType<typeof useDb>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -79,7 +80,16 @@ export async function refreshCatalog(): Promise<{ products: number, added: numbe
     const [counted] = await tx.execute<{ total: number }>(sql`select count(*)::int as total from catalog_agg`)
     return { products: Number(counted?.total ?? 0), added, updated: updated.count ?? 0, emptied: emptied.count ?? 0 }
   })
-  logger.info('catalog refreshed', { ...result, durationMs: Date.now() - started })
+  // The cached lists would otherwise show the old counts (or an empty catalog after the
+  // first deploy) for up to their maxAge. The product CVE feed reads live and stays.
+  let cacheCleared = 0
+  try {
+    cacheCleared = await clearPublicCache(['catalog-products', 'catalog-product', 'catalog-vendor', 'sitemap-products'])
+  }
+  catch (error) {
+    logger.warn('catalog cache not cleared', { error: errorMessage(error) })
+  }
+  logger.info('catalog refreshed', { ...result, cacheCleared, durationMs: Date.now() - started })
   return result
 }
 
