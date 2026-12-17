@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
-import { alertFeedbackSchema, profileSchema, previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
+import { alertFeedbackSchema, profileSchema, watchInputSchema, watchKeyPattern, watchPreviewInputSchema } from './validation'
 import { aiTriageModes } from './types'
 import { feedbackValues, triageStatuses } from './triage'
 import { verdicts } from './conditions'
@@ -116,7 +116,7 @@ export const operations: Operation[] = [
   },
   {
     id: 'previewWatch', method: 'post', path: '/api/v1/watches/preview', summary: 'Preview what a watch would have caught', tag: 'Watches', scope: 'read', limit: 'heavy',
-    description: 'Runs rules and filters over the CVEs of the last N days without saving anything. Scans up to 3,000 rows, so it has the smallest daily limit.',
+    description: 'Runs rules and filters over the CVEs of the last N days without saving anything. Scans up to 3,000 rows, so it has the smallest daily limit. Send `profile` (facts as in a watch, null or an empty list for unknown) and/or `aiTriage` to also get the verdict and delivery each match would have, from the analyses already stored.',
     body: 'PreviewInput', response: { status: '200', schema: ref('Preview'), description: 'The matches, with the total.' },
   },
   {
@@ -214,7 +214,7 @@ function schemas(): Record<string, unknown> {
       properties: { ...cveListItem.properties, cvssVector: nullable({ type: 'string' }), cwes: { type: 'array', items: { type: 'string' } } },
     },
     WatchInput: jsonSchema(watchInputSchema),
-    PreviewInput: jsonSchema(previewInputSchema),
+    PreviewInput: jsonSchema(watchPreviewInputSchema),
     AlertFeedbackInput: jsonSchema(alertFeedbackSchema),
     AlertFeedback: {
       type: 'object',
@@ -246,7 +246,37 @@ function schemas(): Record<string, unknown> {
       type: 'object',
       properties: {
         total: { type: 'integer' },
-        items: { type: 'array', items: { type: 'object', additionalProperties: true, properties: { id: { type: 'string' }, matchedBy: { type: 'string' } } } },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: true,
+            properties: {
+              id: { type: 'string' },
+              matchedBy: { type: 'string' },
+              verdict: {
+                type: 'object',
+                description: 'Only with `profile` or `aiTriage` in the request. A CVE without a stored analysis is unsure.',
+                properties: {
+                  value: { type: 'string', enum: [...verdicts] },
+                  rule: { type: 'string' },
+                  reason: { type: 'string', description: 'Short English text.' },
+                  facts: { type: 'array', items: { type: 'string' } },
+                },
+              },
+              delivery: { type: 'string', enum: ['sent', 'digest', 'not_sent'], description: 'What the triage mode would do with the match. Only with `profile` or `aiTriage` in the request.' },
+            },
+          },
+        },
+        triage: {
+          type: 'object',
+          description: 'Counts over the listed matches. Only with `profile` or `aiTriage` in the request.',
+          properties: {
+            mode: { type: 'string', enum: ['off', 'label', 'downgrade', 'suppress'] },
+            verdicts: { type: 'object', properties: { relevant: { type: 'integer' }, unsure: { type: 'integer' }, not_relevant: { type: 'integer' } } },
+            deliveries: { type: 'object', properties: { sent: { type: 'integer' }, digest: { type: 'integer' }, not_sent: { type: 'integer' } } },
+          },
+        },
       },
     },
     Channel: {

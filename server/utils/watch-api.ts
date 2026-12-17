@@ -3,13 +3,14 @@ import type { z } from 'zod'
 import type { ChannelRoute } from '../../shared/routes'
 import { mergeProfile } from '../../shared/profile'
 import type { ProfilePatch, WatchProfile } from '../../shared/profile'
-import { alertOutcome } from '../../shared/triage'
+import { alertOutcome, decideTriage } from '../../shared/triage'
 import type { Feedback } from '../../shared/triage'
 import { defaultAiTriage, defaultFilters } from '../../shared/types'
-import type { WatchFilters } from '../../shared/types'
+import type { AiTriage, WatchFilters } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 import type { previewInputSchema, WatchInput } from '../../shared/validation'
 import { computeVerdict, verdictView } from '../../shared/verdict'
+import type { VerdictValue } from '../../shared/verdict'
 import { isUuid, notFound, ownedWatch, ownedWatchByKey } from './auth'
 import { namesByCve } from './cve-query'
 import { useDb, schema } from './db'
@@ -223,9 +224,32 @@ function likePattern(term: string): string {
 // (it scans up to 3,000 rows), so it has its own per-IP bucket on the public route and
 // the "heavy" class on /api/v1.
 //
-// With `options.profile` each match also carries the verdict that profile would give it,
-// from the insights that are already stored: the model is never called here.
-export async function previewWatch(input: z.infer<typeof previewInputSchema>, options: { profile?: WatchProfile } = {}) {
+// With `options.triage` each match also carries the verdict that profile would give it,
+// from the insights that are already stored (the model is never called here), and what
+// the triage mode would then do with it. A CVE without a stored insight is "unsure".
+export interface PreviewTriage { profile: WatchProfile, mode: AiTriage }
+
+// The triage options of a preview request: a patch on an empty profile, and the mode a
+// new watch starts with when none is given.
+export function previewTriage(request: { profile?: ProfilePatch, aiTriage?: AiTriage }): PreviewTriage {
+  return { profile: mergeProfile({}, request.profile), mode: request.aiTriage ?? defaultAiTriage }
+}
+
+const previewDelivery = { deliver: 'sent', digest: 'digest', record: 'not_sent' } as const
+type PreviewDelivery = typeof previewDelivery[keyof typeof previewDelivery]
+
+// Counted over the matches listed (at most 100), not over `total`.
+function triageSummary(mode: AiTriage, items: { verdict?: { value: VerdictValue }, delivery?: PreviewDelivery }[]) {
+  const verdicts = { relevant: 0, unsure: 0, not_relevant: 0 }
+  const deliveries = { sent: 0, digest: 0, not_sent: 0 }
+  for (const item of items) {
+    if (item.verdict) verdicts[item.verdict.value]++
+    if (item.delivery) deliveries[item.delivery]++
+  }
+  return { mode, verdicts, deliveries }
+}
+
+export async function previewWatch(input: z.infer<typeof previewInputSchema>, options: { triage?: PreviewTriage } = {}) {
   const since = new Date(Date.now() - input.days * 24 * 3600 * 1000)
   const terms = prefilterTerms(input.rules).map(likePattern)
   const repos = input.rules.filter(r => r.type === 'repo').map(r => likePattern(`github.com/${r.value}`))
@@ -233,7 +257,7 @@ export async function previewWatch(input: z.infer<typeof previewInputSchema>, op
     ...terms.map(t => sql`${schema.cves.haystack} ilike ${t}`),
     ...repos.map(r => sql`${schema.cves.references}::text ilike ${r}`),
   ]
-  if (!textConditions.length) return { total: 0, items: [] }
+  if (!textConditions.length) return { total: 0, items: [], ...(options.triage ? { triage: triageSummary(options.triage.mode, []) } : {}) }
 
   const rows = await useDb().select().from(schema.cves).where(and(
     eq(schema.cves.state, 'PUBLISHED'),
@@ -248,26 +272,25 @@ export async function previewWatch(input: z.infer<typeof previewInputSchema>, op
   }
   const shown = matched.slice(0, 100)
   const names = await namesByCve(shown.map(m => m.row.id))
-  const { profile } = options
-  const insights = profile ? await getInsights(shown.map(m => m.row)) : new Map<string, StoredInsight>()
+  const { triage } = options
+  const insights = triage ? await getInsights(shown.map(m => m.row)) : new Map<string, StoredInsight>()
   const verdictOf = (row: CveRow) => {
     const insight = insights.get(row.id)
-    return verdictView(computeVerdict({ cve: toMatchable(row), insight: insight ? { fields: insight.fields, conflict: insight.conflict } : null, profile: profile ?? {} }))
+    const verdict = verdictView(computeVerdict({ cve: toMatchable(row), insight: insight ? { fields: insight.fields, conflict: insight.conflict } : null, profile: triage!.profile }))
+    return { verdict, delivery: previewDelivery[decideTriage(triage!.mode, verdict.value)] }
   }
-  return {
-    total: matched.length,
-    items: shown.map(({ row, by }) => ({
-      ...(profile ? { verdict: verdictOf(row) } : {}),
-      id: row.id,
-      title: row.title,
-      description: row.description.slice(0, 280),
-      publishedAt: row.publishedAt,
-      cvssScore: row.cvssScore,
-      cvssSeverity: row.cvssSeverity,
-      kevAddedAt: row.kevAddedAt,
-      epss: row.epss,
-      matchedBy: by,
-      names: names.get(row.id) ?? [],
-    })),
-  }
+  const items = shown.map(({ row, by }) => ({
+    ...(triage ? verdictOf(row) : {}),
+    id: row.id,
+    title: row.title,
+    description: row.description.slice(0, 280),
+    publishedAt: row.publishedAt,
+    cvssScore: row.cvssScore,
+    cvssSeverity: row.cvssSeverity,
+    kevAddedAt: row.kevAddedAt,
+    epss: row.epss,
+    matchedBy: by,
+    names: names.get(row.id) ?? [],
+  }))
+  return { total: matched.length, items, ...(triage ? { triage: triageSummary(triage.mode, items) } : {}) }
 }

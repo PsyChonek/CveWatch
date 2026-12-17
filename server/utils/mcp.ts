@@ -15,7 +15,7 @@ import { getCveRecord, searchCves } from './cve-feed'
 import { consumeFairUse, deniedFrom } from './fair-use'
 import { logger } from './logger'
 import { assertSameOrigin } from './same-origin'
-import { deleteWatch, getWatch, listChannels, listWatches, previewWatch, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
+import { deleteWatch, getWatch, listChannels, listWatches, previewTriage, previewWatch, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
 
 type H3Event = Parameters<typeof getHeader>[0]
 
@@ -85,7 +85,7 @@ const handlers: Handlers = {
 
   async preview_watch(_auth, args) {
     const input = previewInputSchema.parse({ rules: args.rules, filters: { ...defaultFilters, ...args.filters }, days: args.days })
-    const preview = await previewWatch(input, { profile: args.profile ?? {} })
+    const preview = await previewWatch(input, { triage: previewTriage({ profile: args.profile, aiTriage: args.aiTriage }) })
     return {
       notice: untrustedNotice,
       days: args.days,
@@ -93,6 +93,7 @@ const handlers: Handlers = {
       shown: Math.min(preview.items.length, args.limit),
       // Each match is an object so it can carry more per-match fields later.
       matches: preview.items.slice(0, args.limit).map(item => cveListItem(item, 200)),
+      triage: preview.triage,
     }
   },
 

@@ -1,9 +1,11 @@
-import { previewInputSchema } from '../../../../shared/validation'
+import { watchPreviewInputSchema } from '../../../../shared/validation'
 import { requireApi } from '../../../utils/api-v1'
-import { previewWatch } from '../../../utils/watch-api'
+import { previewTriage, previewWatch } from '../../../utils/watch-api'
 
-// Read access, but the heavy class: it scans up to 3,000 CVE rows.
+// Read access, but the heavy class: it scans up to 3,000 CVE rows. Verdicts are added
+// only when the request names a profile or a triage mode.
 export default defineEventHandler(async (event) => {
   await requireApi(event, 'read', 'heavy')
-  return await previewWatch(await readValidatedBody(event, previewInputSchema.parse))
+  const { profile, aiTriage, ...input } = await readValidatedBody(event, watchPreviewInputSchema.parse)
+  return await previewWatch(input, profile || aiTriage ? { triage: previewTriage({ profile, aiTriage }) } : {})
 })

@@ -155,6 +155,14 @@ export const previewInputSchema = z.object({
   days: z.number().int().min(1).max(90).default(30),
 })
 
+// The preview of /api/v1 and MCP. With a profile or a triage mode it also says what the
+// relevance check would make of each match; the profile is a patch on an empty one, so
+// null or an empty list means "unknown", exactly as in upsert_watch.
+export const watchPreviewInputSchema = previewInputSchema.extend({
+  profile: profilePatchSchema.optional(),
+  aiTriage: aiTriageSchema.optional(),
+})
+
 export const channelInputSchema = z.object({
   type: z.enum(channelTypes).exclude(['telegram']),
   name: z.string().trim().min(1).max(80),

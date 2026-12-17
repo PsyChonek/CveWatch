@@ -6,10 +6,10 @@ import type { InsightView } from './insight'
 import { feedMaxPage } from './paging'
 import { osNames, profileFacts } from './profile'
 import { aiTriageInfo } from './triage'
-import { aiTriageModes, normalizeFilters } from './types'
+import { aiTriageModes, defaultAiTriage, normalizeFilters } from './types'
 import { verdictRuleIds, verdictRuleInfo } from './verdict'
 import type { VerdictView } from './verdict'
-import { aiTriageSchema, channelRouteSchema, cveSearchSchema, filtersPatchSchema, previewInputSchema, profilePatchSchema, profileSchema, ruleSchema, watchInputSchema, watchKeySchema } from './validation'
+import { aiTriageSchema, channelRouteSchema, cveSearchSchema, filtersPatchSchema, previewInputSchema, profilePatchSchema, ruleSchema, watchInputSchema, watchKeySchema } from './validation'
 
 // The MCP tools as data: name, what an agent is told about them, the scope and fair-use
 // class they need, and the zod schema of their arguments. The handlers live in
@@ -210,7 +210,7 @@ export const mcpTools = {
       'Test a proposed watch without saving it: returns the CVEs it would have alerted on over the last N days (default 30, at most 90), how each one matched, and the total.',
       'Use it before upsert_watch to tune rules and filters until the volume is sensible; a few alerts a week is a good watch, dozens a day is noise.',
       'It scans up to 3,000 recent CVEs, so it is a heavy call with a small daily limit (30 on the free plan): get the rules right first, do not loop over it.',
-      'Each match carries the `verdict` the given `profile` would get from the CVE analyses already stored (the model is never called here): a CVE that has no analysis yet is unsure.',
+      'Pass the `profile` and `aiTriage` you plan to save and each match also carries the `verdict` the relevance check would give it and its `delivery` (sent, digest or not_sent), with counts in `triage`. Verdicts come from the CVE analyses already stored, the model is never called: a CVE with no analysis yet is unsure, so the real verdict can differ once it is analysed.',
       'Needs only the read scope.',
     ].join(' '),
     scope: 'read',
@@ -220,7 +220,8 @@ export const mcpTools = {
       rules: rulesInput,
       filters: filtersInput,
       days: z.number().int().min(1).max(90).default(30).describe('How many days back to look, 1 to 90.'),
-      profile: profileSchema.optional().describe('The exposure profile to judge each match with (see profile_schema). Leave out when nothing is known: every verdict is then unsure unless a CVE is known exploited or critical and remote.'),
+      profile: profilePatchSchema.optional().describe('The exposure facts you plan to save (see profile_schema), judged on an empty profile: a fact you leave out is unknown and rules nothing out, null or an empty list is the same. Leave out when nothing is known: every verdict is then unsure unless a CVE is known exploited or critical and remote.'),
+      aiTriage: aiTriageSchema.optional().describe(`The mode you plan to save, to see what it would do to each match: ${aiTriageModes.map(mode => `"${mode}"`).join(', ')}. Default "${defaultAiTriage}".`),
       limit: z.number().int().min(1).max(100).default(30).describe('How many matches to list, 1 to 100. `total` always counts all of them.'),
     }),
   },
@@ -339,6 +340,7 @@ interface ListedCve {
   names: string[]
   matchedBy?: string
   verdict?: VerdictView
+  delivery?: string
 }
 
 // One CVE in a list (search, KEV, preview): the facts needed to decide whether to ask for
@@ -359,10 +361,11 @@ export function cveListItem(item: ListedCve, descriptionLimit = 160) {
     names: item.names,
     matchedBy: item.matchedBy,
     verdict: item.verdict,
+    delivery: item.delivery,
   })
 }
 
-interface CveRecordLike extends Omit<ListedCve, 'affected' | 'matchedBy' | 'verdict'> {
+interface CveRecordLike extends Omit<ListedCve, 'affected' | 'matchedBy' | 'verdict' | 'delivery'> {
   state: string
   updatedAt: Date | string | null
   cvssVector: string | null
