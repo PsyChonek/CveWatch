@@ -418,7 +418,18 @@
     "previewCount": "Shody za posledních 30 dní: {count}",
     "previewEmpty": "Přidejte pravidlo a uvidíte shody za posledních 30 dní.",
     "historyTitle": "Historie upozornění",
-    "historyEmpty": "Zatím žádná upozornění. Nové shody se objeví tady."
+    "historyEmpty": "Zatím žádná upozornění. Nové shody se objeví tady.",
+    "triageTitle": "Kontrola relevance",
+    "triageHelp": "Porovná každé nové CVE s tím, co provozujete, a označí ho jako relevantní, nejisté nebo nerelevantní. Čím víc z profilu expozice vyplníte, tím víc dokáže vyloučit. Zneužívaná CVE a kritická vzdáleně zneužitelná chodí vždy.",
+    "triageMode": "Upozornění označená jako nerelevantní",
+    "triageOff": "Vypnuto",
+    "triageLabel": "Poslat s označením",
+    "triageDowngrade": "Přesunout do denního souhrnu",
+    "triageSuppress": "Neposílat",
+    "triageHintOff": "Bez kontroly. Každé upozornění přijde jako dřív.",
+    "triageHintLabel": "Každé upozornění přijde hned. Verdikt se přidá do historie a k webhookům.",
+    "triageHintDowngrade": "Počkají na denní souhrn, včetně důvodu.",
+    "triageHintSuppress": "Nepošlou se. Zůstanou v historii sledování."
   },
   "route": {
     "summary": "Směrování a text zprávy",
@@ -458,7 +469,8 @@
       "privilegesRequired": "Potřebná oprávnění",
       "userInteraction": "Zásah uživatele",
       "kind": "Druh upozornění",
-      "product": "Dotčený produkt"
+      "product": "Dotčený produkt",
+      "verdict": "Verdikt kontroly relevance"
     },
     "op": {
       "eq": "je",
@@ -502,6 +514,11 @@
       "userInteraction": {
         "none": "Žádný",
         "required": "Vyžadován"
+      },
+      "verdict": {
+        "relevant": "Relevantní",
+        "unsure": "Nejisté",
+        "not_relevant": "Nerelevantní"
       }
     }
   },
@@ -1434,5 +1451,75 @@
     "urlCopied": "Adresa je zkopírovaná",
     "copyCommand": "Kopírovat příkaz",
     "commandCopied": "Příkaz je zkopírovaný"
+  },
+  "profile": {
+    "title": "Profil expozice",
+    "countSet": "vyplněno: {count}",
+    "none": "nic nevyplněno",
+    "help": "Co víte o systému, který toto sledování pokrývá. Co nevíte, nechte na Neuvedeno: neznámé se nikdy nebere jako Ne.",
+    "unset": "Neuvedeno",
+    "yes": "Ano",
+    "no": "Ne",
+    "os": {
+      "linux": "Linux",
+      "windows": "Windows",
+      "macos": "macOS",
+      "bsd": "BSD",
+      "other": "Jiný"
+    },
+    "fact": {
+      "internet_facing": {
+        "label": "Dostupné z internetu",
+        "hint": "Ano u veřejných služeb, Ne u interních."
+      },
+      "auth_sso": {
+        "label": "Přihlášení přes SSO",
+        "hint": "Uživatelé se přihlašují přes SAML nebo OpenID Connect."
+      },
+      "auth_vpn": {
+        "label": "Dostupné jen přes VPN",
+        "hint": "Bez připojení k VPN se dovnitř nikdo nedostane."
+      },
+      "admin_sso_only": {
+        "label": "Správci jen přes SSO",
+        "hint": "Lokální heslo správce neexistuje."
+      },
+      "os": {
+        "label": "Operační systémy",
+        "hint": "Vyberte všechny systémy, na kterých systém běží."
+      },
+      "modules": {
+        "label": "Zapnuté moduly",
+        "hint": "Oddělte čárkou, například saml, ldap. CVE, které vyžaduje modul mimo seznam, se označí jako nerelevantní."
+      },
+      "untrusted_shell_access": {
+        "label": "Cizí uživatelé se shellem",
+        "hint": "Ano, když na serveru mohou spouštět příkazy lidé, kterým nevěříte."
+      },
+      "untrusted_users": {
+        "label": "Cizí uživatelé",
+        "hint": "Ano u veřejné registrace nebo zákazníků, Ne u nástrojů jen pro zaměstnance."
+      }
+    }
+  },
+  "verdict": {
+    "label": {
+      "relevant": "Relevantní",
+      "unsure": "Nejisté",
+      "not_relevant": "Nerelevantní"
+    },
+    "reason": {
+      "always_deliver_kev": "Zneužívá se v praxi: je v katalogu CISA KEV, proto chodí vždy.",
+      "always_deliver_critical_network": "Kritické (CVSS {score}) a zneužitelné po síti bez oprávnění, proto chodí vždy.",
+      "no_insight": "Rozbor textu CVE zatím není hotový, takže nic nelze vyloučit.",
+      "insight_conflict": "Rozbor textu a vektor CVSS se neshodují v tom, jak se k chybě dostat, a proto se nevěří žádnému z nich.",
+      "local_only": "Chybu může spustit jen někdo s lokálním přístupem a vy jste uvedli, že cizí lidé shell nemají.",
+      "feature_not_enabled": "Vyžaduje {features}, což není mezi moduly, které jste uvedli.",
+      "admin_sso_only": "Vyžaduje účet správce a vaši správci se přihlašují jen přes SSO.",
+      "user_interaction_untrusted_users": "Vyžaduje, aby uživatel na něco kliknul nebo něco otevřel, a vy jste uvedli, že službu cizí lidé nepoužívají.",
+      "internal_network_only": "K chybě se dá dostat po síti, ale služba není vystavená internetu a nemá cizí uživatele.",
+      "exposed_network": "K chybě se dá dostat po síti, služba je vystavená internetu a popis neuvádí žádnou podmínku, která by ji omezovala.",
+      "no_rule": "Z profilu nevyplývá, že se vás netýká, ani že týká, proto chodí jako obvykle."
+    }
   }
 }

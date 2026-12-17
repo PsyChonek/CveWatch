@@ -418,7 +418,18 @@
     "previewCount": "Matches in the last 30 days: {count}",
     "previewEmpty": "Add a rule to see matches from the last 30 days.",
     "historyTitle": "Alert history",
-    "historyEmpty": "No alerts yet. New matches appear here."
+    "historyEmpty": "No alerts yet. New matches appear here.",
+    "triageTitle": "Relevance check",
+    "triageHelp": "Compares each new CVE with what you run and marks it relevant, unsure or not relevant. The more of the exposure profile you fill in, the more it can rule out. Known exploited CVEs and critical remote ones are always sent.",
+    "triageMode": "Alerts judged not relevant",
+    "triageOff": "Off",
+    "triageLabel": "Send with a label",
+    "triageDowngrade": "Move to the daily digest",
+    "triageSuppress": "Do not send",
+    "triageHintOff": "No check. Every alert is sent as before.",
+    "triageHintLabel": "Every alert is sent at once. The verdict is added to the history and to webhooks.",
+    "triageHintDowngrade": "They wait for the daily digest, with the reason.",
+    "triageHintSuppress": "They are not sent. They stay in the watch history."
   },
   "route": {
     "summary": "Route and message",
@@ -458,7 +469,8 @@
       "privilegesRequired": "Privileges required",
       "userInteraction": "User interaction",
       "kind": "Alert kind",
-      "product": "Affected product"
+      "product": "Affected product",
+      "verdict": "Relevance verdict"
     },
     "op": {
       "eq": "is",
@@ -502,6 +514,11 @@
       "userInteraction": {
         "none": "None",
         "required": "Required"
+      },
+      "verdict": {
+        "relevant": "Relevant",
+        "unsure": "Unsure",
+        "not_relevant": "Not relevant"
       }
     }
   },
@@ -1434,5 +1451,75 @@
     "urlCopied": "URL copied",
     "copyCommand": "Copy command",
     "commandCopied": "Command copied"
+  },
+  "profile": {
+    "title": "Exposure profile",
+    "countSet": "{count} set",
+    "none": "nothing set",
+    "help": "What you know about the stack this watch covers. Leave a fact on Not set when you do not know it: unknown is never read as No.",
+    "unset": "Not set",
+    "yes": "Yes",
+    "no": "No",
+    "os": {
+      "linux": "Linux",
+      "windows": "Windows",
+      "macos": "macOS",
+      "bsd": "BSD",
+      "other": "Other"
+    },
+    "fact": {
+      "internet_facing": {
+        "label": "Reachable from the internet",
+        "hint": "Yes for public services, No for internal ones."
+      },
+      "auth_sso": {
+        "label": "Sign-in through SSO",
+        "hint": "Users sign in with SAML or OpenID Connect."
+      },
+      "auth_vpn": {
+        "label": "Only reachable over VPN",
+        "hint": "Nobody gets in without a VPN connection."
+      },
+      "admin_sso_only": {
+        "label": "Admins sign in only via SSO",
+        "hint": "There is no local admin password."
+      },
+      "os": {
+        "label": "Operating systems",
+        "hint": "Pick every system the stack runs on."
+      },
+      "modules": {
+        "label": "Enabled modules",
+        "hint": "Comma separated, for example saml, ldap. A CVE that needs a module you did not list is marked not relevant."
+      },
+      "untrusted_shell_access": {
+        "label": "Untrusted shell access",
+        "hint": "Yes when people you do not trust can run commands on the host."
+      },
+      "untrusted_users": {
+        "label": "Untrusted users",
+        "hint": "Yes for public sign-up or customers, No for staff-only tools."
+      }
+    }
+  },
+  "verdict": {
+    "label": {
+      "relevant": "Relevant",
+      "unsure": "Unsure",
+      "not_relevant": "Not relevant"
+    },
+    "reason": {
+      "always_deliver_kev": "Known to be exploited: it is in the CISA KEV catalog, so it is always sent.",
+      "always_deliver_critical_network": "Critical (CVSS {score}) and exploitable over the network without privileges, so it is always sent.",
+      "no_insight": "There is no analysis of the CVE text yet, so nothing can rule it out.",
+      "insight_conflict": "The text analysis and the CVSS vector disagree on how the flaw is reached, so neither is trusted.",
+      "local_only": "Only someone with local access can trigger it, and you said untrusted people have no shell access.",
+      "feature_not_enabled": "Needs {features}, which is not among the modules you listed.",
+      "admin_sso_only": "Needs an administrator account, and your admins sign in only through single sign-on.",
+      "user_interaction_untrusted_users": "Needs a user to click or open something, and you said no untrusted people use it.",
+      "internal_network_only": "It is reached over the network, but the service is not exposed to the internet and has no untrusted users.",
+      "exposed_network": "It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.",
+      "no_rule": "Nothing in your profile rules it out or confirms it, so it is sent as usual."
+    }
   }
 }

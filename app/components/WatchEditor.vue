@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { suggestionsFor } from '~~/shared/aliases'
+import { maxModuleLength, maxModules, osNames, profileFacts, profileSize } from '~~/shared/profile'
+import type { OsName, WatchProfile } from '~~/shared/profile'
 import { completeConditions } from '~~/shared/routes'
 import type { ChannelRoute } from '~~/shared/routes'
 import { unknownPlaceholders } from '~~/shared/template'
-import { defaultFilters, ecosystems } from '~~/shared/types'
-import type { Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
+import { aiTriageModes, defaultAiTriage, defaultFilters, ecosystems } from '~~/shared/types'
+import type { AiTriage, Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
 import type { RouteDraft } from '~/components/ChannelRouteEditor.vue'
 import type { CveListItem } from '~/components/CveTable.vue'
 
@@ -32,6 +34,8 @@ export interface WatchModel {
   digestHour: number
   channelIds: string[]
   routes?: ChannelRoute[]
+  profile?: WatchProfile
+  aiTriage?: AiTriage
 }
 
 const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
@@ -83,6 +87,32 @@ const channelIds = ref<string[]>(props.initial?.channelIds ?? [])
 const routes = reactive<Record<string, RouteDraft>>({})
 for (const route of props.initial?.routes ?? []) routes[route.channelId] = { conditions: route.conditions, template: route.template ?? '' }
 for (const c of channels.value ?? []) routes[c.id] ??= { conditions: [], template: '' }
+// The relevance check: how a verdict of "not relevant" is handled, and the facts the
+// verdict reads. Each fact is Not set, Yes or No, and Not set is never sent.
+type Answer = 'unset' | 'yes' | 'no'
+const triageHints: Record<AiTriage, string> = {
+  off: 'watch.triageHintOff',
+  label: 'watch.triageHintLabel',
+  downgrade: 'watch.triageHintDowngrade',
+  suppress: 'watch.triageHintSuppress',
+}
+const triageNames: Record<AiTriage, string> = {
+  off: 'watch.triageOff',
+  label: 'watch.triageLabel',
+  downgrade: 'watch.triageDowngrade',
+  suppress: 'watch.triageSuppress',
+}
+const booleanFacts = profileFacts.filter(f => f.type === 'boolean')
+const osFact = profileFacts.find(f => f.id === 'os')!
+const modulesFact = profileFacts.find(f => f.id === 'modules')!
+const aiTriage = ref<AiTriage>(props.initial?.aiTriage ?? defaultAiTriage)
+const answers = reactive<Record<string, Answer>>({})
+for (const fact of booleanFacts) {
+  const stored = props.initial?.profile?.[fact.id]
+  answers[fact.id] = stored === true ? 'yes' : stored === false ? 'no' : 'unset'
+}
+const osSelected = ref<OsName[]>(props.initial?.profile?.os ?? [])
+const modulesText = ref((props.initial?.profile?.modules ?? []).join(', '))
 const quickTerm = ref('')
 const suggestions = ref<WatchRule[]>([])
 const saving = ref(false)
@@ -113,6 +143,13 @@ const epssOptions = computed(() => [
   { label: '10%+', value: 0.1 },
   { label: '50%+', value: 0.5 },
 ])
+const triageOptions = computed(() => aiTriageModes.map(mode => ({ label: t(triageNames[mode]), value: mode })))
+const answerOptions = computed(() => [
+  { label: t('profile.unset'), value: 'unset' },
+  { label: t('profile.yes'), value: 'yes' },
+  { label: t('profile.no'), value: 'no' },
+])
+const osOptions = computed(() => osNames.map(os => ({ label: t(`profile.os.${os}`), value: os })))
 const hourOptions = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, '0')}:00 UTC`, value: h }))
 
 const minCvss = computed({
@@ -129,6 +166,18 @@ const cleanFilters = computed<WatchFilters>(() => ({
   ...filters,
   exclude: excludeText.value.split(',').map(s => s.trim()).filter(s => s.length >= 2).slice(0, 50),
 }))
+
+const cleanProfile = computed<WatchProfile>(() => {
+  const profile: Record<string, unknown> = {}
+  for (const fact of booleanFacts) {
+    if (answers[fact.id] !== 'unset') profile[fact.id] = answers[fact.id] === 'yes'
+  }
+  if (osSelected.value.length) profile.os = osSelected.value
+  const modules = modulesText.value.split(/[,;\n]+/).map(m => m.trim().slice(0, maxModuleLength)).filter(Boolean).slice(0, maxModules)
+  if (modules.length) profile.modules = modules
+  return profile as WatchProfile
+})
+const profileCount = computed(() => profileSize(cleanProfile.value))
 
 function addRule(rule: WatchRule) {
   const key = JSON.stringify(rule)
@@ -208,6 +257,8 @@ async function save() {
     digestHour: digestHour.value,
     channelIds: channelIds.value,
     routes: cleanRoutes.value,
+    profile: cleanProfile.value,
+    aiTriage: aiTriage.value,
   }
   try {
     const saved = props.initial?.id
@@ -501,6 +552,83 @@ async function remove() {
           :description="t('filter.notifyReleasesHelp')"
         />
       </div>
+    </section>
+
+    <section aria-labelledby="triage-title">
+      <h2
+        id="triage-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('watch.triageTitle') }}
+      </h2>
+      <p class="mt-1 text-sm text-(--ui-text-muted)">
+        {{ t('watch.triageHelp') }}
+      </p>
+      <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+        <UFormField
+          :label="t('watch.triageMode')"
+          name="aiTriage"
+          :help="t(triageHints[aiTriage])"
+        >
+          <USelect
+            v-model="aiTriage"
+            :items="triageOptions"
+            class="w-full"
+          />
+        </UFormField>
+      </div>
+
+      <details class="mt-4 border border-(--ui-border) bg-(--ui-bg-elevated)">
+        <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+          <span class="font-medium">{{ t('profile.title') }}</span>
+          <span class="text-(--ui-text-muted)">{{ profileCount ? t('profile.countSet', { count: profileCount }) : t('profile.none') }}</span>
+        </summary>
+        <div class="space-y-4 border-t border-(--ui-border) p-3">
+          <p class="text-sm text-(--ui-text-muted)">
+            {{ t('profile.help') }}
+          </p>
+          <div class="grid items-start gap-4 sm:grid-cols-2">
+            <UFormField
+              v-for="fact in booleanFacts"
+              :key="fact.id"
+              :label="t(fact.labelKey)"
+              :name="`profile-${fact.id.replace('.', '-')}`"
+              :help="t(fact.hintKey)"
+            >
+              <USelect
+                v-model="answers[fact.id]"
+                :items="answerOptions"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+          <fieldset>
+            <legend class="text-sm font-medium">
+              {{ t(osFact.labelKey) }}
+            </legend>
+            <UCheckboxGroup
+              v-model="osSelected"
+              class="mt-2"
+              orientation="horizontal"
+              :items="osOptions"
+            />
+            <p class="mt-2 text-sm text-(--ui-text-muted)">
+              {{ t(osFact.hintKey) }}
+            </p>
+          </fieldset>
+          <UFormField
+            :label="t(modulesFact.labelKey)"
+            name="profile-modules"
+            :help="t(modulesFact.hintKey)"
+          >
+            <UInput
+              v-model="modulesText"
+              class="w-full"
+              autocomplete="off"
+            />
+          </UFormField>
+        </div>
+      </details>
     </section>
 
     <section aria-labelledby="delivery-title">
