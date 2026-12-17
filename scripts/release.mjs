@@ -99,7 +99,11 @@ if (skipChecks) {
 }
 else {
   console.log('Running checks...')
-  for (const [command, args] of CHECKS) run(command, args)
+  // pnpm is a .cmd shim on Windows, which only starts through a shell. The check
+  // args have no spaces, so the shell's unquoted join is safe here (not for git -m).
+  for (const [command, args] of CHECKS) {
+    execFileSync(command, args, { stdio: 'inherit', shell: process.platform === 'win32' })
+  }
 }
 
 // Work in progress goes in first, as its own commit, so the release commit
