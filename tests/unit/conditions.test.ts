@@ -303,8 +303,22 @@ describe('filtersToConditions', () => {
     expect(evaluateConditions(conditions(false), facts({ cvss: 7 }))).toBe(true)
   })
 
+  it('waits for an EPSS score only when asked', () => {
+    const conditions = (includeUnscoredEpss: boolean) => filtersToConditions(f({ minEpss: 0.1, includeUnscoredEpss }))
+    expect(evaluateConditions(conditions(true), noFacts)).toBe(true)
+    expect(evaluateConditions(conditions(false), noFacts)).toBe(false)
+    expect(evaluateConditions(conditions(false), facts({ epss: 0.1 }))).toBe(true)
+  })
+
+  it('lets a KEV entry skip the score minimums but not the vector filters', () => {
+    const filters = f({ minCvss: 9, includeUnscored: false, minEpss: 0.5, includeUnscoredEpss: false, networkOnly: true })
+    expect(filtersToConditions(filters, { kev: true })).toEqual([{ field: 'attackVector', op: 'eq', value: 'network' }])
+    expect(filtersToConditions(filters, { kev: false })).toHaveLength(5)
+    expect(filtersToConditions({ ...filters, kevBypass: false }, { kev: true })).toHaveLength(5)
+  })
+
   it('only produces conditions the schema accepts', () => {
-    const all = f({ kevOnly: true, minCvss: 9, includeUnscored: false, minEpss: 0.5, networkOnly: true, noPrivileges: true, noUserInteraction: true })
+    const all = f({ kevOnly: true, minCvss: 9, includeUnscored: false, minEpss: 0.5, includeUnscoredEpss: false, networkOnly: true, noPrivileges: true, noUserInteraction: true })
     expect(conditionsSchema.safeParse(filtersToConditions(all)).success).toBe(true)
   })
 })

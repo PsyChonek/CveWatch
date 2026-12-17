@@ -30,6 +30,14 @@ export interface WatchFilters {
   networkOnly: boolean
   noPrivileges: boolean
   noUserInteraction: boolean
+  // A CVE on the CISA KEV list skips minCvss, includeUnscored and minEpss: "exploited in
+  // the wild" outranks any score, and EPSS often lags behind a KEV listing. Default true.
+  kevBypass: boolean
+  // With minEpss: whether a CVE that has no EPSS score yet passes. EPSS scores a new CVE
+  // about a day after it is published, so true (the default) lets fresh CVEs through
+  // unscored. False holds them back; the daily EPSS run then alerts the ones whose first
+  // score reaches minEpss (createEpssAlerts).
+  includeUnscoredEpss: boolean
 }
 
 export const defaultFilters: WatchFilters = {
@@ -43,6 +51,8 @@ export const defaultFilters: WatchFilters = {
   networkOnly: false,
   noPrivileges: false,
   noUserInteraction: false,
+  kevBypass: true,
+  includeUnscoredEpss: true,
 }
 
 // Watches saved before a filter existed lack its key in the stored JSON.

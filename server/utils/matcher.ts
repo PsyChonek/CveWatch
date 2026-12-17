@@ -115,9 +115,10 @@ export function ruleMatchesCve(rule: WatchRule, cve: MatchableCve): boolean {
 
 // The score, EPSS and vector filters run through the condition engine, where missing
 // data passes: EPSS arrives a day after the CVE, and many CVEs have no vector yet.
+// A KEV listing skips the score thresholds unless the watch turned `kevBypass` off.
 export function passesFilters(cve: MatchableCve, rawFilters: WatchFilters): boolean {
   const filters = normalizeFilters(rawFilters)
-  const conditions = filtersToConditions(filters)
+  const conditions = filtersToConditions(filters, { kev: Boolean(cve.kevAddedAt) })
   if (conditions.length && !evaluateConditions(conditions, cveFacts(cve))) return false
   return !filters.exclude.some(term => containsTerm(cve.haystack, term))
 }

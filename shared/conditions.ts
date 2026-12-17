@@ -247,14 +247,20 @@ export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null,
 
 // A watch's filters as conditions, so watches and routes share one evaluator.
 // Exclude terms are text search over the whole record and stay in the matcher.
-export function filtersToConditions(filters: WatchFilters): Condition[] {
+// `subject.kev` says the CVE is on the KEV list: with `kevBypass` on, the score
+// thresholds then do not apply (the vector filters still do, they describe reachability).
+export function filtersToConditions(filters: WatchFilters, subject: { kev?: boolean } = {}): Condition[] {
   const out: Condition[] = []
+  const scored = !(filters.kevBypass && subject.kev)
   if (filters.kevOnly) out.push({ field: 'kev', op: 'eq', value: true })
-  if (filters.minCvss !== null) {
+  if (filters.minCvss !== null && scored) {
     if (!filters.includeUnscored) out.push({ field: 'cvss', op: 'present' })
     out.push({ field: 'cvss', op: 'gte', value: filters.minCvss })
   }
-  if (filters.minEpss !== null) out.push({ field: 'epss', op: 'gte', value: filters.minEpss })
+  if (filters.minEpss !== null && scored) {
+    if (!filters.includeUnscoredEpss) out.push({ field: 'epss', op: 'present' })
+    out.push({ field: 'epss', op: 'gte', value: filters.minEpss })
+  }
   if (filters.networkOnly) out.push({ field: 'attackVector', op: 'eq', value: 'network' })
   if (filters.noPrivileges) out.push({ field: 'privilegesRequired', op: 'eq', value: 'none' })
   if (filters.noUserInteraction) out.push({ field: 'userInteraction', op: 'eq', value: 'none' })

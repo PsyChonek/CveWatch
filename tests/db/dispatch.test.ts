@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Condition } from '../../shared/conditions'
 import { defaultFilters } from '../../shared/types'
@@ -16,6 +16,8 @@ const tag = `zzroute${Date.now().toString(36)}`
 const cveId = `CVE-2099-${Date.now() % 100000}`
 // Published long before the 30-day window, so only an EPSS rise can alert on it.
 const oldCveId = `CVE-2098-${Date.now() % 100000}`
+const riseCveId = `CVE-2097-${Date.now() % 100000}`
+const firstCveId = `CVE-2096-${Date.now() % 100000}`
 
 const critical: Condition = { field: 'severity', op: 'gte', value: 'critical' }
 const localOnly: Condition = { field: 'attackVector', op: 'eq', value: 'local' }
@@ -65,7 +67,7 @@ run('channel routes and digests', () => {
     if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
-    await db.delete(schema.cves).where(eq(schema.cves.id, oldCveId))
+    await db.delete(schema.cves).where(inArray(schema.cves.id, [oldCveId, riseCveId, firstCveId]))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
@@ -144,6 +146,44 @@ run('channel routes and digests', () => {
     // The next score file moves it again: still one alert.
     await createEpssAlerts([{ id: oldCveId, from: 0.4, to: 0.98 }])
     expect(await alertsOf(crossed)).toHaveLength(1)
+  })
+
+  it('delivers an alert a route held back once EPSS rises past the route minimum', async () => {
+    const riseTag = `${tag}rise`
+    await db.insert(schema.cves).values({ id: riseCveId, state: 'PUBLISHED', title: `Rise ${riseTag}`, description: riseTag, publishedAt: new Date(), epss: 0.05, haystack: riseTag })
+    const watchId = await makeWatch('instant', 7, [
+      { key: 'a', conditions: [{ field: 'epss', op: 'gte', value: 0.1 }] },
+      { key: 'c' },
+    ], { type: 'keyword', value: riseTag })
+    await createCveAlerts([riseCveId], 'cve')
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.c])
+
+    await db.update(schema.cves).set({ epss: 0.2 }).where(eq(schema.cves.id, riseCveId))
+    await createEpssAlerts([{ id: riseCveId, from: 0.05, to: 0.2 }])
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
+    const alerts = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]!.matchedBy).toContain('EPSS 5.0% to 20.0%')
+
+    // Moving again changes nothing: each channel has its delivery.
+    await createEpssAlerts([{ id: riseCveId, from: 0.08, to: 0.3 }])
+    expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
+  })
+
+  it('holds a CVE without EPSS for a watch that waits, and alerts on its first score', async () => {
+    const firstTag = `${tag}first`
+    await db.insert(schema.cves).values({ id: firstCveId, state: 'PUBLISHED', title: `First ${firstTag}`, description: firstTag, publishedAt: new Date(), haystack: firstTag })
+    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: firstTag, rules: [{ type: 'keyword', value: firstTag }], filters: { ...defaultFilters, minEpss: 0.1, includeUnscoredEpss: false } }).returning()
+    watchIds.push(watch!.id)
+    await db.insert(schema.watchChannels).values({ watchId: watch!.id, channelId: channelIds.c })
+    await createCveAlerts([firstCveId], 'cve')
+    expect(await deliveredChannels(watch!.id)).toEqual([])
+
+    await db.update(schema.cves).set({ epss: 0.4 }).where(eq(schema.cves.id, firstCveId))
+    await createEpssAlerts([{ id: firstCveId, from: null, to: 0.4 }])
+    expect(await deliveredChannels(watch!.id)).toEqual([channelIds.c])
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watch!.id))
+    expect(alert!.matchedBy).toContain('first EPSS score 40.0%')
   })
 
   it('applies only the kind condition to a release', async () => {

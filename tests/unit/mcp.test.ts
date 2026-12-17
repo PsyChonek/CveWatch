@@ -42,7 +42,7 @@ describe('filter patch', () => {
     expect(filtersPatchSchema.parse({ minCvss: 7 })).toEqual({ minCvss: 7 })
     expect(filtersPatchSchema.parse({})).toEqual({})
     // A partial of the plain schema would answer { networkOnly: false } and undo a stored true.
-    expect(filtersSchema.partial().parse({})).toEqual({ networkOnly: false, noPrivileges: false, noUserInteraction: false })
+    expect(filtersSchema.partial().parse({})).toEqual({ networkOnly: false, noPrivileges: false, noUserInteraction: false, kevBypass: true, includeUnscoredEpss: true })
   })
 
   it('still checks the values that are sent', () => {

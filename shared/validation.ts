@@ -70,6 +70,8 @@ export const filtersSchema = z.object({
   networkOnly: z.boolean().default(false),
   noPrivileges: z.boolean().default(false),
   noUserInteraction: z.boolean().default(false),
+  kevBypass: z.boolean().default(true),
+  includeUnscoredEpss: z.boolean().default(true),
 })
 
 // The filters with every key optional and no default, for a patch: z.partial() keeps the

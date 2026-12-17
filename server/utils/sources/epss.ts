@@ -42,11 +42,13 @@ export async function ingestEpss(cursor: string | null) {
     `)
     updated += rows.length
     for (const r of rows) {
-      if (r.from !== null) moves.push({ id: r.id, from: Number(r.from), to: Number(r.to) })
+      // A first score (`from` null) is no change for the history, but it can alert a watch
+      // that waits for EPSS (includeUnscoredEpss off).
+      moves.push({ id: r.id, from: r.from === null ? null : Number(r.from), to: Number(r.to) })
     }
   }
 
-  const changes = moves.filter(m => epssBandChanged(m.from, m.to))
+  const changes = moves.flatMap(m => (m.from !== null && epssBandChanged(m.from, m.to) ? [{ ...m, from: m.from }] : []))
   for (let i = 0; i < changes.length; i += 1000) {
     await db.insert(schema.cveChanges).values(changes.slice(i, i + 1000).map(m => ({ cveId: m.id, field: 'epss' as const, fromValue: m.from, toValue: m.to })))
   }

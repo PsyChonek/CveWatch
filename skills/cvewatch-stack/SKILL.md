@@ -67,7 +67,7 @@ One watch per deployable service, plus one per distinct infrastructure layer whe
 - `name`: readable, at most 80 characters, for example `Shop api`. Keys and names carry repo and service names. Show them to the user and let them pick neutral ones if a name is confidential.
 - `rules`: `package` rules with exact versions where the lockfile has them, `product` or `keyword` rules for infrastructure. See [inventory.md](inventory.md) for the choice.
 - `profile`: only the facts you have evidence for.
-- `filters`: leave them out. The defaults are right to start with. Add `minCvss`, `networkOnly` or similar only after the preview shows too much noise. `minEpss` here is a probability from 0 to 1.
+- `filters`: leave them out. The defaults are right to start with. Add `minCvss`, `networkOnly` or similar only after the preview shows too much noise. `minEpss` here is a probability from 0 to 1. A CVE on the CISA KEV list skips `minCvss` and `minEpss` by default (`kevBypass`), so "EPSS at least 10% or actively exploited" is just `minEpss: 0.1`. New CVEs have no EPSS for about a day and pass `minEpss` unscored; set `includeUnscoredEpss: false` to wait for the first score instead.
 - `aiTriage`: `label` on a new watch. Leave it out on an existing one so the user's choice stays. Do not propose `downgrade` or `suppress` on your own. Explain that `label` delivers every alert at once and only attaches the verdict, and that the profile facts start to matter when the user later picks `downgrade` or `suppress`.
 - `mode`: `instant`, unless the user asks for a digest.
 - `channels`: ask which of the user's channels (from `list_channels`) should get it. With none yet, leave `channels` out. The watch still records alerts in the web app, and the user can link a channel there.

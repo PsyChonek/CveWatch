@@ -36,7 +36,8 @@ const maxVersions = 20
 const keyPattern = /^[a-z0-9][a-z0-9:._-]{0,63}$/
 const knownLockfiles = ['package-lock.json', 'pnpm-lock.yaml', 'go.mod', 'requirements.txt']
 
-// The filters a watch body must hold in full; the vector filters default to false.
+// The filters a watch body must hold in full; the vector filters default to false,
+// kevBypass and includeUnscoredEpss to true.
 const defaultFilters = {
   minCvss: null,
   includeUnscored: true,
@@ -48,6 +49,8 @@ const defaultFilters = {
   networkOnly: false,
   noPrivileges: false,
   noUserInteraction: false,
+  kevBypass: true,
+  includeUnscoredEpss: true,
 }
 
 function fail(message, code = 1) {

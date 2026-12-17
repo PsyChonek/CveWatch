@@ -1,5 +1,6 @@
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
-import { epssRoseThrough } from '../../shared/cve-changes'
+import { epssMoveRoutes } from '../../shared/cve-changes'
+import type { EpssMove } from '../../shared/cve-changes'
 import { insightView } from '../../shared/insight'
 import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { ChannelRoute, RouteSubject } from '../../shared/routes'
@@ -96,14 +97,42 @@ async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: Rou
   return true
 }
 
+// An alert that exists already gets the deliveries that the routes of `routes` allow now
+// and that it does not have yet. Used when a CVE's EPSS rose: a channel whose route held
+// the alert back on its EPSS condition may take it now. Left alone: an alert still waiting
+// for its verdict (triage delivers it with the CVE as it is then), a digest alert (the
+// digest routes it when it is sent) and one the relevance check suppressed.
+async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Extract<RouteSubject, { kind: 'cve' | 'kev' }>, values: { kind: 'cve' | 'kev', subjectKey: string, matchedBy: string }): Promise<boolean> {
+  const db = useDb()
+  const [alert] = await db.select().from(schema.alerts).where(and(
+    eq(schema.alerts.watchId, watch.id),
+    eq(schema.alerts.kind, values.kind),
+    eq(schema.alerts.subjectKey, values.subjectKey),
+  ))
+  if (!alert || alert.digest || alert.triageStatus === 'pending') return false
+  if (watch.aiTriage === 'suppress' && alert.verdict === 'not_relevant') return false
+  const have = new Set((await db.select({ channelId: schema.deliveries.channelId }).from(schema.deliveries)
+    .where(eq(schema.deliveries.alertId, alert.id))).map(d => d.channelId))
+  const open = routes.filter(r => !have.has(r.channelId))
+  const verdict = watch.aiTriage === 'off' ? null : alert.verdict
+  if (!open.length || !(await insertDeliveries(db, alert.id, open, { ...subject, verdict }))) return false
+  // The message says why it arrives now.
+  await db.update(schema.alerts).set({ matchedBy: values.matchedBy }).where(eq(schema.alerts.id, alert.id))
+  return true
+}
+
 // Narrows createCveAlerts for alerts that are not about a new or updated record.
 interface CveAlertScope {
   // Alert on CVEs of any age; otherwise a CVE alert needs a CVE published lately.
   anyAge?: boolean
-  // The watches that may alert on a CVE; every enabled watch when left out.
-  eligible?: (watch: WatchRow, cveId: string) => boolean
+  // The channels a watch may alert for one CVE, out of its routes; null skips the watch.
+  // All of them when left out.
+  routes?: (watch: WatchRow, routes: ChannelRoute[], cveId: string) => ChannelRoute[] | null
   // Added to how the watch matched, so the message says why the CVE alerts now.
   note?: (cveId: string) => string
+  // When the watch has an alert for the CVE already, add the deliveries its routes allow
+  // now (rerouteAlert) instead of doing nothing.
+  reroute?: boolean
 }
 
 // Records alerts and their deliveries without sending anything.
@@ -125,14 +154,18 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev', sco
       if (kind === 'cve' && !scope.anyAge && row.publishedAt && row.publishedAt.getTime() < newCutoff) continue
       // One object per CVE, shared by every watch, so its condition facts are built once.
       const cve = toMatchable(row)
-      for (const { watch, routes } of watches) {
+      for (const target of watches) {
+        const { watch } = target
         if (kind === 'kev' && !watch.filters.notifyKev) continue
-        if (scope.eligible && !scope.eligible(watch, row.id)) continue
+        const routes = scope.routes ? scope.routes(watch, target.routes, row.id) : target.routes
+        if (!routes) continue
         const result = matchCve(watch.rules, watch.filters, cve)
         if (!result.matched) continue
         const matchedBy = scope.note ? `${result.by}, ${scope.note(row.id)}` : result.by
         const triage = watch.aiTriage === 'off' ? undefined : newAlertTriage(watch, cve, insights.get(row.id) ?? null, aiAvailable)
-        if (await createAlert(watch, routes, { kind, cve }, { kind, subjectKey: row.id, cveId: row.id, matchedBy }, triage)) created++
+        const values = { kind, subjectKey: row.id, cveId: row.id, matchedBy }
+        if (await createAlert(watch, routes, { kind, cve }, values, triage)) created++
+        else if (scope.reroute && await rerouteAlert(watch, routes, { kind, cve }, values)) created++
       }
     }
   }
@@ -149,38 +182,29 @@ export async function dispatchCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
   return created
 }
 
-// EPSS of one CVE in the previous and the current daily score file.
-export interface EpssMove {
-  id: string
-  from: number
-  to: number
-}
+export type { EpssMove }
 
 const percentText = (value: number) => `${(value * 100).toFixed(1)}%`
 
-// A watch with a minimum EPSS skipped the CVEs scored below it, and the CVE feeds do
-// not come back to them when only the score moves. So a CVE whose EPSS rose past a
-// watch's minimum alerts that watch now, whatever its age: a jump in exploitation odds
-// is news for an old CVE too. A watch alerts once per CVE, so one that already alerted
-// (for example before the CVE had a score, which passes the filter) stays quiet.
+// A watch with a minimum EPSS skipped the CVEs scored below it, and the CVE feeds do not
+// come back to them when only the score moves. So a CVE whose EPSS rose past a watch's
+// minimum, or past the minimum of one of its routes, alerts now, whatever its age: a jump
+// in exploitation odds is news for an old CVE too. A watch has one alert per CVE; when it
+// exists already (a route held it back, or it came before the CVE had a score) the
+// channels the rise opens get it as a new delivery (rerouteAlert). A first score only
+// alerts CVEs from the new-CVE window, like the record feeds.
 export async function createEpssAlerts(moves: EpssMove[]) {
-  const db = useDb()
-  const watched = await db.select({ filters: schema.watches.filters }).from(schema.watches).where(eq(schema.watches.enabled, true))
-  const minimums = [...new Set(watched.map(w => w.filters.minEpss ?? null).filter((v): v is number => v !== null))]
-  const byId = new Map(moves.filter(m => minimums.some(min => epssRoseThrough(m.from, m.to, min))).map(m => [m.id, m]))
+  const targets = await enabledWatchesWithChannels()
+  const byId = new Map(moves.filter(m => targets.some(t => epssMoveRoutes(t.watch, t.routes, m))).map(m => [m.id, m]))
   if (!byId.size) return 0
-  return createCveAlerts([...byId.keys()], 'cve', {
-    anyAge: true,
-    eligible: (watch, cveId) => {
-      const move = byId.get(cveId)
-      const min = watch.filters.minEpss ?? null
-      return move !== undefined && min !== null && epssRoseThrough(move.from, move.to, min)
-    },
-    note: (cveId) => {
-      const move = byId.get(cveId)!
-      return `EPSS ${percentText(move.from)} to ${percentText(move.to)}`
-    },
-  })
+  const routes = (watch: WatchRow, links: ChannelRoute[], cveId: string) => epssMoveRoutes(watch, links, byId.get(cveId)!)
+  const note = (cveId: string) => {
+    const move = byId.get(cveId)!
+    return move.from === null ? `first EPSS score ${percentText(move.to)}` : `EPSS ${percentText(move.from)} to ${percentText(move.to)}`
+  }
+  const ids = (first: boolean) => [...byId.values()].filter(m => (m.from === null) === first).map(m => m.id)
+  return await createCveAlerts(ids(false), 'cve', { anyAge: true, routes, note, reroute: true })
+    + await createCveAlerts(ids(true), 'cve', { routes, note, reroute: true })
 }
 
 export async function dispatchEpssAlerts(moves: EpssMove[]) {

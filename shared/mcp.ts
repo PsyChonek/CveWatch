@@ -59,10 +59,13 @@ const rulesInput = z.array(ruleSchema).min(1).max(100).describe([
 const filtersInput = filtersPatchSchema.optional().describe([
   'Narrow what a matching CVE needs to alert. Leave out what you do not need.',
   'minCvss (0 to 10), includeUnscored (default true: keep CVEs that have no score yet), kevOnly (only CISA KEV),',
-  'minEpss (0 to 1, a probability), exclude (terms that drop a CVE), notifyKev (also alert when a matched CVE is added to KEV, default true),',
+  'minEpss (0 to 1, a probability; a CVE whose EPSS later rises past it, or past an `epss` gte condition of a route, alerts then, even an old one),',
+  'includeUnscoredEpss (default true: keep CVEs that have no EPSS yet; false waits for the first daily score and alerts if it reaches minEpss),',
+  'kevBypass (default true: a CVE on the CISA KEV list skips minCvss, includeUnscored and minEpss),',
+  'exclude (terms that drop a CVE), notifyKev (also alert when a matched CVE is added to KEV, default true),',
   'notifyReleases (alert on new releases of repo rules, default true),',
   'networkOnly (remotely exploitable only), noPrivileges (no login needed), noUserInteraction.',
-  'A CVE that lacks the data a filter needs passes it.',
+  'Apart from includeUnscored and includeUnscoredEpss, a CVE that lacks the data a filter needs passes it.',
 ].join(' '))
 
 const cveFilterFields = {

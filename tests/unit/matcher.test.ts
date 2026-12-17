@@ -92,6 +92,20 @@ describe('matchCve', () => {
     const rules = [{ type: 'keyword', value: 'keycloak' } as const]
     expect(matchCve(rules, { ...defaultFilters, minEpss: 0.1 }, keycloak).matched).toBe(true)
     expect(matchCve(rules, { ...defaultFilters, minEpss: 0.1 }, { ...keycloak, epss: 0.01 }).matched).toBe(false)
+    expect(matchCve(rules, { ...defaultFilters, minEpss: 0.1, includeUnscoredEpss: false }, keycloak).matched).toBe(false)
+  })
+
+  // CVE-2024-38474 (Apache httpd) is in KEV with an EPSS of 2.45%: a 10% minimum dropped it.
+  it('lets an actively exploited CVE skip the score minimums unless kevBypass is off', () => {
+    const rules = [{ type: 'keyword', value: 'keycloak' } as const]
+    const exploited = { ...keycloak, epss: 0.0245, cvssScore: 5.3, kevAddedAt: '2026-12-16' }
+    const strict = { ...defaultFilters, minEpss: 0.1, minCvss: 7 }
+    expect(matchCve(rules, strict, exploited).matched).toBe(true)
+    expect(matchCve(rules, strict, { ...exploited, kevAddedAt: null }).matched).toBe(false)
+    expect(matchCve(rules, { ...strict, kevBypass: false }, exploited).matched).toBe(false)
+    // Watches saved before the filter existed get the default.
+    const { kevBypass: _omit, ...stored } = strict
+    expect(matchCve(rules, stored as WatchFilters, exploited).matched).toBe(true)
   })
 
   it('honours kevOnly and exclude terms', () => {

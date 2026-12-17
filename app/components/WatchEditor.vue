@@ -714,6 +714,16 @@ async function remove() {
             :description="t('filter.includeUnscoredHelp')"
           />
           <UCheckbox
+            v-model="filters.includeUnscoredEpss"
+            :label="t('filter.includeUnscoredEpss')"
+            :description="t('filter.includeUnscoredEpssHelp')"
+          />
+          <UCheckbox
+            v-model="filters.kevBypass"
+            :label="t('filter.kevBypass')"
+            :description="t('filter.kevBypassHelp')"
+          />
+          <UCheckbox
             v-model="filters.kevOnly"
             :label="t('filter.kevOnly')"
           />

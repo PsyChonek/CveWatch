@@ -45,7 +45,7 @@ curl --silent --show-error \
 }
 ```
 
-Unlike the MCP tool, REST wants the seven filter keys above in full. `networkOnly`, `noPrivileges` and `noUserInteraction` default to `false` when left out. Take the values from the defaults, or from the existing watch.
+Unlike the MCP tool, REST wants the seven filter keys above in full. `networkOnly`, `noPrivileges` and `noUserInteraction` default to `false` when left out, `kevBypass` and `includeUnscoredEpss` to `true`. On a PUT a key left out takes that default, not the stored value, so take the values from the defaults or from the existing watch.
 
 ## Upsert by key
 
