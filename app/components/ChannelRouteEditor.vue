@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Condition } from '~~/shared/conditions'
+import { previewSpans } from '~~/shared/message-preview'
+import type { PreviewStyle } from '~~/shared/message-preview'
 import { completeConditions } from '~~/shared/routes'
 import { maxTemplateLength, renderTemplate, sampleTemplateItem, templateVariableNames, unknownPlaceholders } from '~~/shared/template'
 import { presetTemplate, templatePresetIds } from '~~/shared/template-presets'
@@ -31,6 +33,9 @@ const summary = computed(() => {
 const unknown = computed(() => unknownPlaceholders(draft.value.template))
 const unknownText = computed(() => (unknown.value.length ? t('route.unknownPlaceholder', { names: unknown.value.map(n => `{{${n}}}`).join(', ') }) : undefined))
 const preview = computed(() => renderTemplate(draft.value.template.trim(), sampleTemplateItem))
+// Styled like the channel shows it, as elements rather than HTML.
+const previewText = computed(() => previewSpans(preview.value, props.channelType))
+const spanTags: Record<PreviewStyle | 'plain', string> = { plain: 'span', bold: 'strong', italic: 'em', strike: 's', code: 'code' }
 
 function setTemplate(template: string) {
   draft.value = { ...draft.value, template }
@@ -175,12 +180,21 @@ function insert(name: string) {
           aria-live="polite"
         >
           <p class="text-sm font-medium">
-            {{ t('route.preview') }}
+            {{ t('route.preview', { channel: t(`channel.types.${props.channelType}`) }) }}
           </p>
-          <pre
+          <div
             v-if="preview"
-            class="mt-1 whitespace-pre-wrap break-words border border-(--ui-border) bg-(--ui-bg) p-3 font-sans text-sm"
-          >{{ preview }}</pre>
+            class="mt-1 whitespace-pre-wrap break-words border border-(--ui-border) bg-(--ui-bg) p-3 text-sm"
+          >
+            <component
+              :is="spanTags[span.style ?? 'plain']"
+              v-for="(span, index) in previewText"
+              :key="index"
+              :class="span.style === 'code' ? 'rounded-sm bg-(--ui-bg-elevated) px-1 font-mono text-[0.85em]' : undefined"
+            >
+              {{ span.text }}
+            </component>
+          </div>
           <p
             v-else
             class="mt-1 text-sm text-(--ui-text-muted)"

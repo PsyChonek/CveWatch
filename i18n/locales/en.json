@@ -446,7 +446,7 @@
     "textHelpWebhook": "Added to each item as a text field. The rest of the payload stays the same. Empty adds nothing.",
     "variables": "Insert a variable",
     "insertVariable": "Insert {name}",
-    "preview": "Preview with a sample CVE",
+    "preview": "Preview for {channel}, with a sample CVE",
     "previewDefault": "Default text: title, summary and facts.",
     "unknownPlaceholder": "Unknown variable: {names}",
     "fixTemplate": "Fix the message text before saving.",
