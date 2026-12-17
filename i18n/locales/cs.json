@@ -751,7 +751,7 @@
       },
       {
         "title": "Férové používání",
-        "body": "Nepoužívejte službu k útokům, nepřetěžujte ji a nesměrujte webhooky na systémy, které nespravujete. API a koncový bod MCP jsou určené pro vaše vlastní sledování a nástroje. Limity se počítají na účet, ne na token, takže další tokeny je nezvyšují. Čísla pro váš tarif najdete na stránce Účet a v popisu API. Token nesdílejte mezi lidmi a přístup dál neprodávejte. Upozornění do vašich kanálů se do limitů nepočítají. Účty, které tato pravidla porušují, můžeme omezit nebo zablokovat."
+        "body": "Nepoužívejte službu k útokům, nepřetěžujte ji a nesměrujte webhooky na systémy, které nespravujete. API a koncový bod MCP jsou určené pro vaše vlastní sledování a nástroje. Limity se počítají na tým, ne na token nebo člena, takže další tokeny je nezvyšují. Čísla pro váš tarif najdete na stránce Tým a v popisu API. Token nesdílejte mezi lidmi a přístup dál neprodávejte. Upozornění do vašich kanálů se do limitů nepočítají. Účty, které tato pravidla porušují, můžeme omezit nebo zablokovat."
       },
       {
         "title": "Zdroje dat",
@@ -1613,7 +1613,7 @@
     "memberSlots": "{count} z {limit}",
     "you": "(vy)",
     "joined": "V týmu od {when}",
-    "roleOf": "Role: {name}",
+    "roleOf": "Role člena {name}",
     "roleChanged": "Role je změněná",
     "roleFailed": "Roli se nepodařilo změnit",
     "makeOwner": "Předat vlastnictví",
@@ -1621,7 +1621,7 @@
     "removeLabel": "Odebrat z týmu: {name}",
     "leave": "Opustit tým",
     "removeTitle": "Odebrat z týmu: {name}?",
-    "removeBody": "Okamžitě ztratí přístup k týmu a jeho API tokeny pro tento tým přestanou fungovat. Co v týmu nastavil, zůstane.",
+    "removeBody": "Okamžitě ztratí přístup k týmu a jeho API tokeny pro něj přestanou fungovat. Co v týmu nastavil, zůstane.",
     "removed": "Člen je odebraný",
     "removeFailed": "Člena se nepodařilo odebrat",
     "transferTitle": "Předat vlastnictví: {name}?",
@@ -1661,7 +1661,7 @@
     "usageSupporter": "Tarif Podporovatel u vlastníka tyto limity zvyšuje.",
     "newTitle": "Založit tým",
     "newLead": "Nový tým začíná prázdný. Budete jeho vlastníkem a můžete do něj zvát lidi.",
-    "newLeadFirst": "Pojmenujte svůj tým a můžete začít. Lidi do něj pozvete později.",
+    "newLeadFirst": "Pojmenujte tým a můžete začít. Lidi do něj pozvete později.",
     "ownedLimit": "Už vlastníte tolik týmů, kolik váš tarif dovoluje ({count}). Jestli chcete založit další, jeden smažte nebo předejte.",
     "createFailed": "Tým se nepodařilo založit",
     "viewerNotice": "V tomto týmu jste čtenář: všechno vidíte, ale nic neměníte. Roli vám může změnit správce týmu."

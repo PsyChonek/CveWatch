@@ -86,7 +86,7 @@ What PUT does with each field:
 | --- | --- | --- |
 | 400, 422 | The body did not validate, a channel is not the user's, or the 50 watch cap is reached | Read the message, fix the body once, tell the user if it is the cap |
 | 401 | Missing, revoked or expired token | Stop. The user creates a new token |
-| 403 | A read token on a write call, or a suspended account | Stop. Ask for a write token, or report |
+| 403 | A read token on a write call, a viewer's token on a write call, or a suspended account or team | Stop. Ask for a write token, or report |
 | 404 | Not found or not the user's | Treat as "new" for a key lookup, otherwise report |
 | 409 | The key belongs to another of the user's watches | Re-list and update that watch |
 | 429 | A fair-use limit | Stop. The body has `data.resource`, `data.resetAt` and `data.retryAfterSeconds`, and the response has `Retry-After`. Report the limit and the reset time to the user. Do not retry in a loop |

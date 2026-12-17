@@ -751,7 +751,7 @@
       },
       {
         "title": "Fair use",
-        "body": "Do not use the service to attack anyone, overload it, or point webhooks at systems you do not control. The API and the MCP endpoint are for your own watches and tools. Their limits count per account, not per token, so extra tokens do not raise them; the numbers for your plan are on the Account page and in the API reference. Do not share a token between people or resell access. Alerts to your channels are never counted. We may limit or suspend accounts that break these rules."
+        "body": "Do not use the service to attack anyone, overload it, or point webhooks at systems you do not control. The API and the MCP endpoint are for your own watches and tools. Their limits count per team, not per token or member, so extra tokens do not raise them; the numbers for your plan are on the Team page and in the API reference. Do not share a token between people or resell access. Alerts to your channels are never counted. We may limit or suspend accounts that break these rules."
       },
       {
         "title": "Data sources",
