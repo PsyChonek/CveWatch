@@ -689,7 +689,26 @@
     "teamsTitle": "Vaše týmy",
     "teamsOwned": "Vlastníte {owned} z {limit}",
     "teamLine": "Role: {role}. Členů: {count}",
-    "openTeam": "Otevřít"
+    "openTeam": "Otevřít",
+    "profileTitle": "Profil",
+    "name": "Jméno",
+    "nameHelp": "Toto jméno uvidí lidé ve vašich týmech.",
+    "saveName": "Uložit jméno",
+    "nameSaved": "Jméno je uložené",
+    "nameFailed": "Jméno se nepodařilo uložit",
+    "github": {
+      "title": "GitHub",
+      "body": "Propojte účet na GitHubu a budete se moct přihlašovat i přes něj.",
+      "linkedTitle": "GitHub je propojený",
+      "linkedBody": "Přihlásit se můžete i přes GitHub.",
+      "link": "Propojit GitHub",
+      "unlink": "Odpojit",
+      "linked": "Účet na GitHubu je propojený",
+      "unlinked": "Účet na GitHubu je odpojený",
+      "taken": "K tomuto účtu na GitHubu už patří jiný účet v CVEWatch. Přihlaste se přes GitHub a ten účet nejdřív smažte, nebo propojte jiný účet na GitHubu.",
+      "failed": "Účet na GitHubu se nepodařilo propojit",
+      "unlinkFailed": "Účet na GitHubu se nepodařilo odpojit"
+    }
   },
   "privacy": {
     "metaTitle": "Zásady ochrany osobních údajů",
@@ -703,7 +722,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nTýmy: název každého týmu, kdo v něm je a s jakou rolí, a odkazy s pozvánkou (jen hash odkazu, kdo ho vytvořil a kdy byl použit). Členové týmu vidí navzájem svá zobrazovaná jména a avatary.\nCo si nastavíte: sledování, filtry, profil expozice a běžící verze, které zadáte, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování, kdy se doručily, jaký verdikt relevance jsme určili a jestli jste upozornění označili jako správné nebo špatné.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z GitHubu, pokud se přes něj přihlašujete nebo ho propojíte s účtem s přístupovou frází: ID účtu, zobrazované jméno a URL avataru. Zobrazované jméno můžete změnit na stránce Účet; po odpojení GitHubu jeho ID a avatar smažeme. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nTýmy: název každého týmu, kdo v něm je a s jakou rolí, a odkazy s pozvánkou (jen hash odkazu, kdo ho vytvořil a kdy byl použit). Členové týmu vidí navzájem svá zobrazovaná jména a avatary.\nCo si nastavíte: sledování, filtry, profil expozice a běžící verze, které zadáte, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování, kdy se doručily, jaký verdikt relevance jsme určili a jestli jste upozornění označili jako správné nebo špatné.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",

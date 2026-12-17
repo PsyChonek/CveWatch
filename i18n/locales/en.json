@@ -689,7 +689,26 @@
     "teamsTitle": "Your teams",
     "teamsOwned": "You own {owned} of {limit}",
     "teamLine": "Role: {role}. Members: {count}",
-    "openTeam": "Open"
+    "openTeam": "Open",
+    "profileTitle": "Profile",
+    "name": "Name",
+    "nameHelp": "The people in your teams see this name.",
+    "saveName": "Save name",
+    "nameSaved": "Name saved",
+    "nameFailed": "The name could not be saved",
+    "github": {
+      "title": "GitHub",
+      "body": "Link a GitHub account so you can sign in with it too.",
+      "linkedTitle": "GitHub linked",
+      "linkedBody": "You can also sign in with GitHub.",
+      "link": "Link GitHub",
+      "unlink": "Unlink",
+      "linked": "GitHub account linked",
+      "unlinked": "GitHub account unlinked",
+      "taken": "That GitHub account already has its own CVEWatch account. Sign in with GitHub and delete that account first, or link a different one.",
+      "failed": "The GitHub account could not be linked",
+      "unlinkFailed": "The GitHub account could not be unlinked"
+    }
   },
   "privacy": {
     "metaTitle": "Privacy policy",
@@ -703,7 +722,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nTeams: the name of each team, who is in it with which role, and invite links (only a hash of the link, who made it and when it was used). Members of a team see each other's display name and avatar.\nWhat you set up: watches, filters, the exposure profile and running versions you enter, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch, when they were delivered, the relevance verdict we worked out, and the right or wrong label if you set one.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub, if you sign in with it or link it to a passphrase account: the account id, display name and avatar URL. You can change the display name on the Account page; unlinking GitHub removes its id and avatar. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nTeams: the name of each team, who is in it with which role, and invite links (only a hash of the link, who made it and when it was used). Members of a team see each other's display name and avatar.\nWhat you set up: watches, filters, the exposure profile and running versions you enter, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch, when they were delivered, the relevance verdict we worked out, and the right or wrong label if you set one.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",

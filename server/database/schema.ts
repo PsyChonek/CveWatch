@@ -21,14 +21,19 @@ export const users = pgTable('users', {
   provider: text('provider').notNull(),
   providerId: text('provider_id').notNull(),
   name: text('name').notNull(),
+  // True once the user picked their own name; sign-in then stops copying the provider's.
+  nameCustom: boolean('name_custom').notNull().default(false),
   avatarUrl: text('avatar_url'),
+  // A GitHub account linked to an account that signs in another way (a passphrase), so
+  // either works. Never the same GitHub id as another user's own GitHub sign-in.
+  githubId: text('github_id'),
   createdAt: createdAt(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
   // Set by an admin: no sign-in, no API, no alerts until cleared. Data is kept.
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
   // Set by hand by an admin until billing exists. Read through entitlements(), never directly.
   plan: userPlan('plan').notNull().default('free'),
-}, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId)])
+}, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId), uniqueIndex('users_github_id_uq').on(t.githubId)])
 
 // Everything a user sets up (watches, channels, API tokens) belongs to a team. A team has
 // one owner, whose plan sets the team's limits; `owner_id` is that owner, and their

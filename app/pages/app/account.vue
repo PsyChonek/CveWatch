@@ -1,24 +1,90 @@
 <script setup lang="ts">
+import { userNameMax } from '~~/shared/validation'
+
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { clear } = useUserSession()
+const { clear, fetch: fetchSession } = useUserSession()
+const toast = useToast()
 useSeoMeta({ title: () => t('account.title'), robots: 'noindex' })
 const confirmText = ref('')
 const deleting = ref(false)
 const confirmWord = computed(() => t('account.confirmWord'))
 
-const { data: account } = await useFetch('/api/account')
+const { data: account, refresh: refreshAccount } = await useFetch('/api/account')
+const { data: providers } = await useFetch('/api/auth/providers')
 const methods = ['github', 'passphrase', 'dev']
 const method = computed(() => {
   const provider = account.value?.provider ?? ''
   return methods.includes(provider) ? t(`account.methods.${provider}`) : provider
 })
 
+function errorText(err: unknown): string | undefined {
+  return (err as { data?: { statusMessage?: string } }).data?.statusMessage
+}
+
+const name = ref(account.value?.name ?? '')
+const savingName = ref(false)
+async function saveName() {
+  savingName.value = true
+  try {
+    await $fetch('/api/account', { method: 'PATCH', body: { name: name.value } })
+    await Promise.all([refreshAccount(), fetchSession()])
+    toast.add({ title: t('account.nameSaved'), color: 'success' })
+  }
+  catch (err) {
+    toast.add({ title: t('account.nameFailed'), description: errorText(err), color: 'error' })
+  }
+  finally {
+    savingName.value = false
+  }
+}
+
+// A passphrase account can add GitHub as a second way in. The server marks the next
+// GitHub callback as a link, then the browser goes through GitHub and comes back here.
+const canLinkGithub = computed(() => Boolean(providers.value?.github) && account.value?.provider !== 'github')
+const githubBusy = ref(false)
+async function linkGithub() {
+  githubBusy.value = true
+  try {
+    const { redirect } = await $fetch('/api/account/github', { method: 'POST' })
+    await navigateTo(redirect, { external: true })
+  }
+  catch (err) {
+    toast.add({ title: t('account.github.failed'), description: errorText(err), color: 'error' })
+    githubBusy.value = false
+  }
+}
+async function unlinkGithub() {
+  githubBusy.value = true
+  try {
+    await $fetch('/api/account/github', { method: 'DELETE' })
+    await Promise.all([refreshAccount(), fetchSession()])
+    toast.add({ title: t('account.github.unlinked'), color: 'success' })
+  }
+  catch (err) {
+    toast.add({ title: t('account.github.unlinkFailed'), description: errorText(err), color: 'error' })
+  }
+  finally {
+    githubBusy.value = false
+  }
+}
+
+// The result of a link, from the GitHub callback's redirect.
+const route = useRoute()
+const router = useRouter()
+onMounted(async () => {
+  const result = route.query.github
+  if (typeof result !== 'string') return
+  if (result === 'linked') toast.add({ title: t('account.github.linked'), color: 'success' })
+  else toast.add({ title: t(result === 'taken' ? 'account.github.taken' : 'account.github.failed'), color: 'error' })
+  await router.replace({ query: {} })
+  if (result === 'linked') await fetchSession()
+})
+
 // The teams the user is in. Owned teams that others are in block deleting the account.
 const { teams, switchTo } = useTeam()
 const blocking = computed(() => (teams.value?.items ?? []).filter(team => team.role === 'owner' && team.members > 1))
-const toast = useToast()
 
 async function deleteAccount() {
   deleting.value = true
@@ -45,6 +111,46 @@ async function deleteAccount() {
 
     <section
       v-if="account"
+      aria-labelledby="profile-title"
+      class="form-panel mt-6"
+    >
+      <h2
+        id="profile-title"
+        class="text-lg font-semibold"
+      >
+        {{ t('account.profileTitle') }}
+      </h2>
+      <form
+        class="mt-4"
+        @submit.prevent="saveName"
+      >
+        <UFormField
+          :label="t('account.name')"
+          :help="t('account.nameHelp')"
+          name="name"
+          class="max-w-md"
+        >
+          <UInput
+            v-model="name"
+            class="w-full"
+            autocomplete="nickname"
+            :maxlength="userNameMax"
+            required
+          />
+        </UFormField>
+        <UButton
+          type="submit"
+          class="mt-4"
+          :loading="savingName"
+          :disabled="!name.trim() || name.trim() === account.name"
+        >
+          {{ t('account.saveName') }}
+        </UButton>
+      </form>
+    </section>
+
+    <section
+      v-if="account"
       aria-labelledby="signin-title"
       class="form-panel mt-6"
     >
@@ -57,6 +163,45 @@ async function deleteAccount() {
       <p class="mt-1 text-sm text-(--ui-text-muted)">
         {{ t('account.signInWith', { method }) }}
       </p>
+      <div
+        v-if="account.provider !== 'github' && (account.githubLinked || canLinkGithub)"
+        class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-(--ui-border) pt-4"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-2 font-medium">
+            <UIcon
+              name="i-simple-icons-github"
+              class="size-4"
+              aria-hidden="true"
+            />
+            {{ account.githubLinked ? t('account.github.linkedTitle') : t('account.github.title') }}
+          </p>
+          <p class="text-xs text-(--ui-text-dimmed)">
+            {{ account.githubLinked ? t('account.github.linkedBody') : t('account.github.body') }}
+          </p>
+        </div>
+        <UButton
+          v-if="account.githubLinked"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          :loading="githubBusy"
+          @click="unlinkGithub"
+        >
+          {{ t('account.github.unlink') }}
+        </UButton>
+        <UButton
+          v-else
+          size="sm"
+          color="neutral"
+          variant="outline"
+          icon="i-simple-icons-github"
+          :loading="githubBusy"
+          @click="linkGithub"
+        >
+          {{ t('account.github.link') }}
+        </UButton>
+      </div>
       <p class="mt-3 text-sm font-medium">
         {{ t('account.adminId') }}
       </p>

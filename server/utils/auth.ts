@@ -23,6 +23,9 @@ const lastUsedGranularityMs = 60000
 // team, so the first sign-in does not make them one of their own.
 export const inviteCookie = 'cvewatch-invite'
 
+// A blocked attempt is not a sign-in.
+export const lastLoginNow = sql`case when ${schema.users.suspendedAt} is null then now() else ${schema.users.lastLoginAt} end`
+
 // Creates or updates the user and starts a session. A suspended user gets no session;
 // callers check `suspendedAt` and send them to /login?error=suspended.
 export async function signIn(event: SessionEvent, profile: { provider: string, providerId: string, name: string, avatarUrl: string | null }) {
@@ -32,24 +35,30 @@ export async function signIn(event: SessionEvent, profile: { provider: string, p
     .onConflictDoUpdate({
       target: [schema.users.provider, schema.users.providerId],
       set: {
-        name: profile.name,
+        // A name the user picked stays; otherwise it follows the provider.
+        name: sql`case when ${schema.users.nameCustom} then ${schema.users.name} else excluded.name end`,
         avatarUrl: profile.avatarUrl,
-        // A blocked attempt is not a sign-in.
-        lastLoginAt: sql`case when ${schema.users.suspendedAt} is null then now() else ${schema.users.lastLoginAt} end`,
+        lastLoginAt: lastLoginNow,
       },
     })
     .returning()
-  if (user!.suspendedAt) {
-    logger.warn('suspended user tried to sign in', { userId: user!.id, provider: profile.provider })
-    return user!
+  return startSession(event, user!, profile.provider)
+}
+
+// The session for a user who has just proven who they are, by `method` (which may be a
+// linked GitHub account rather than the account's own provider).
+export async function startSession(event: SessionEvent, user: typeof schema.users.$inferSelect, method: string) {
+  if (user.suspendedAt) {
+    logger.warn('suspended user tried to sign in', { userId: user.id, provider: method })
+    return user
   }
-  if (!getCookie(event as H3Event, inviteCookie)) await ensureFirstTeam(user!.id, user!.name)
+  if (!getCookie(event as H3Event, inviteCookie)) await ensureFirstTeam(user.id, user.name)
   await setUserSession(event, {
-    user: { id: user!.id, name: user!.name, avatarUrl: user!.avatarUrl, provider: user!.provider, admin: isAdmin(user!.provider, user!.providerId) },
+    user: { id: user.id, name: user.name, avatarUrl: user.avatarUrl, provider: user.provider, admin: isAdmin(user.provider, user.providerId) },
     loggedInAt: Date.now(),
   })
-  logger.info('user signed in', { userId: user!.id, provider: profile.provider })
-  return user!
+  logger.info('user signed in', { userId: user.id, provider: method })
+  return user
 }
 
 // Who a request acts for: a signed-in browser session, or a personal access token.
@@ -284,8 +293,4 @@ export function isUuid(value: string): boolean {
 // the auto-imported h3 helpers expect H3Event; both are the same object.
 export function redirectTo(event: unknown, path: string) {
   return sendRedirect(event as Parameters<typeof sendRedirect>[0], path)
-}
-
-export function signInFromOAuth(event: unknown, profile: Parameters<typeof signIn>[1]) {
-  return signIn(event as SessionEvent, profile)
 }

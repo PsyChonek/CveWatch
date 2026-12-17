@@ -252,5 +252,12 @@ export const inviteInputSchema = z.object({ role: z.enum(assignableRoles) })
 
 export const transferInputSchema = z.object({ userId: z.uuid() })
 
+export const userNameMax = 64
+
+// The name others see in a team, in invites and in the account menu.
+export const accountInputSchema = z.object({
+  name: z.string().trim().min(1).max(userNameMax),
+})
+
 // Admin: move a user to another plan, by hand until billing exists.
 export const planInputSchema = z.object({ plan: z.enum(plans) })

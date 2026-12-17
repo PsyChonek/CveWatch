@@ -51,13 +51,14 @@ const watchBody = (channelIds: string[], routes: unknown[] = []) => JSON.stringi
 })
 
 run('two-account authorization', () => {
+  const aliceLogin = `alice-${Date.now()}`
   let alice: string
   let bob: string
   let watchId: string
   let channelId: string
 
   beforeAll(async () => {
-    alice = await login(`alice-${Date.now()}`)
+    alice = await login(aliceLogin)
     bob = await login(`bob-${Date.now()}`)
     const channel = await api(alice, '/api/channels', { method: 'POST', body: JSON.stringify({ type: 'slack', name: 'A', url: 'https://hooks.slack.com/services/T000/B000/xyz' }) })
     expect(channel.status).toBe(201)
@@ -128,6 +129,37 @@ run('two-account authorization', () => {
     // A forwarded host from the client must not make a foreign origin look like ours.
     const spoofed = await api(alice, `/api/watches/${watchId}`, { method: 'DELETE', headers: { 'origin': 'https://evil.example', 'x-forwarded-host': 'evil.example' } })
     expect(spoofed.status).toBe(403)
+  })
+
+  it('renames only the caller and keeps the chosen name across sign-ins', async () => {
+    const aliceName = `alice-renamed-${Date.now()}`
+    expect((await api(null, '/api/account', { method: 'PATCH', body: JSON.stringify({ name: 'x' }) })).status).toBe(401)
+    expect((await api(alice, '/api/account', { method: 'PATCH', body: JSON.stringify({ name: 'x' }), headers: { origin: 'https://evil.example' } })).status).toBe(403)
+    expect((await api(alice, '/api/account', { method: 'PATCH', body: JSON.stringify({ name: '   ' }) })).status).toBe(400)
+    expect((await api(alice, '/api/account', { method: 'PATCH', body: JSON.stringify({ name: 'a'.repeat(65) }) })).status).toBe(400)
+    const renamed = await api(alice, '/api/account', { method: 'PATCH', body: JSON.stringify({ name: ` ${aliceName} ` }) })
+    expect(renamed.status).toBe(200)
+    expect((await (await api(alice, '/api/account')).json()).name).toBe(aliceName)
+    expect((await (await api(bob, '/api/account')).json()).name).not.toBe(aliceName)
+    // The dev login sends its own name on every sign-in; the chosen one stays.
+    const again = await login(aliceLogin)
+    expect((await (await api(again, '/api/account')).json()).name).toBe(aliceName)
+  })
+
+  it('starts and removes a GitHub link only for the caller', async () => {
+    expect((await api(null, '/api/account/github', { method: 'POST' })).status).toBe(401)
+    expect((await api(null, '/api/account/github', { method: 'DELETE' })).status).toBe(401)
+    expect((await api(alice, '/api/account/github', { method: 'POST', headers: { origin: 'https://evil.example' } })).status).toBe(403)
+    // 404 when the instance has no GitHub OAuth app; otherwise the link cookie for the callback.
+    const start = await api(alice, '/api/account/github', { method: 'POST' })
+    expect([200, 404]).toContain(start.status)
+    if (start.status === 200) {
+      const cookie = start.headers.getSetCookie().find(c => c.startsWith('cvewatch-link-github='))
+      expect(cookie).toMatch(/HttpOnly/i)
+      expect(cookie).toMatch(/Path=\/auth\/github/i)
+    }
+    expect((await api(alice, '/api/account/github', { method: 'DELETE' })).status).toBe(204)
+    expect((await (await api(alice, '/api/account')).json()).githubLinked).toBe(false)
   })
 
   it('never returns channel secrets', async () => {
