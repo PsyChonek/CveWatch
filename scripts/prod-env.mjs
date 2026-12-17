@@ -26,6 +26,7 @@ const GENERATED = {
   NUXT_ENCRYPTION_KEY: () => randomBytes(32).toString('base64'),
 }
 // Error reporting is not optional in production: users do not report bugs, they leave.
+// NUXT_ANTHROPIC_API_KEY (the relevance check) is optional on purpose: unset means off.
 const REQUIRED = [...Object.keys(GENERATED), 'NUXT_ADMIN_USERS', 'NUXT_PUBLIC_SENTRY_DSN']
 // Optional sign-in providers: each pair is all set or all empty.
 const LOGIN_PAIRS = [

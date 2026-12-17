@@ -74,6 +74,17 @@ Everything runs in one Nuxt app: Nitro scheduled tasks ingest the feeds, store n
 | [FIRST EPSS](https://www.first.org/epss/) | Exploit probability | daily |
 | GitHub release feeds | New releases of watched repositories | 10 min |
 | [Named Vulnerabilities Dataset](https://github.com/mayur-esh/named-vulnerabilities), PenTestIT.com (CC BY-SA 4.0) | Names like Log4Shell or NemesIIS for search and titles; aliases listed together are split into separate names | hourly |
+| [Anthropic Claude](https://www.anthropic.com/) (optional, needs your API key) | A fixed-form reading of the public CVE text: how an attacker reaches the flaw and what it needs. Made once per CVE, shared by all users | when a CVE first matters, capped |
+
+## Relevance check
+
+A watch can carry an exposure profile: whether the service faces the internet, whether admins sign in only through SSO, which optional modules are switched on, who can get a shell and who the users are. Every fact is yes, no or not set, and not set never counts as no.
+
+For a CVE that matters (it matched an alert in the last week, or CISA added it to KEV in the last month), CVEWatch can read the public description once with a language model and fill in a fixed form: the attack path (network, adjacent, local, physical), and whether it needs an account, admin rights, user interaction, a non-default setting or an optional feature. The form is stored with the CVE and shared by every user. The model sees the text of that one CVE and nothing else, never a watch, a profile, a channel or a user. Its answer has to match the form exactly, so a description that tries to give the model orders can change nothing but the fields.
+
+The verdict (relevant, unsure or not relevant) is then worked out per watch by fixed rules, without a model, and comes with the rule and the profile facts behind it. A CVE is ruled out only by a stated no in the profile, for example a flaw that needs a local shell on a host where you said untrusted people have none, or one that needs the SAML module when your module list has no SAML. Known exploited CVEs and critical ones reachable over the network without privileges are always relevant. A missing insight, a missing fact or an insight that contradicts the CVSS vector gives unsure, and unsure is delivered like relevant. A watch stores what a not relevant verdict should do (`aiTriage`: off, label, downgrade or suppress, label by default).
+
+It is off until you set `NUXT_ANTHROPIC_API_KEY`, and everything else works without it. `NUXT_AI_MODEL` picks the model (default `claude-haiku-5-5`, the cheapest). Two caps bound the bill: `NUXT_AI_INSIGHT_RUN_CAP` insights per run of the five-minute task (default 50) and `NUXT_AI_INSIGHT_DAILY_CAP` per UTC day (default 1000). Using a key makes Anthropic a processor of the CVE text you send, so name it in your privacy policy first.
 
 ## Run your own
 
