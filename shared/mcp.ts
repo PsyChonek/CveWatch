@@ -434,6 +434,8 @@ interface WatchLike {
   rules: unknown[]
   filters: Parameters<typeof normalizeFilters>[0]
   routes: { channelId: string, conditions: unknown[], match: string, template: string | null }[]
+  profile?: unknown
+  aiTriage?: string
   alertsLast30Days?: number
   createdAt: Date | string
   updatedAt: Date | string
@@ -451,6 +453,8 @@ export function watchView(watch: WatchLike) {
     digestHour: watch.digestHour,
     rules: watch.rules,
     filters: normalizeFilters(watch.filters),
+    aiTriage: watch.aiTriage,
+    profile: watch.profile && Object.keys(watch.profile).length ? watch.profile : undefined,
     channels: watch.routes,
     alertsLast30Days: watch.alertsLast30Days,
     createdAt: watch.createdAt,

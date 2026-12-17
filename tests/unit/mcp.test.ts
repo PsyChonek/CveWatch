@@ -337,3 +337,32 @@ describe('compact output', () => {
       .toEqual({ id: 'a', kind: 'cve', subject: 'CVE-1', matchedBy: 'keyword "x"', createdAt: '2026-12-01' })
   })
 })
+
+describe('watch view with the relevance check', () => {
+  const route = { channelId: channelA, conditions: [{ field: 'kev', op: 'eq', value: true }], match: 'any', template: null }
+  const watch = {
+    id: 'w1', key: 'stack:api', name: 'API', enabled: true, mode: 'instant', digestHour: 7,
+    rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: 7 }, routes: [route],
+    createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+  }
+
+  it('shows the profile, the triage mode and the route match, so an agent can diff before it upserts', () => {
+    const view = watchView({ ...watch, aiTriage: 'downgrade', profile: { internet_facing: true, modules: ['saml'] } })
+    expect(view.aiTriage).toBe('downgrade')
+    expect(view.profile).toEqual({ internet_facing: true, modules: ['saml'] })
+    expect(view.channels).toEqual([route])
+    expect(view.channels![0]).toMatchObject({ match: 'any' })
+  })
+
+  it('leaves out an empty profile, and shows the mode whatever it is', () => {
+    expect(watchView({ ...watch, aiTriage: 'off', profile: {} })).not.toHaveProperty('profile')
+    expect(watchView({ ...watch, aiTriage: 'off', profile: {} }).aiTriage).toBe('off')
+    expect(watchView(watch)).not.toHaveProperty('profile')
+  })
+
+  it('reads back as an upsert_watch input: what the view shows, the tool accepts', () => {
+    const view = watchView({ ...watch, aiTriage: 'suppress', profile: { untrusted_shell_access: false, os: ['linux'] } })
+    const parsed = mcpTools.upsert_watch.input.safeParse({ key: view.key, name: view.name, rules: view.rules, channels: view.channels, profile: view.profile, aiTriage: view.aiTriage })
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true)
+  })
+})
