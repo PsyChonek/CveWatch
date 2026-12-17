@@ -1601,6 +1601,11 @@
       "member": "Member",
       "viewer": "Viewer"
     },
+    "roleHelp": {
+      "admin": "Edits everything, invites people and changes roles.",
+      "member": "Edits watches and channels.",
+      "viewer": "Sees everything, changes nothing."
+    },
     "rolesHelp": "Owner: everything, including renaming, handing over and deleting the team. Admin: also invites people and changes roles. Member: edits watches and channels. Viewer: sees everything, changes nothing.",
     "generalTitle": "General",
     "yourRole": "Your role: {role}.",
@@ -1619,7 +1624,7 @@
     "roleFailed": "The role could not be changed",
     "makeOwner": "Make owner",
     "remove": "Remove",
-    "removeLabel": "Remove {name} from the team",
+    "actionsFor": "Actions for {name}",
     "leave": "Leave team",
     "removeTitle": "Remove {name}?",
     "removeBody": "They lose access to the team right away, and their API tokens for it stop working. What they set up stays in the team.",

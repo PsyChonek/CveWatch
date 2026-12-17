@@ -59,6 +59,26 @@ function canEdit(target: { userId: string, role: TeamRole }) {
   return target.userId !== user.value?.id && canAssign(myRole.value, target.role, 'member')
 }
 
+// The actions the caller may take on one member row, as menu items.
+function memberActions(member: { userId: string, role: TeamRole, name: string }) {
+  const self = member.userId === user.value?.id
+  const target = { userId: member.userId, name: member.name }
+  const ask = (action: MemberAction) => () => {
+    pending.value = action
+  }
+  const items = []
+  if (isOwner.value && !self) {
+    items.push({ label: t('team.makeOwner'), icon: 'i-lucide-crown', onSelect: ask({ kind: 'transfer', ...target }) })
+  }
+  if (!self && canRemove(myRole.value, member.role)) {
+    items.push({ label: t('team.remove'), icon: 'i-lucide-user-minus', color: 'error' as const, onSelect: ask({ kind: 'remove', ...target }) })
+  }
+  if (self && !isOwner.value) {
+    items.push({ label: t('team.leave'), icon: 'i-lucide-log-out', color: 'error' as const, onSelect: ask({ kind: 'leave' }) })
+  }
+  return items
+}
+
 async function changeRole(userId: string, role: AssignableRole) {
   await attempt(() => $fetch(`${teamPath.value}/members/${userId}`, { method: 'PATCH', body: { role } }), 'team.roleFailed', 'team.roleChanged')
   await refreshMembers()
@@ -121,6 +141,11 @@ async function afterGone() {
 
 // Invites
 const inviteRole = ref<AssignableRole>('member')
+const inviteRoleItems = computed(() => assignableRoles.map(value => ({
+  value,
+  label: t(`team.roles.${value}`),
+  description: t(`team.roleHelp.${value}`),
+})))
 const creatingInvite = ref(false)
 const createdLink = ref<string | null>(null)
 async function createInvite() {
@@ -194,7 +219,7 @@ const usageRows = computed(() => {
       </p>
       <form
         v-if="isOwner"
-        class="mt-4 grid items-start gap-4 sm:grid-cols-[minmax(0,24rem)_auto]"
+        class="mt-4 grid max-w-md gap-3"
         @submit.prevent="saveName"
       >
         <UFormField
@@ -210,7 +235,7 @@ const usageRows = computed(() => {
             required
           />
         </UFormField>
-        <div class="sm:pt-6">
+        <div>
           <UButton
             type="submit"
             :loading="savingName"
@@ -253,15 +278,15 @@ const usageRows = computed(() => {
         <li
           v-for="member in members"
           :key="member.userId"
-          class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 last:pb-0"
+          class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-3 last:pb-0 sm:grid-cols-[2rem_minmax(0,1fr)_10rem_2rem]"
         >
           <UAvatar
             :src="member.avatarUrl ?? undefined"
             :alt="member.name"
             size="sm"
           />
-          <div class="min-w-0 flex-1 basis-48">
-            <p class="font-medium">
+          <div class="min-w-0">
+            <p class="truncate font-medium">
               {{ member.name }}
               <span
                 v-if="member.userId === user?.id"
@@ -272,54 +297,38 @@ const usageRows = computed(() => {
               {{ t('team.joined', { when: dateTime(member.joinedAt) }) }}
             </p>
           </div>
-          <USelect
-            v-if="canEdit(member)"
-            :model-value="member.role as AssignableRole"
-            :items="roleOptions"
-            class="w-36"
-            :aria-label="t('team.roleOf', { name: member.name })"
-            @update:model-value="(role: AssignableRole) => changeRole(member.userId, role)"
-          />
-          <UBadge
-            v-else
-            color="neutral"
-            variant="subtle"
-          >
-            {{ t(`team.roles.${member.role}`) }}
-          </UBadge>
-          <div class="flex gap-2">
-            <UButton
-              v-if="isOwner && member.userId !== user?.id"
-              size="sm"
-              color="neutral"
-              variant="ghost"
-              @click="pending = { kind: 'transfer', userId: member.userId, name: member.name }"
+          <!-- Below the name on narrow screens; its own two columns from sm up. -->
+          <div class="col-start-2 flex items-center gap-2 sm:contents">
+            <USelect
+              v-if="canEdit(member)"
+              :model-value="member.role as AssignableRole"
+              :items="roleOptions"
+              class="w-40 sm:w-full"
+              :aria-label="t('team.roleOf', { name: member.name })"
+              @update:model-value="(role: AssignableRole) => changeRole(member.userId, role)"
+            />
+            <span
+              v-else
+              class="flex h-8 w-40 items-center px-2.5 text-sm sm:w-full"
             >
-              {{ t('team.makeOwner') }}
-            </UButton>
-            <UButton
-              v-if="member.userId !== user?.id && canRemove(myRole, member.role)"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              :aria-label="t('team.removeLabel', { name: member.name })"
-              @click="pending = { kind: 'remove', userId: member.userId, name: member.name }"
+              {{ t(`team.roles.${member.role}`) }}
+            </span>
+            <UDropdownMenu
+              v-if="memberActions(member).length"
+              :items="memberActions(member)"
+              :content="{ align: 'end' }"
             >
-              {{ t('team.remove') }}
-            </UButton>
-            <UButton
-              v-if="member.userId === user?.id && !isOwner"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              @click="pending = { kind: 'leave' }"
-            >
-              {{ t('team.leave') }}
-            </UButton>
+              <UButton
+                icon="i-lucide-ellipsis"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('team.actionsFor', { name: member.name })"
+              />
+            </UDropdownMenu>
           </div>
         </li>
       </ul>
-      <p class="mt-3 text-xs text-(--ui-text-muted)">
+      <p class="mt-4 border-t border-(--ui-border) pt-3 text-xs text-(--ui-text-muted)">
         {{ t('team.rolesHelp') }}
       </p>
     </section>
@@ -339,20 +348,18 @@ const usageRows = computed(() => {
         {{ t('team.invitesLead') }}
       </p>
       <form
-        class="mt-4 grid items-start gap-4 sm:grid-cols-[12rem_auto]"
+        class="mt-4 grid gap-4"
         @submit.prevent="createInvite"
       >
-        <UFormField
-          :label="t('team.inviteRole')"
-          name="role"
-        >
-          <USelect
-            v-model="inviteRole"
-            :items="roleOptions"
-            class="w-full"
-          />
-        </UFormField>
-        <div class="sm:pt-6">
+        <URadioGroup
+          v-model="inviteRole"
+          :legend="t('team.inviteRole')"
+          :items="inviteRoleItems"
+          variant="card"
+          orientation="horizontal"
+          :ui="{ fieldset: 'grid gap-2 sm:grid-cols-3', item: 'w-full' }"
+        />
+        <div>
           <UButton
             type="submit"
             icon="i-lucide-link"

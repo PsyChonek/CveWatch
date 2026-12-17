@@ -1601,6 +1601,11 @@
       "member": "Člen",
       "viewer": "Čtenář"
     },
+    "roleHelp": {
+      "admin": "Upravuje všechno, zve lidi a mění role.",
+      "member": "Upravuje sledování a kanály.",
+      "viewer": "Všechno vidí, nic nemění."
+    },
     "rolesHelp": "Vlastník může všechno včetně přejmenování, předání a smazání týmu. Správce navíc zve lidi a mění role. Člen upravuje sledování a kanály. Čtenář všechno vidí, ale nic nemění.",
     "generalTitle": "Obecné",
     "yourRole": "Vaše role: {role}.",
@@ -1619,7 +1624,7 @@
     "roleFailed": "Roli se nepodařilo změnit",
     "makeOwner": "Předat vlastnictví",
     "remove": "Odebrat",
-    "removeLabel": "Odebrat z týmu: {name}",
+    "actionsFor": "Možnosti pro člena {name}",
     "leave": "Opustit tým",
     "removeTitle": "Odebrat z týmu: {name}?",
     "removeBody": "Okamžitě ztratí přístup k týmu a jeho API tokeny pro něj přestanou fungovat. Co v týmu nastavil, zůstane.",
