@@ -3,7 +3,7 @@ import { useDb, schema } from './db'
 
 // GDPR data export for one user, used by the account page and by admins answering an
 // access request: the account, the teams they are in with their role, everything in the
-// teams they own, their own API tokens and their request counts. Channel secrets stay
+// teams they own (inventory included), their own API tokens and their request counts. Channel secrets stay
 // out: they are credentials, not personal data, and the team already holds them. Tokens
 // are listed (name, team, scopes, dates) without the secret or its hash.
 export async function exportUserData(userId: string) {
@@ -20,6 +20,7 @@ export async function exportUserData(userId: string) {
         heartbeat: schema.channels.heartbeat, createdAt: schema.channels.createdAt,
       }).from(schema.channels).where(inArray(schema.channels.teamId, owned))
     : []
+  const inventory = owned.length ? await db.select().from(schema.inventoryItems).where(inArray(schema.inventoryItems.teamId, owned)) : []
   const watchIds = watches.map(w => w.id)
   // Which channel each watch uses, with the route conditions and message template written for it.
   const channelLinks = watchIds.length
@@ -34,5 +35,5 @@ export async function exportUserData(userId: string) {
   }).from(schema.apiTokens).where(eq(schema.apiTokens.userId, userId))
   const apiUsage = await db.select({ day: schema.userApiUsage.day, metric: schema.userApiUsage.metric, requests: schema.userApiUsage.requests, errors: schema.userApiUsage.errors })
     .from(schema.userApiUsage).where(eq(schema.userApiUsage.userId, userId))
-  return { exportedAt: new Date().toISOString(), user, memberships, watches, channels, channelLinks, alerts, apiTokens, apiUsage }
+  return { exportedAt: new Date().toISOString(), user, memberships, watches, channels, channelLinks, alerts, inventory, apiTokens, apiUsage }
 }

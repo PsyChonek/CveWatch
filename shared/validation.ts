@@ -30,6 +30,19 @@ export const ruleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('repo'), value: z.string().trim().toLowerCase().regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name, for example keycloak/keycloak') }),
 ])
 
+// One item of the team's inventory: a product (as the catalog names it, or typed) or an
+// ecosystem package, with the versions the team runs and a short note (where it runs).
+const inventoryNote = z.string().trim().max(200).nullable().optional()
+  .transform(v => (v ? v : null))
+export const inventoryItemSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('product'), vendor: z.string().trim().max(100).optional().default(''), product: term, versions: runningVersions, note: inventoryNote }),
+  z.object({ kind: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214), versions: runningVersions, note: inventoryNote }),
+])
+export type InventoryItemBody = z.infer<typeof inventoryItemSchema>
+// Several at once, for "add all" and pasted lists; duplicates of stored items are skipped.
+export const inventoryAddSchema = z.object({ items: z.array(inventoryItemSchema).min(1).max(100) })
+export const inventoryPatchSchema = z.object({ versions: runningVersions, note: inventoryNote })
+
 // One check of the condition engine. The field decides which ops and values are valid.
 export const conditionSchema = z.object({
   field: z.enum(conditionFields),

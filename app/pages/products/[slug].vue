@@ -65,6 +65,33 @@ const sortOptions = computed(() => [
 ])
 
 const watchLink = computed(() => localePath({ path: '/app/watches/new', query: { product: slug.value } }))
+
+// Signed-in visitors can put the product into their team's inventory from here. The
+// server checks the role; a viewer gets its refusal as the message.
+const { loggedIn } = useUserSession()
+const toast = useToast()
+const adding = ref(false)
+async function addToInventory() {
+  if (!product.value) return
+  adding.value = true
+  try {
+    const res = await $fetch<{ added: number }>('/api/inventory', {
+      method: 'POST',
+      body: { items: [{ kind: 'product', vendor: product.value.vendor, product: product.value.product }] },
+    })
+    toast.add({
+      title: res.added ? t('inventory.addedFromCatalog') : t('inventory.alreadyThere'),
+      color: res.added ? 'success' : 'neutral',
+      actions: [{ label: t('inventory.open'), to: localePath('/app/inventory') }],
+    })
+  }
+  catch (err) {
+    toast.add({ title: t('inventory.saveFailed'), description: (err as { data?: { statusMessage?: string } }).data?.statusMessage, color: 'error' })
+  }
+  finally {
+    adding.value = false
+  }
+}
 </script>
 
 <template>
@@ -93,6 +120,16 @@ const watchLink = computed(() => localePath({ path: '/app/watches/new', query: {
       :lead="product.vendor ? t('catalog.productLead', { vendor: product.vendor }) : t('catalog.productLeadNoVendor')"
     >
       <template #actions>
+        <UButton
+          v-if="loggedIn"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-package-plus"
+          :loading="adding"
+          @click="addToInventory"
+        >
+          {{ t('inventory.addFromCatalog') }}
+        </UButton>
         <UButton
           :to="watchLink"
           icon="i-lucide-bell-plus"

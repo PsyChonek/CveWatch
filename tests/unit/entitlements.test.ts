@@ -8,11 +8,11 @@ describe('entitlements', () => {
   it('has the limits of the roadmap table', () => {
     expect(defaultLimits.free).toEqual({
       burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5,
-      watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, ownedTeams: 1,
+      watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, inventoryPerTeam: 300, ownedTeams: 1,
     })
     expect(defaultLimits.supporter).toEqual({
       burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20,
-      watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, ownedTeams: 5,
+      watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, inventoryPerTeam: 2000, ownedTeams: 5,
     })
   })
 

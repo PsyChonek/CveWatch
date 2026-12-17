@@ -27,6 +27,8 @@ export interface Limits {
   channelsPerTeam: number
   membersPerTeam: number
   pendingInvites: number
+  // Products and packages in the team's inventory.
+  inventoryPerTeam: number
   // Per user, from their own plan: how many teams they can own. Membership in other
   // people's teams is never limited.
   ownedTeams: number
@@ -34,7 +36,7 @@ export interface Limits {
 
 export const limitKeys = [
   'burstPerMinute', 'readsPerDay', 'heavyPerDay', 'writesPerDay', 'activeTokens',
-  'watchesPerTeam', 'channelsPerTeam', 'membersPerTeam', 'pendingInvites', 'ownedTeams',
+  'watchesPerTeam', 'channelsPerTeam', 'membersPerTeam', 'pendingInvites', 'inventoryPerTeam', 'ownedTeams',
 ] as const satisfies readonly (keyof Limits)[]
 
 // Starting numbers, to be tuned from real usage. nuxt.config.ts exposes them as runtime
@@ -42,11 +44,11 @@ export const limitKeys = [
 export const defaultLimits: Record<Plan, Limits> = {
   free: {
     burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5,
-    watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, ownedTeams: 1,
+    watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, inventoryPerTeam: 300, ownedTeams: 1,
   },
   supporter: {
     burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20,
-    watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, ownedTeams: 5,
+    watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, inventoryPerTeam: 2000, ownedTeams: 5,
   },
 }
 
