@@ -4,8 +4,10 @@ import { conditionFields, conditionOps, conditionProblem } from './conditions'
 import { feedMaxPage } from './paging'
 import { plans } from './entitlements'
 import { cveSorts } from './cve-filters'
+import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
+import type { ProfileFactId } from './profile'
 import { maxTemplateLength, unknownPlaceholders } from './template'
-import { channelTypes, ecosystems } from './types'
+import { aiTriageModes, channelTypes, ecosystems } from './types'
 
 const term = z.string().trim().min(2).max(100)
 
@@ -68,6 +70,40 @@ export const filtersPatchSchema = z.object(Object.fromEntries(
   Object.entries(filtersSchema.shape).map(([name, field]) => [name, (field instanceof z.ZodDefault ? field.removeDefault() : field).optional()]),
 )) as unknown as z.ZodType<Partial<z.output<typeof filtersSchema>>>
 
+// One schema per fact of the exposure profile (shared/profile.ts). Each one is a plain
+// value: whether it may be left out or set to null is decided below, for a full profile
+// and for a patch.
+const booleanFact = (id: ProfileFactId) => z.boolean().describe(profileFact(id).description)
+const profileFields = {
+  'internet_facing': booleanFact('internet_facing'),
+  'auth.sso': booleanFact('auth.sso'),
+  'auth.vpn': booleanFact('auth.vpn'),
+  'admin_sso_only': booleanFact('admin_sso_only'),
+  'os': z.array(z.enum(osNames)).max(osNames.length).transform(uniqueOs).describe(profileFact('os').description),
+  'modules': z.array(z.string().trim().max(maxModuleLength)).max(maxModules).transform(normalizeModules).describe(profileFact('modules').description),
+  'untrusted_shell_access': booleanFact('untrusted_shell_access'),
+  'untrusted_users': booleanFact('untrusted_users'),
+}
+
+// The facts of a watch's exposure profile. Every key is optional and means "unknown"
+// when left out. Strict, so a made-up fact is an error and not a profile nothing reads.
+export const profileSchema = z.strictObject(profileFields).partial()
+
+// For a patch (upsert_watch): no key is added by default, null or an empty list forgets
+// a fact, and what the patch leaves out keeps its value.
+export const profilePatchSchema = z.strictObject({
+  'internet_facing': profileFields.internet_facing.nullable(),
+  'auth.sso': profileFields['auth.sso'].nullable(),
+  'auth.vpn': profileFields['auth.vpn'].nullable(),
+  'admin_sso_only': profileFields.admin_sso_only.nullable(),
+  'os': profileFields.os.nullable(),
+  'modules': profileFields.modules.nullable(),
+  'untrusted_shell_access': profileFields.untrusted_shell_access.nullable(),
+  'untrusted_users': profileFields.untrusted_users.nullable(),
+}).partial()
+
+export const aiTriageSchema = z.enum(aiTriageModes)
+
 // A handle the user or their AI agent picks for a watch ("stack:api-prod"), unique per
 // user. MCP upsert_watch finds the watch by it, so a rerun updates instead of duplicating.
 export const watchKeyPattern = /^[a-z0-9][a-z0-9:._-]{0,63}$/
@@ -85,6 +121,10 @@ export const watchInputSchema = z.object({
   channelIds: z.array(z.uuid()).max(20),
   // Optional per-channel route; a linked channel without an entry gets everything in the default text.
   routes: z.array(channelRouteSchema).max(20).default([]),
+  // Like `key`, left out keeps what the watch has (and starts a new one with an empty
+  // profile and the default triage mode), so a client that does not know them cannot wipe them.
+  profile: profileSchema.optional(),
+  aiTriage: aiTriageSchema.optional(),
 }).superRefine((watch, ctx) => {
   const linked = new Set(watch.channelIds)
   const seen = new Set<string>()

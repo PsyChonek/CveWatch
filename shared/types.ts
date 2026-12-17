@@ -50,6 +50,15 @@ export function normalizeFilters(filters: Partial<WatchFilters> | null | undefin
   return { ...defaultFilters, ...filters }
 }
 
+// What happens to an alert the verdict (shared/verdict.ts) calls not relevant:
+// off      no check at all
+// label    delivered at once, the verdict is attached for history and webhooks
+// downgrade held and sent in the daily digest with the reason
+// suppress not delivered, still recorded in the watch history
+export const aiTriageModes = ['off', 'label', 'downgrade', 'suppress'] as const
+export type AiTriage = typeof aiTriageModes[number]
+export const defaultAiTriage: AiTriage = 'label'
+
 export type VersionStatus = 'affected' | 'unaffected' | 'unknown'
 
 // One entry of a CVE record's `versions`, kept structured so it can be compared.

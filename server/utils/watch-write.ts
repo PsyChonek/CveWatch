@@ -50,6 +50,10 @@ export function watchValues(input: WatchInput) {
   return {
     // Left out keeps the stored key on update and starts a new watch without one.
     ...(input.key !== undefined ? { key: input.key } : {}),
+    // The same for the exposure profile and the triage mode: left out keeps them, and a
+    // new watch gets the column defaults (no facts, label).
+    ...(input.profile !== undefined ? { profile: input.profile } : {}),
+    ...(input.aiTriage !== undefined ? { aiTriage: input.aiTriage } : {}),
     name: input.name,
     enabled: input.enabled,
     rules: input.rules,

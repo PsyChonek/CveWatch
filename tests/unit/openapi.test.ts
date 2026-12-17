@@ -3,6 +3,7 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { documentedRoutes, buildOpenApi, operations } from '../../shared/openapi'
+import { profileFactIds } from '../../shared/profile'
 
 const root = fileURLToPath(new URL('../../server/api/v1', import.meta.url))
 
@@ -81,5 +82,19 @@ describe('OpenAPI document', () => {
     expect(Object.keys(schemas.Watch!.properties ?? {})).toContain('key')
     const create = (doc.paths['/api/v1/watches'] as Record<string, { responses: Record<string, unknown> }>).post!
     expect(Object.keys(create.responses)).toContain('409')
+  })
+
+  it('shows the exposure profile and the triage mode, optional on input', () => {
+    type Schema = { properties?: Record<string, { enum?: string[], properties?: Record<string, unknown>, additionalProperties?: unknown }>, required?: string[] }
+    const schemas = doc.components.schemas as Record<string, Schema>
+    for (const name of ['WatchInput', 'Watch']) {
+      const props = schemas[name]!.properties ?? {}
+      expect(Object.keys(props), name).toEqual(expect.arrayContaining(['profile', 'aiTriage']))
+      expect(props.aiTriage!.enum, name).toEqual(['off', 'label', 'downgrade', 'suppress'])
+      expect(Object.keys(props.profile!.properties ?? {}).sort(), name).toEqual([...profileFactIds].sort())
+      expect(props.profile!.additionalProperties, name).toBe(false)
+    }
+    expect(schemas.WatchInput!.required).not.toContain('profile')
+    expect(schemas.WatchInput!.required).not.toContain('aiTriage')
   })
 })

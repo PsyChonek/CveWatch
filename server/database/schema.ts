@@ -3,6 +3,9 @@ import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
 import type { Condition } from '../../shared/conditions'
+import type { InsightFields } from '../../shared/insight'
+import type { WatchProfile } from '../../shared/profile'
+import { aiTriageModes } from '../../shared/types'
 import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
 const id = () => uuid('id').primaryKey().default(sql`gen_random_uuid()`)
@@ -45,6 +48,7 @@ export const channels = pgTable('channels', {
 }, t => [index('channels_user_idx').on(t.userId)])
 
 export const watchMode = pgEnum('watch_mode', ['instant', 'daily'])
+export const aiTriage = pgEnum('ai_triage', aiTriageModes)
 
 export const watches = pgTable('watches', {
   id: id(),
@@ -56,6 +60,11 @@ export const watches = pgTable('watches', {
   enabled: boolean('enabled').notNull().default(true),
   rules: jsonb('rules').$type<WatchRule[]>().notNull(),
   filters: jsonb('filters').$type<WatchFilters>().notNull(),
+  // Exposure facts the verdict rules read (shared/profile.ts). Plain jsonb like rules and
+  // filters, since the dispatcher needs all three on every run; empty means nothing is known.
+  profile: jsonb('profile').$type<WatchProfile>().notNull().default({}),
+  // What happens to alerts the verdict calls not relevant (shared/types.ts, aiTriageModes).
+  aiTriage: aiTriage('ai_triage').notNull().default('label'),
   mode: watchMode('mode').notNull().default('instant'),
   // UTC hour for the daily digest.
   digestHour: integer('digest_hour').notNull().default(7),
@@ -118,7 +127,27 @@ export const cves = pgTable('cves', {
   index('cves_published_idx').on(t.publishedAt),
   index('cves_updated_idx').on(t.updatedAt),
   index('cves_haystack_trgm_idx').using('gin', sql`${t.haystack} gin_trgm_ops`),
+  // The insight task looks for KEV entries added lately (server/utils/insight.ts).
+  index('cves_kev_added_idx').on(t.kevAddedAt).where(sql`${t.kevAddedAt} is not null`),
 ])
+
+// What the language model made of one CVE's text (shared/insight.ts), once for all users.
+// Valid while the hash of the title and description and the prompt version still match;
+// a row is replaced in place when either changes, so `created_at` is the last computation.
+// No row means no insight, and a failed or invalid model answer leaves no row.
+export const cveInsights = pgTable('cve_insights', {
+  cveId: text('cve_id').primaryKey().references(() => cves.id, { onDelete: 'cascade' }),
+  // SHA-256 (hex) of title, a newline and the description, as the database computes it too.
+  descriptionHash: text('description_hash').notNull(),
+  model: text('model').notNull(),
+  promptVersion: integer('prompt_version').notNull(),
+  fields: jsonb('fields').$type<InsightFields>().notNull(),
+  // The text and the CVSS vector disagree on how far away the attacker can be.
+  conflict: boolean('conflict').notNull().default(false),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  createdAt: createdAt(),
+}, t => [index('cve_insights_created_idx').on(t.createdAt)])
 
 export const releases = pgTable('releases', {
   id: id(),

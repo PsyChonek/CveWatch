@@ -71,6 +71,13 @@
       "when": 1797457166476,
       "tag": "0009_watch_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797458991463,
+      "tag": "0010_insights_profile_triage",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ChannelRoute } from '../../shared/routes'
-import { defaultFilters } from '../../shared/types'
+import { mergeProfile } from '../../shared/profile'
+import type { ProfilePatch } from '../../shared/profile'
+import { defaultAiTriage, defaultFilters } from '../../shared/types'
 import type { WatchFilters } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 import type { previewInputSchema, WatchInput } from '../../shared/validation'
@@ -73,6 +75,9 @@ export interface WatchPatch {
   filters?: Partial<WatchFilters>
   mode?: WatchInput['mode']
   digestHour?: number
+  // Facts to set; null or an empty list forgets one, the rest keep their value.
+  profile?: ProfilePatch
+  aiTriage?: WatchInput['aiTriage']
   links?: { channelIds: string[], routes: ChannelRoute[] }
 }
 
@@ -87,6 +92,8 @@ function mergeInput(key: string, patch: WatchPatch, current?: StoredWatch): Watc
     filters: { ...defaultFilters, ...current?.filters, ...patch.filters },
     mode: patch.mode ?? current?.mode ?? 'instant',
     digestHour: patch.digestHour ?? current?.digestHour ?? 7,
+    profile: mergeProfile(current?.profile, patch.profile),
+    aiTriage: patch.aiTriage ?? current?.aiTriage ?? defaultAiTriage,
     channelIds: patch.links?.channelIds ?? current?.channelIds ?? [],
     routes: patch.links?.routes ?? current?.routes ?? [],
   })

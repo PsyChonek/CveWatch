@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
-import { previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
+import { profileSchema, previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
+import { aiTriageModes } from './types'
 
 // OpenAPI 3.1 description of /api/v1, served at /api/v1/openapi.json. The request bodies
 // are generated from the same zod schemas the handlers validate with, so they cannot
@@ -84,7 +85,7 @@ export const operations: Operation[] = [
   },
   {
     id: 'createWatch', method: 'post', path: '/api/v1/watches', summary: 'Create a watch', tag: 'Watches', scope: 'write', limit: 'writes',
-    description: 'A `key` is optional. A key that one of your watches already has is refused with 409, so a rerun cannot create a duplicate. MCP `upsert_watch` creates or updates by key in one call.',
+    description: 'A `key` is optional. A key that one of your watches already has is refused with 409, so a rerun cannot create a duplicate. MCP `upsert_watch` creates or updates by key in one call. `profile` states what you know about your stack (see the schema); `aiTriage` says what happens to alerts judged not relevant and defaults to `label`.',
     body: 'WatchInput', conflict: true, response: { status: '201', schema: ref('Watch'), description: 'The new watch.' },
   },
   {
@@ -93,7 +94,7 @@ export const operations: Operation[] = [
   },
   {
     id: 'replaceWatch', method: 'put', path: '/api/v1/watches/{id}', summary: 'Replace a watch', tag: 'Watches', scope: 'write', limit: 'writes',
-    description: 'Takes the same body as create and replaces the watch, its channels and its routes. Leave `key` out to keep the watch\'s key, send null to remove it.',
+    description: 'Takes the same body as create and replaces the watch, its channels and its routes. Leave `key`, `profile` and `aiTriage` out to keep what the watch has; send `key` as null to remove the key and `profile` as {} to forget every fact.',
     parameters: [idParam], body: 'WatchInput', conflict: true, response: { status: '200', schema: ref('Watch'), description: 'The updated watch.' }, notFound: true,
   },
   {
@@ -219,6 +220,8 @@ function schemas(): Record<string, unknown> {
         filters: { type: 'object' },
         mode: { type: 'string', enum: ['instant', 'daily'] },
         digestHour: { type: 'integer' },
+        profile: { ...jsonSchema(profileSchema), description: 'The exposure profile: facts about your stack that the relevance check reads. An empty object means nothing is known.' },
+        aiTriage: { type: 'string', enum: [...aiTriageModes], description: 'What happens to alerts judged not relevant: off, label (send at once, attach the verdict), downgrade (daily digest) or suppress (not sent).' },
         channelIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
         routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' } }, template: nullable({ type: 'string' }) } } },
         alertsLast30Days: { type: 'integer', description: 'Only in the list.' },
