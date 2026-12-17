@@ -14,6 +14,7 @@ export const adminTasks = [
   'triage:insight',
   'triage:alerts',
   'health:check',
+  'maintenance:catalog',
   'maintenance:prune',
   'maintenance:inactive-users',
 ] as const
@@ -34,8 +35,10 @@ const safeSegment = /^[a-z0-9._:-]{1,40}$/i
 // table never stores what a user typed and its row count stays bounded.
 export function normalizeRoute(path: string): string {
   const clean = path.split('?')[0]!.split('#')[0]!
-  const parts = clean.split('/').filter(Boolean).slice(0, 6).map((seg) => {
+  const parts = clean.split('/').filter(Boolean).slice(0, 6).map((seg, i, all) => {
     if (uuidSegment.test(seg) || vulnSegment.test(seg)) return ':id'
+    // Catalog slugs look like fixed segments but there are as many as products.
+    if (i >= 3 && all[i - 2] === 'catalog' && (all[i - 1] === 'products' || all[i - 1] === 'vendors')) return ':slug'
     if (numberSegment.test(seg)) return ':n'
     return safeSegment.test(seg) ? seg.toLowerCase() : ':x'
   })

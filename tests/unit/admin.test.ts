@@ -11,6 +11,13 @@ describe('normalizeRoute', () => {
     expect(normalizeRoute('/api/things/12345')).toBe('/api/things/:n')
   })
 
+  it('replaces catalog slugs, which are as many as products', () => {
+    expect(normalizeRoute('/api/catalog/products/microsoft-exchange-server')).toBe('/api/catalog/products/:slug')
+    expect(normalizeRoute('/api/catalog/products/microsoft-exchange-server/cves?page=2')).toBe('/api/catalog/products/:slug/cves')
+    expect(normalizeRoute('/api/catalog/vendors/microsoft')).toBe('/api/catalog/vendors/:slug')
+    expect(normalizeRoute('/api/catalog/products')).toBe('/api/catalog/products')
+  })
+
   it('drops the query string and lower-cases fixed segments', () => {
     expect(normalizeRoute('/api/CVES?q=log4j&page=2')).toBe('/api/cves')
     expect(normalizeRoute('/api/admin/api?range=7d')).toBe('/api/admin/api')

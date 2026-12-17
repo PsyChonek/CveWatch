@@ -166,6 +166,20 @@ run('teams', () => {
     expect((await api(viewer, `/api/teams/${ownerTeam.id}/transfer`, { method: 'POST', body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000000' }) })).status).toBe(403)
   })
 
+  it('lets a viewer read the inventory and change nothing in it', async () => {
+    const h = (init: RequestInit = {}) => inTeam(ownerTeam.id, init)
+    const added = await api(owner, '/api/inventory', h({ method: 'POST', body: JSON.stringify({ items: [{ kind: 'package', ecosystem: 'npm', name: `${tag}-pkg` }] }) }))
+    expect(added.status).toBe(201)
+    const [itemId] = (await added.json() as { ids: string[] }).ids
+    const list = await api(viewer, '/api/inventory', h())
+    expect(list.status).toBe(200)
+    expect((await list.json() as { id: string }[]).some(i => i.id === itemId)).toBe(true)
+    expect((await api(viewer, '/api/inventory', h({ method: 'POST', body: JSON.stringify({ items: [{ kind: 'package', ecosystem: 'npm', name: 'x' }] }) }))).status).toBe(403)
+    expect((await api(viewer, `/api/inventory/${itemId}`, h({ method: 'PATCH', body: JSON.stringify({ note: 'mine' }) }))).status).toBe(403)
+    expect((await api(viewer, `/api/inventory/${itemId}`, h({ method: 'DELETE' }))).status).toBe(403)
+    expect((await api(owner, `/api/inventory/${itemId}`, h({ method: 'DELETE' }))).status).toBe(204)
+  })
+
   it('gives a viewer read-only tokens that see the team', async () => {
     const token = await newTokenIn(viewer, ownerTeam.id, ['read', 'write'])
     expect(token.scopes).toEqual(['read'])

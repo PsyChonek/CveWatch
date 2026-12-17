@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<{
 }>(), { depth: 1, matchLabel: undefined, fields: () => conditionFields })
 const { t } = useI18n()
 const id = useId()
+// Product names from the team's inventory, offered on product conditions.
+const inventoryNames = useInventoryNames()
 
 // EPSS is stored as a probability but people think in percent.
 const scale: Partial<Record<ConditionField, number>> = { epss: 100 }
@@ -270,6 +272,7 @@ const placeholder = (field: ConditionField) => t(field === 'text' ? 'condition.t
               :model-value="typeof node.value === 'string' ? node.value : ''"
               maxlength="100"
               class="w-full"
+              :list="node.field === 'product' && inventoryNames.length ? `${id}-inventory` : undefined"
               :aria-label="t('condition.valueLabel')"
               :placeholder="placeholder(node.field)"
               @update:model-value="(v: string | number) => setValue(index, String(v))"
@@ -315,5 +318,15 @@ const placeholder = (field: ConditionField) => t(field === 'text' ? 'condition.t
         {{ t('condition.addGroup') }}
       </UButton>
     </div>
+    <datalist
+      v-if="inventoryNames.length"
+      :id="`${id}-inventory`"
+    >
+      <option
+        v-for="n in inventoryNames"
+        :key="n"
+        :value="n"
+      />
+    </datalist>
   </div>
 </template>

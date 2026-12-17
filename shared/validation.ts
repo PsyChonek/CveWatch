@@ -4,6 +4,7 @@ import { conditionFields, conditionMatches, conditionOps, conditionProblem, cond
 import type { ConditionNode, ConditionTreeLimits } from './conditions'
 import { feedMaxPage } from './paging'
 import { plans } from './entitlements'
+import { catalogSorts } from './catalog'
 import { cveSorts } from './cve-filters'
 import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
@@ -28,6 +29,19 @@ export const ruleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214), versions: runningVersions }),
   z.object({ type: z.literal('repo'), value: z.string().trim().toLowerCase().regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name, for example keycloak/keycloak') }),
 ])
+
+// One item of the team's inventory: a product (as the catalog names it, or typed) or an
+// ecosystem package, with the versions the team runs and a short note (where it runs).
+const inventoryNote = z.string().trim().max(200).nullable().optional()
+  .transform(v => (v ? v : null))
+export const inventoryItemSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('product'), vendor: z.string().trim().max(100).optional().default(''), product: term, versions: runningVersions, note: inventoryNote }),
+  z.object({ kind: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214), versions: runningVersions, note: inventoryNote }),
+])
+export type InventoryItemBody = z.infer<typeof inventoryItemSchema>
+// Several at once, for "add all" and pasted lists; duplicates of stored items are skipped.
+export const inventoryAddSchema = z.object({ items: z.array(inventoryItemSchema).min(1).max(100) })
+export const inventoryPatchSchema = z.object({ versions: runningVersions, note: inventoryNote })
 
 // One check of the condition engine. The field decides which ops and values are valid.
 export const conditionSchema = z.object({
@@ -270,6 +284,21 @@ export const cveSearchSchema = z.object({
 
 // The KEV list is the feed with the KEV filter fixed on.
 export const kevListSchema = cveSearchSchema.omit({ kev: true })
+
+// The public product catalog list and a vendor's products.
+export const catalogListSchema = z.object({
+  q: z.preprocess(blank, z.string().trim().max(100).optional()),
+  sort: z.enum(catalogSorts).default('cves'),
+  page: z.coerce.number().int().min(1).max(feedMaxPage).default(1),
+})
+
+// One catalog product's CVEs: the feed's paging and sort, nothing else.
+export const catalogCvesSchema = z.object({
+  sort: z.enum(cveSorts).optional(),
+  page: z.coerce.number().int().min(1).max(feedMaxPage).default(1),
+})
+
+export const catalogSlugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,80}$/)
 
 // Suggestions for the vendor and product filter fields.
 export const productSuggestSchema = z.object({

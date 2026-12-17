@@ -69,7 +69,7 @@ run('two-account authorization', () => {
   })
 
   it('rejects anonymous access to owned resources', async () => {
-    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/team-stats', '/api/account', '/api/account/export']) {
+    for (const path of ['/api/watches', `/api/watches/${watchId}`, '/api/channels', '/api/team-stats', '/api/inventory', '/api/account', '/api/account/export']) {
       expect((await api(null, path)).status, path).toBe(401)
     }
   })
@@ -111,6 +111,37 @@ run('two-account authorization', () => {
     const mine = await (await api(alice, '/api/channels')).json() as { id: string, template: string | null }[]
     expect(mine.find(c => c.id === channelId)?.template).toBe('<b>{{link}}</b> {{title}}')
     expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: null }) })).status).toBe(200)
+  })
+
+  it('keeps inventory items with their team', async () => {
+    const add = (cookie: string, items: unknown[]) => api(cookie, '/api/inventory', { method: 'POST', body: JSON.stringify({ items }) })
+    const created = await add(alice, [
+      { kind: 'product', vendor: 'Keycloak', product: 'Keycloak', versions: ['26.0.5'], note: 'alice secret note' },
+      { kind: 'package', ecosystem: 'npm', name: 'lodash' },
+    ])
+    expect(created.status).toBe(201)
+    const { ids } = await created.json() as { ids: string[] }
+    expect(ids).toHaveLength(2)
+    // The same product again (spelled differently) is skipped, not doubled.
+    expect(await (await add(alice, [{ kind: 'product', vendor: 'keycloak', product: 'KEYCLOAK' }])).json()).toMatchObject({ added: 0, skipped: 1 })
+
+    const theirs = await (await api(bob, '/api/inventory')).text()
+    expect(theirs).not.toContain('alice secret note')
+    for (const id of ids) {
+      expect((await api(bob, `/api/inventory/${id}`, { method: 'PATCH', body: JSON.stringify({ note: 'bob was here' }) })).status).toBe(404)
+      expect((await api(bob, `/api/inventory/${id}`, { method: 'DELETE' })).status).toBe(404)
+    }
+    expect((await api(bob, '/api/inventory/not-a-uuid', { method: 'DELETE' })).status).toBe(404)
+    expect((await api(null, `/api/inventory/${ids[0]}`, { method: 'DELETE' })).status).toBe(401)
+
+    // Alice sees her items with the watch that covers them (her watch has a keycloak keyword).
+    const mine = await (await api(alice, '/api/inventory')).json() as { id: string, note: string | null, watches: { id: string }[] }[]
+    const keycloak = mine.find(i => i.id === ids[0])
+    expect(keycloak?.note).toBe('alice secret note')
+    expect(keycloak?.watches.map(w => w.id)).toContain(watchId)
+    expect((await api(alice, `/api/inventory/${ids[0]}`, { method: 'PATCH', body: JSON.stringify({ versions: ['latest'] }) })).status).toBe(400)
+    expect((await api(alice, `/api/inventory/${ids[0]}`, { method: 'PATCH', body: JSON.stringify({ versions: ['26.1.0'] }) })).status).toBe(200)
+    expect((await api(alice, `/api/inventory/${ids[1]}`, { method: 'DELETE' })).status).toBe(204)
   })
 
   it('refuses to attach another user\'s channel to a watch', async () => {

@@ -34,6 +34,8 @@ interface CveDetail {
     conflict: boolean
   } | null
   changes: CveChange[]
+  // The catalog page of each affected entry, by position; null until the catalog has it.
+  productSlugs?: (string | null)[]
 }
 
 const route = useRoute()
@@ -147,10 +149,15 @@ const vendorGroups = computed(() => {
 })
 const shownPerVendor = 6
 const productName = (a: AffectedEntry) => known(a.product) || a.packageName || productLine(a)
-const productLink = (a: AffectedEntry) => localePath({
-  path: '/cve',
-  query: { vendor: known(a.vendor) || undefined, product: known(a.product) || undefined },
-})
+// The product's catalog page, or the feed filtered by its names while the catalog has
+// not picked it up yet (it rebuilds every few hours).
+const slugByEntry = computed(() => new Map((cve.value?.affected ?? []).map((a, i) => [a, cve.value?.productSlugs?.[i] ?? null])))
+const productLink = (a: AffectedEntry) => {
+  const slug = slugByEntry.value.get(a)
+  return slug
+    ? localePath(`/products/${slug}`)
+    : localePath({ path: '/cve', query: { vendor: known(a.vendor) || undefined, product: known(a.product) || undefined } })
+}
 // One line under the title, so the product is visible without scrolling.
 const productSummary = computed(() => {
   const parts = vendorGroups.value.map(g => (g.items.length === 1

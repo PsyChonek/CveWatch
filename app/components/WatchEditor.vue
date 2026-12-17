@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { suggestionsFor } from '~~/shared/aliases'
+import { inventoryRule, ruleCoversItem } from '~~/shared/catalog'
+import type { InventoryItem } from '~~/shared/catalog'
 import { maxModuleLength, maxModules, osNames, profileFacts, profileSize } from '~~/shared/profile'
 import type { OsName, WatchProfile } from '~~/shared/profile'
 import { completeConditions, matchFor } from '~~/shared/routes'
@@ -39,7 +41,9 @@ export interface WatchModel {
   aiTriage?: AiTriage
 }
 
-const props = defineProps<{ initial?: WatchModel, initialTerm?: string }>()
+// initialTerm: a keyword to start a new watch with (from a CVE page). initialRules and
+// initialName: rules to start with (from a catalog product or the team's inventory).
+const props = defineProps<{ initial?: WatchModel, initialTerm?: string, initialRules?: WatchRule[], initialName?: string }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const toast = useToast()
@@ -48,6 +52,9 @@ const team = useTeam()
 const readonly = computed(() => !team.allows('write'))
 
 const { data: channels } = await useFetch('/api/channels')
+// The team's inventory: rules to suggest, and product names for the product conditions.
+// Lazy, so the form never waits for it.
+const { data: inventory } = await useFetch<InventoryItem[]>('/api/inventory', { key: 'inventory', lazy: true })
 
 let nextKey = 1
 function toEditable(rule: WatchRule): EditableRule {
@@ -126,6 +133,8 @@ if (props.initialTerm) {
   rules.value.push(toEditable({ type: 'keyword', value: props.initialTerm.slice(0, 100) }))
   if (!name.value) name.value = props.initialTerm.slice(0, 80)
 }
+for (const rule of props.initialRules ?? []) rules.value.push(toEditable(rule))
+if (props.initialName && !name.value) name.value = props.initialName.slice(0, 80)
 if (!props.initial && channels.value) channelIds.value = channels.value.filter(c => !c.disabledAt).map(c => c.id)
 
 const typeOptions = computed(() => [
@@ -255,6 +264,17 @@ function addQuick() {
   suggestions.value = suggestionsFor(term).filter(s => !(s.type === 'keyword' && s.value.toLowerCase() === term.toLowerCase()))
   quickTerm.value = ''
 }
+
+// Inventory items no rule stands for yet, as rules to add with one click.
+const inventorySuggestions = computed(() => (inventory.value ?? [])
+  .filter(item => !cleanRules.value.some(rule => ruleCoversItem(rule, item)))
+  .map(item => ({ item, rule: inventoryRule(item) }))
+  .filter((s): s is { item: InventoryItem, rule: WatchRule } => s.rule !== null))
+function addInventory(rules: WatchRule[]) {
+  for (const rule of rules) addRule(rule)
+}
+const inventoryNames = computed(() => [...new Set((inventory.value ?? []).filter(i => i.kind === 'product').map(i => i.product))])
+provide(inventoryNamesKey, inventoryNames)
 
 const hasVersionRules = computed(() => rules.value.some(r => r.type === 'product' || r.type === 'package'))
 
@@ -449,6 +469,39 @@ async function remove() {
               @click="addRule(s); suggestions = suggestions.filter(x => x !== s)"
             >
               + {{ describe(s) }}
+            </UButton>
+          </div>
+        </div>
+
+        <div
+          v-if="inventorySuggestions.length && !readonly"
+          class="mt-3 rounded-(--ui-radius) bg-(--ui-bg) p-3 text-sm"
+        >
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="font-medium">
+              {{ t('inventory.suggestTitle') }}
+            </p>
+            <UButton
+              size="xs"
+              variant="link"
+              @click="addInventory(inventorySuggestions.map(s => s.rule))"
+            >
+              {{ t('inventory.suggestAll', { count: inventorySuggestions.length }) }}
+            </UButton>
+          </div>
+          <p class="text-(--ui-text-muted)">
+            {{ t('inventory.suggestBody') }}
+          </p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <UButton
+              v-for="s in inventorySuggestions.slice(0, 30)"
+              :key="s.item.id"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              @click="addInventory([s.rule])"
+            >
+              + {{ describe(s.rule) }}
             </UButton>
           </div>
         </div>
