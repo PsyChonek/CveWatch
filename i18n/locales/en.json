@@ -1606,7 +1606,6 @@
       "member": "Edits watches and channels.",
       "viewer": "Sees everything, changes nothing."
     },
-    "rolesHelp": "Owner: everything, including renaming, handing over and deleting the team. Admin: also invites people and changes roles. Member: edits watches and channels. Viewer: sees everything, changes nothing.",
     "generalTitle": "General",
     "yourRole": "Your role: {role}.",
     "planLine": "{plan} plan: up to {watches} watches, {channels} channels and {members} members.",

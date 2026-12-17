@@ -328,9 +328,6 @@ const usageRows = computed(() => {
           </div>
         </li>
       </ul>
-      <p class="mt-4 border-t border-(--ui-border) pt-3 text-xs text-(--ui-text-muted)">
-        {{ t('team.rolesHelp') }}
-      </p>
     </section>
 
     <section

@@ -1606,7 +1606,6 @@
       "member": "Upravuje sledování a kanály.",
       "viewer": "Všechno vidí, nic nemění."
     },
-    "rolesHelp": "Vlastník může všechno včetně přejmenování, předání a smazání týmu. Správce navíc zve lidi a mění role. Člen upravuje sledování a kanály. Čtenář všechno vidí, ale nic nemění.",
     "generalTitle": "Obecné",
     "yourRole": "Vaše role: {role}.",
     "planLine": "Tarif {plan}: nejvýš {watches} sledování, {channels} kanálů a {members} členů.",
