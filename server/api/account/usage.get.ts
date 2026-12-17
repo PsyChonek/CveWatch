@@ -1,8 +1,7 @@
-import { authenticate } from '../../utils/auth'
+import { requireTeam } from '../../utils/auth'
 import { accountUsage } from '../../utils/account-usage'
 
-// Plan, limits and today's API and MCP calls, for the account page.
+// The current team's plan, limits and today's API and MCP calls, for the team page.
 export default defineEventHandler(async (event) => {
-  const { userId, plan } = await authenticate(event)
-  return await accountUsage(userId, plan)
+  return await accountUsage(await requireTeam(event))
 })

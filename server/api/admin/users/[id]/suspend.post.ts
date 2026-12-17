@@ -6,8 +6,9 @@ import { logger } from '../../../../utils/logger'
 
 const body = z.object({ suspended: z.boolean() })
 
-// Suspends or restores an account. A suspended user cannot sign in or call the API,
-// gets no alerts, and keeps all data until restored or deleted.
+// Suspends or restores an account. A suspended user cannot sign in or call the API, and
+// the teams they own get no alerts and refuse their members until restored. All data is
+// kept until restored or deleted.
 export default defineEventHandler(async (event) => {
   const adminId = await requireAdmin(event)
   const target = await adminTargetUser(getRouterParam(event, 'id'))

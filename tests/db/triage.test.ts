@@ -67,8 +67,10 @@ run('alert triage', () => {
     userId = user!.id
     const [other] = await db.insert(schema.users).values({ provider: 'test', providerId: `${tag}-other`, name: `${tag}-other` }).returning()
     otherUserId = other!.id
+    // Teams of of their own with the users' ids, like the migration gives existing users.
+    await db.insert(schema.teams).values([{ id: userId, name: tag, ownerId: userId }, { id: otherUserId, name: `${tag}-other`, ownerId: otherUserId }])
     for (const [key, owner] of [['a', userId], ['b', userId], ['other', otherUserId]] as const) {
-      const [channel] = await db.insert(schema.channels).values({ userId: owner, type: 'slack', name: `${tag}-${key}`, secret: 'unused', hint: 'unused' }).returning()
+      const [channel] = await db.insert(schema.channels).values({ teamId: owner, userId: owner, type: 'slack', name: `${tag}-${key}`, secret: 'unused', hint: 'unused' }).returning()
       channelIds[key] = channel!.id
     }
   })
@@ -80,6 +82,7 @@ run('alert triage', () => {
 
   afterAll(async () => {
     vi.unstubAllEnvs()
+    await db.delete(schema.teams).where(inArray(schema.teams.id, [userId, otherUserId].filter(Boolean)))
     await db.delete(schema.users).where(inArray(schema.users.id, [userId, otherUserId].filter(Boolean)))
     if (cveIds.length) await db.delete(schema.cves).where(inArray(schema.cves.id, cveIds))
   })
@@ -120,6 +123,7 @@ run('alert triage', () => {
     })
     const owner = options.owner === 'other' ? otherUserId : userId
     const [watch] = await db.insert(schema.watches).values({
+      teamId: owner,
       userId: owner,
       name: `${tag}-${counter}`,
       rules: [{ type: 'keyword', value: word }],

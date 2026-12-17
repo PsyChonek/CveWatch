@@ -382,7 +382,8 @@
     "channelCount": "Channels: {count}",
     "alertCount": "Alerts in 30 days: {count}",
     "admin": "Admin",
-    "tokens": "API tokens"
+    "tokens": "API tokens",
+    "team": "Team"
   },
   "watch": {
     "matchedBy": "Matched by",
@@ -649,10 +650,10 @@
   "account": {
     "title": "Account",
     "exportTitle": "Export your data",
-    "exportBody": "Download your profile, watches, channels (without secrets) and alert history as JSON.",
+    "exportBody": "Download your profile, your team memberships, everything in the teams you own (channels without secrets) and the alert history as JSON.",
     "export": "Download export",
     "deleteTitle": "Delete account",
-    "deleteBody": "Deletes your profile, watches, channels and alert history right away. This cannot be undone.",
+    "deleteBody": "Deletes your profile right away, together with the teams only you are in and everything in them. Watches and channels you made in other teams stay there. This cannot be undone.",
     "confirmWord": "delete",
     "confirmLabel": "Type \"{word}\" to confirm",
     "delete": "Delete account",
@@ -666,8 +667,6 @@
     "adminId": "Account id",
     "adminIdHelp": "If you run your own CVEWatch, add this to NUXT_ADMIN_USERS to open the admin page.",
     "usageTitle": "API usage today",
-    "usageBody": "Calls made with API tokens, counted per account on the {plan} plan. Alerts to your channels are never counted.",
-    "usageTokens": "Manage tokens",
     "callClass": "Calls",
     "used": "Used today",
     "limit": "Limit",
@@ -685,7 +684,12 @@
       "supporter": "Supporter"
     },
     "usageResets": "Daily counters reset at 00:00 UTC.",
-    "usageSupporter": "The supporter plan raises these limits."
+    "deleteBlocked": "You own teams other people are in: {teams}. Make someone else the owner or delete those teams first.",
+    "deleteFailed": "The account could not be deleted",
+    "teamsTitle": "Your teams",
+    "teamsOwned": "You own {owned} of {limit}",
+    "teamLine": "Role: {role}. Members: {count}",
+    "openTeam": "Open"
   },
   "privacy": {
     "metaTitle": "Privacy policy",
@@ -699,7 +703,7 @@
       },
       {
         "title": "What we process",
-        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nWhat you set up: watches, filters, the exposure profile and running versions you enter, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch, when they were delivered, the relevance verdict we worked out, and the right or wrong label if you set one.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
+        "body": "Sign-in data from GitHub, if you use it: the account id, display name and avatar URL. We do not ask for or store your email address. For a passphrase account we keep only a hash of the passphrase, never the words.\nTeams: the name of each team, who is in it with which role, and invite links (only a hash of the link, who made it and when it was used). Members of a team see each other's display name and avatar.\nWhat you set up: watches, filters, the exposure profile and running versions you enter, channel names and webhook URLs or Telegram chat ids. Webhook URLs and chat ids are stored encrypted.\nAlert history: which CVEs matched which watch, when they were delivered, the relevance verdict we worked out, and the right or wrong label if you set one.\nAPI tokens, if you create any: a name, the first characters of the token, its access level, expiry and last-used time, and a hash of the token. The token itself is shown once and never stored.\nAPI usage: how many calls an account made per day.\nServer logs: IP address, time and request path, kept for up to 14 days for security and debugging.\nError reports: when the site or the server hits an error, we send Sentry a description of the error, the page address and the browser type. Sentry keeps the approximate location (country and city) but not the IP address. No name or cookies are sent. Sentry deletes reports after 90 days at the latest."
       },
       {
         "title": "Why",
@@ -1494,7 +1498,8 @@
     "copyUrl": "Copy URL",
     "urlCopied": "URL copied",
     "copyCommand": "Copy command",
-    "commandCopied": "Command copied"
+    "commandCopied": "Command copied",
+    "teamScope": "Tokens act as you in the team {team}, with at most your role there. They stop working if you leave the team."
   },
   "profile": {
     "title": "Exposure profile",
@@ -1582,5 +1587,104 @@
       "exposed_network": "It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.",
       "no_rule": "Nothing in your profile rules it out or confirms it, so it is sent as usual."
     }
+  },
+  "team": {
+    "title": "Team",
+    "lead": "Watches, channels and API tokens belong to the team. Everyone in it sees the same alerts.",
+    "settings": "Team settings",
+    "create": "Create team",
+    "switcherLabel": "Team: {name}. Switch team",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer"
+    },
+    "rolesHelp": "Owner: everything, including renaming, handing over and deleting the team. Admin: also invites people and changes roles. Member: edits watches and channels. Viewer: sees everything, changes nothing.",
+    "generalTitle": "General",
+    "yourRole": "Your role: {role}.",
+    "planLine": "{plan} plan: up to {watches} watches, {channels} channels and {members} members.",
+    "name": "Team name",
+    "nameHelp": "For example your company or the system you watch. You can change it later.",
+    "save": "Save",
+    "saved": "Team renamed",
+    "saveFailed": "The team could not be renamed",
+    "membersTitle": "Members",
+    "memberSlots": "{count} of {limit}",
+    "you": "(you)",
+    "joined": "Joined {when}",
+    "roleOf": "Role of {name}",
+    "roleChanged": "Role changed",
+    "roleFailed": "The role could not be changed",
+    "makeOwner": "Make owner",
+    "remove": "Remove",
+    "removeLabel": "Remove {name} from the team",
+    "leave": "Leave team",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "They lose access to the team right away, and their API tokens for it stop working. What they set up stays in the team.",
+    "removed": "Member removed",
+    "removeFailed": "The member could not be removed",
+    "transferTitle": "Make {name} the owner?",
+    "transferBody": "They get full control of the team, and their plan sets its limits. You stay in the team as an admin.",
+    "transferred": "Ownership handed over",
+    "transferFailed": "Ownership could not be handed over",
+    "leaveTitle": "Leave {team}?",
+    "leaveBody": "You lose access right away, and your API tokens for this team stop working. To come back you need a new invite.",
+    "leaveFailed": "You could not leave the team",
+    "deleteSection": "Delete team",
+    "deleteLead": "Deletes the team with all its watches, channels, alert history, API tokens and invites. Members lose access. This cannot be undone.",
+    "deleteConfirmLabel": "Type the team name \"{team}\" to confirm",
+    "delete": "Delete team",
+    "deleteTitle": "Delete {team}?",
+    "deleteBody": "Everything in the team is deleted right away.",
+    "deleteFailed": "The team could not be deleted",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "invitesTitle": "Invite people",
+    "invitesLead": "Create a link and send it to one person yourself. It works once and expires in 7 days. We do not send emails.",
+    "inviteRole": "Role",
+    "createInvite": "Create invite link",
+    "inviteFailed": "The invite could not be created",
+    "linkTitle": "Invite link",
+    "linkBody": "Copy it now: it is shown only once. Anyone with this link can join, so send it only to the person it is for.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy. Select the link and copy it by hand.",
+    "done": "Done",
+    "inviteFor": "Invite as {role}",
+    "inviteMeta": "Created by {who}, valid until {when}",
+    "revoke": "Revoke",
+    "inviteRevoked": "Invite revoked",
+    "revokeFailed": "The invite could not be revoked",
+    "noInvites": "No open invites.",
+    "usageBody": "Calls made with this team's API tokens, counted for the whole team on its owner's {plan} plan. Alerts to channels are never counted.",
+    "usageSupporter": "The owner's supporter plan raises these limits.",
+    "newTitle": "Create a team",
+    "newLead": "A new team starts empty. You will be its owner and can invite people to it.",
+    "newLeadFirst": "Name your team to get started. You can invite people to it later.",
+    "ownedLimit": "You already own as many teams as your plan allows ({count}). To create another, delete one or hand it over.",
+    "createFailed": "The team could not be created",
+    "viewerNotice": "You are a viewer in this team: you can see everything but not change it. A team admin can change your role."
+  },
+  "invite": {
+    "title": "Join a team",
+    "loading": "Checking the invite...",
+    "signInBody": "Sign in or create an account to see the invite and join the team.",
+    "signIn": "Sign in",
+    "invalid": "This invite link is no longer valid. It may have been used, revoked or expired. Ask for a new one.",
+    "back": "Back",
+    "offerBy": "{who} invites you to {team}.",
+    "offer": "You are invited to {team}.",
+    "role": "Your role will be {role}.",
+    "roleHelp": {
+      "owner": "",
+      "admin": "You can edit everything and manage members.",
+      "member": "You can edit watches and channels.",
+      "viewer": "You can see everything but not change it."
+    },
+    "alreadyMember": "You are already in this team.",
+    "accept": "Join team",
+    "decline": "Not now",
+    "failed": "Could not join the team"
   }
 }

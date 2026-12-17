@@ -32,8 +32,10 @@ run('channel routes and digests', () => {
     vi.stubEnv('NUXT_ANTHROPIC_API_KEY', '')
     const [user] = await db.insert(schema.users).values({ provider: 'test', providerId: tag, name: tag }).returning()
     userId = user!.id
+    // A team of its own with the user's id, like the migration gives existing users.
+    await db.insert(schema.teams).values({ id: userId, name: tag, ownerId: userId })
     for (const key of ['a', 'b', 'c'] as const) {
-      const [channel] = await db.insert(schema.channels).values({ userId, type: 'slack', name: `${tag}-${key}`, secret: 'unused', hint: 'unused' }).returning()
+      const [channel] = await db.insert(schema.channels).values({ teamId: userId, userId, type: 'slack', name: `${tag}-${key}`, secret: 'unused', hint: 'unused' }).returning()
       channelIds[key] = channel!.id
     }
     await db.insert(schema.cves).values({
@@ -58,13 +60,14 @@ run('channel routes and digests', () => {
 
   afterAll(async () => {
     vi.unstubAllEnvs()
+    if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
   async function makeWatch(mode: 'instant' | 'daily', digestHour: number, links: { key: 'a' | 'b' | 'c', conditions?: Condition[], template?: string }[], rule: { type: 'keyword', value: string } | { type: 'repo', value: string } = { type: 'keyword', value: tag }) {
-    const [watch] = await db.insert(schema.watches).values({ userId, name: `${tag}-${mode}`, rules: [rule], filters: defaultFilters, mode, digestHour }).returning()
+    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: `${tag}-${mode}`, rules: [rule], filters: defaultFilters, mode, digestHour }).returning()
     watchIds.push(watch!.id)
     await db.insert(schema.watchChannels).values(links.map(l => ({ watchId: watch!.id, channelId: channelIds[l.key], conditions: l.conditions ?? [], template: l.template ?? null })))
     return watch!.id

@@ -7,6 +7,7 @@ import type { InsightFields } from '../../shared/insight'
 import type { WatchProfile } from '../../shared/profile'
 import { triageStatuses } from '../../shared/triage'
 import type { Feedback } from '../../shared/triage'
+import { teamRoles } from '../../shared/teams'
 import { aiTriageModes } from '../../shared/types'
 import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
@@ -29,11 +30,55 @@ export const users = pgTable('users', {
   plan: userPlan('plan').notNull().default('free'),
 }, t => [uniqueIndex('users_provider_uq').on(t.provider, t.providerId)])
 
+// Everything a user sets up (watches, channels, API tokens) belongs to a team. A team has
+// one owner, whose plan sets the team's limits; `owner_id` is that owner, and their
+// membership row says `owner` too (both change together in transferOwnership). Restrict,
+// so a user cannot be deleted while they still own a team.
+export const teams = pgTable('teams', {
+  id: id(),
+  name: text('name').notNull(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: createdAt(),
+}, t => [index('teams_owner_idx').on(t.ownerId)])
+
+export const teamRole = pgEnum('team_role', teamRoles)
+
+export const teamMembers = pgTable('team_members', {
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: teamRole('role').notNull(),
+  createdAt: createdAt(),
+}, t => [
+  primaryKey({ columns: [t.teamId, t.userId] }),
+  index('team_members_user_idx').on(t.userId),
+  uniqueIndex('team_members_owner_uq').on(t.teamId).where(sql`${t.role} = 'owner'`),
+])
+
+// A link that lets one person join a team with a role. Only the SHA-256 of the secret is
+// stored; the link is shown once, works once and expires (shared/teams.ts, inviteDays).
+export const teamInvites = pgTable('team_invites', {
+  id: id(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  role: teamRole('role').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  usedBy: uuid('used_by').references(() => users.id, { onDelete: 'set null' }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('team_invites_hash_uq').on(t.tokenHash),
+  index('team_invites_team_idx').on(t.teamId),
+])
+
 export const channelType = pgEnum('channel_type', ['slack', 'discord', 'teams', 'telegram', 'webhook'])
 
 export const channels = pgTable('channels', {
   id: id(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  // Who created it. Kept when they leave the team (the channel is the team's).
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   type: channelType('type').notNull(),
   name: text('name').notNull(),
   // AES-GCM encrypted JSON (webhook URL, Telegram chat id, signing secret).
@@ -47,17 +92,19 @@ export const channels = pgTable('channels', {
   lastError: text('last_error'),
   disabledAt: timestamp('disabled_at', { withTimezone: true }),
   createdAt: createdAt(),
-}, t => [index('channels_user_idx').on(t.userId)])
+}, t => [index('channels_user_idx').on(t.userId), index('channels_team_idx').on(t.teamId)])
 
 export const watchMode = pgEnum('watch_mode', ['instant', 'daily'])
 export const aiTriage = pgEnum('ai_triage', aiTriageModes)
 
 export const watches = pgTable('watches', {
   id: id(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  // Who created it. Kept when they leave the team (the watch is the team's).
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   name: text('name').notNull(),
   // A name the user (or their AI agent) picks to find the watch again, for example
-  // "stack:api-prod". Unique per user; MCP upsert_watch creates or updates by it.
+  // "stack:api-prod". Unique per team; MCP upsert_watch creates or updates by it.
   key: text('key'),
   enabled: boolean('enabled').notNull().default(true),
   rules: jsonb('rules').$type<WatchRule[]>().notNull(),
@@ -75,7 +122,8 @@ export const watches = pgTable('watches', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [
   index('watches_user_idx').on(t.userId),
-  uniqueIndex('watches_user_key_uq').on(t.userId, t.key).where(sql`${t.key} is not null`),
+  index('watches_team_idx').on(t.teamId),
+  uniqueIndex('watches_team_key_uq').on(t.teamId, t.key).where(sql`${t.key} is not null`),
 ])
 
 export const watchChannels = pgTable('watch_channels', {
@@ -281,9 +329,9 @@ export const apiUsage = pgTable('api_usage', {
 }, t => [primaryKey({ columns: [t.hour, t.method, t.route, t.status] })])
 
 // Per user and UTC day, one row per metric. `requests` is every signed-in API request
-// (with `errors` for the failed ones); `reads`, `heavy` and `writes` are the fair-use
-// classes of bearer-token API and MCP calls, where `requests` holds the number of counted
-// calls and `errors` stays 0. Deleted with the account, pruned after 90 days.
+// (with `errors` for the failed ones). Rows with `reads`, `heavy` or `writes` are fair-use
+// counters from before teams (now in team_api_usage) and age out with the 90-day prune.
+// Deleted with the account.
 export const userApiUsage = pgTable('user_api_usage', {
   day: date('day').notNull(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -295,12 +343,24 @@ export const userApiUsage = pgTable('user_api_usage', {
   index('user_api_usage_user_idx').on(t.userId),
 ])
 
+// Fair-use counters of bearer-token API and MCP calls, per team, UTC day and class
+// (`reads`, `heavy`, `writes`): the limits belong to the team's plan, so the count does
+// too. Pruned after 90 days.
+export const teamApiUsage = pgTable('team_api_usage', {
+  day: date('day').notNull(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  metric: text('metric').notNull(),
+  requests: integer('requests').notNull().default(0),
+}, t => [primaryKey({ columns: [t.day, t.teamId, t.metric] })])
+
 // Personal access tokens for /api/v1 and /mcp. Only the SHA-256 of the secret is stored
 // (the secret is 32 random bytes, so a plain hash is enough); the value is shown once,
 // at creation. `prefix` is the first characters of the token, so a list can tell them apart.
+// A token acts as its user in one team, with at most that user's current role there.
 export const apiTokens = pgTable('api_tokens', {
   id: id(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   prefix: text('prefix').notNull(),
   tokenHash: text('token_hash').notNull(),
@@ -312,11 +372,13 @@ export const apiTokens = pgTable('api_tokens', {
 }, t => [
   uniqueIndex('api_tokens_hash_uq').on(t.tokenHash),
   index('api_tokens_user_idx').on(t.userId),
+  index('api_tokens_team_idx').on(t.teamId),
 ])
 
 export const telegramLinks = pgTable('telegram_links', {
   code: text('code').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   usedAt: timestamp('used_at', { withTimezone: true }),

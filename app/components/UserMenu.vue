@@ -15,6 +15,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('app.watches'), icon: 'i-lucide-eye', to: localePath('/app') },
     { label: t('app.channels'), icon: 'i-lucide-send', to: localePath('/app/channels') },
+    { label: t('app.team'), icon: 'i-lucide-users', to: localePath('/app/team') },
     { label: t('app.account'), icon: 'i-lucide-user', to: localePath('/app/account') },
     ...(user.value?.admin ? [{ label: t('app.admin'), icon: 'i-lucide-shield', to: localePath('/app/admin') }] : []),
   ],

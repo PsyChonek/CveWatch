@@ -9,8 +9,8 @@ import type { McpArgs, McpToolName } from '../../shared/mcp'
 import { defaultFilters } from '../../shared/types'
 import { previewInputSchema } from '../../shared/validation'
 import { accountUsage } from './account-usage'
-import { authenticate, notFound, unauthorized } from './auth'
-import type { AuthContext } from './auth'
+import { notFound, requireTeam, unauthorized } from './auth'
+import type { TeamContext } from './auth'
 import { getCveRecord, searchCves } from './cve-feed'
 import { consumeFairUse, deniedFrom } from './fair-use'
 import { logger } from './logger'
@@ -28,7 +28,7 @@ type H3Event = Parameters<typeof getHeader>[0]
 // nuxt-security caps Content-Length at 64 KB; this covers a chunked body, which has none.
 const maxBodyBytes = 64000
 
-type Handlers = { [N in McpToolName]: (auth: AuthContext, args: McpArgs<N>) => Promise<unknown> }
+type Handlers = { [N in McpToolName]: (auth: TeamContext, args: McpArgs<N>) => Promise<unknown> }
 
 const handlers: Handlers = {
   async search_cves(_auth, args) {
@@ -45,21 +45,21 @@ const handlers: Handlers = {
     return cveListPage(await searchCves({ ...input, kev: '1', sort: input.sort ?? 'kev' }))
   },
 
-  async list_watches({ userId }) {
-    return { watches: (await listWatches(userId)).map(watchView) }
+  async list_watches({ teamId }) {
+    return { watches: (await listWatches(teamId)).map(watchView) }
   },
 
-  async get_watch({ userId }, args) {
-    return watchView(await getWatch(userId, await watchIdOf(userId, args)))
+  async get_watch({ teamId }, args) {
+    return watchView(await getWatch(teamId, await watchIdOf(teamId, args)))
   },
 
-  async get_watch_alerts({ userId }, args) {
-    const alerts = await watchAlerts(userId, await watchIdOf(userId, args))
+  async get_watch_alerts({ teamId }, args) {
+    const alerts = await watchAlerts(teamId, await watchIdOf(teamId, args))
     return { notice: untrustedNotice, alerts: alerts.slice(0, args.limit).map(alertView) }
   },
 
-  async list_channels({ userId }) {
-    const channels = await listChannels(userId)
+  async list_channels({ teamId }) {
+    const channels = await listChannels(teamId)
     return {
       channels: channels.map(c => ({
         id: c.id,
@@ -79,8 +79,8 @@ const handlers: Handlers = {
     return profileSchemaView()
   },
 
-  async get_usage({ userId, plan }) {
-    return await accountUsage(userId, plan)
+  async get_usage(auth) {
+    return await accountUsage(auth)
   },
 
   async preview_watch(_auth, args) {
@@ -97,15 +97,15 @@ const handlers: Handlers = {
     }
   },
 
-  async upsert_watch({ userId }, args) {
+  async upsert_watch(auth, args) {
     const { key, channels, ...fields } = args
-    const { created, watch } = await upsertWatch(userId, key, { ...fields, ...(channels ? { links: channelsToLinks(channels) } : {}) })
+    const { created, watch } = await upsertWatch(auth, key, { ...fields, ...(channels ? { links: channelsToLinks(channels) } : {}) })
     return { action: created ? 'created' : 'updated', watch: watchView(watch) }
   },
 
-  async delete_watch({ userId }, args) {
-    const id = await watchIdOf(userId, args)
-    await deleteWatch(userId, id)
+  async delete_watch({ teamId }, args) {
+    const id = await watchIdOf(teamId, args)
+    await deleteWatch(teamId, id)
     return { deleted: true, id }
   },
 }
@@ -151,11 +151,11 @@ function reasonOf(err: unknown): string {
 
 // One tool call: the scope, then fair use (a call that is refused is not counted), then
 // the handler. Arguments are never logged, only who called what and how it went.
-async function runTool(auth: AuthContext, name: McpToolName, args: unknown): Promise<CallToolResult> {
+async function runTool(auth: TeamContext, name: McpToolName, args: unknown): Promise<CallToolResult> {
   const meta = mcpTools[name]
   const started = performance.now()
   const log = (outcome: string, extra: Record<string, unknown> = {}) => {
-    const fields = { tool: name, userId: auth.userId, tokenId: auth.tokenId, outcome, ms: Math.round(performance.now() - started), ...extra }
+    const fields = { tool: name, userId: auth.userId, teamId: auth.teamId, tokenId: auth.tokenId, outcome, ms: Math.round(performance.now() - started), ...extra }
     if (outcome === 'ok') logger.debug('mcp tool call', fields)
     else if (outcome === 'error') logger.error('mcp tool call', fields)
     else logger.info('mcp tool call', fields)
@@ -163,7 +163,9 @@ async function runTool(auth: AuthContext, name: McpToolName, args: unknown): Pro
 
   if (!hasScope(auth.scopes, meta.scope)) {
     log('no_scope')
-    return toolError(`This token has no ${meta.scope} access, so ${name} is refused. Create a token with ${meta.scope} access on the API tokens page of CveWatch.`)
+    return toolError(auth.role === 'viewer'
+      ? `Your role in this team is viewer, so ${name} is refused. A team admin can change your role.`
+      : `This token has no ${meta.scope} access, so ${name} is refused. Create a token with ${meta.scope} access on the API tokens page of CveWatch.`)
   }
   const fair = await consumeFairUse(auth, meta.cls)
   if (!fair.allowed) {
@@ -171,7 +173,7 @@ async function runTool(auth: AuthContext, name: McpToolName, args: unknown): Pro
     return toolError(deniedFrom(fair).message)
   }
   try {
-    const result = await (handlers[name] as (a: AuthContext, x: unknown) => Promise<unknown>)(auth, args)
+    const result = await (handlers[name] as (a: TeamContext, x: unknown) => Promise<unknown>)(auth, args)
     log('ok')
     return toolResult(result)
   }
@@ -186,7 +188,7 @@ async function runTool(auth: AuthContext, name: McpToolName, args: unknown): Pro
   }
 }
 
-export function buildMcpServer(auth: AuthContext): McpServer {
+export function buildMcpServer(auth: TeamContext): McpServer {
   const server = new McpServer({ name: 'cvewatch', version: pkg.version }, { instructions: mcpInstructions })
   server.server.onerror = err => logger.debug('mcp protocol error', { reason: reasonOf(err) })
   for (const name of mcpToolNames) {
@@ -208,7 +210,7 @@ export async function handleMcpPost(event: H3Event): Promise<Response> {
   // The cookie is never accepted here: a request that names no token is a 401, which
   // also keeps this route out of reach of CSRF.
   if (!parseBearer(getHeader(event, 'authorization')).present) unauthorized(event, 'A bearer token is required')
-  const auth = await authenticate(event)
+  const auth = await requireTeam(event)
 
   const server = buildMcpServer(auth)
   // Plain JSON answers: no tool streams anything, so there is no event stream to hold open.

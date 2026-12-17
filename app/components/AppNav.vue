@@ -5,7 +5,8 @@ const { user } = useUserSession()
 </script>
 
 <template>
-  <div class="mb-8 border-b border-(--ui-border) pb-4">
+  <div class="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-(--ui-border) pb-4">
+    <TeamSwitcher />
     <nav
       :aria-label="t('app.nav')"
       class="flex flex-wrap gap-4 text-sm"
@@ -22,6 +23,10 @@ const { user } = useUserSession()
         :to="localePath('/app/tokens')"
         active-class="font-semibold underline underline-offset-4"
       >{{ t('app.tokens') }}</NuxtLink>
+      <NuxtLink
+        :to="localePath('/app/team')"
+        active-class="font-semibold underline underline-offset-4"
+      >{{ t('app.team') }}</NuxtLink>
       <NuxtLink
         :to="localePath('/app/account')"
         active-class="font-semibold underline underline-offset-4"

@@ -3,23 +3,22 @@ import type { ChannelRoute } from '../../shared/routes'
 import { storedConditions, storedMatch } from '../../shared/routes'
 import type { WatchInput } from '../../shared/validation'
 import { useDb, schema } from './db'
+import { teamEntitlements } from './entitlements'
 
-const maxWatchesPerUser = 50
-
-export async function assertWatchLimit(userId: string) {
-  const db = useDb()
-  const [row] = await db.select({ n: count() }).from(schema.watches).where(eq(schema.watches.userId, userId))
-  if ((row?.n ?? 0) >= maxWatchesPerUser) {
-    throw createError({ statusCode: 422, statusMessage: `A user can have at most ${maxWatchesPerUser} watches` })
+export async function assertWatchLimit(teamId: string) {
+  const { limits } = await teamEntitlements(teamId)
+  const [row] = await useDb().select({ n: count() }).from(schema.watches).where(eq(schema.watches.teamId, teamId))
+  if ((row?.n ?? 0) >= limits.watchesPerTeam) {
+    throw createError({ statusCode: 422, statusMessage: `A team can have at most ${limits.watchesPerTeam} watches` })
   }
 }
 
-// Channel ids come from the client, so keep only the caller's own channels.
-export async function ownChannelIds(userId: string, ids: string[]): Promise<string[]> {
+// Channel ids come from the client, so keep only the team's own channels.
+export async function ownChannelIds(teamId: string, ids: string[]): Promise<string[]> {
   if (!ids.length) return []
   const db = useDb()
   const rows = await db.select({ id: schema.channels.id }).from(schema.channels)
-    .where(and(eq(schema.channels.userId, userId), inArray(schema.channels.id, ids)))
+    .where(and(eq(schema.channels.teamId, teamId), inArray(schema.channels.id, ids)))
   if (rows.length !== new Set(ids).size) throw createError({ statusCode: 422, statusMessage: 'Unknown channel' })
   return rows.map(r => r.id)
 }
@@ -64,10 +63,10 @@ export function watchValues(input: WatchInput) {
   }
 }
 
-const keyIndex = 'watches_user_key_uq'
+const keyIndex = 'watches_team_key_uq'
 
 // Drizzle wraps the driver error, so look through the cause chain for Postgres'
-// unique violation on the (user, key) index.
+// unique violation on the (team, key) index.
 export function isKeyConflict(err: unknown): boolean {
   let current: unknown = err
   for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth++) {
@@ -84,7 +83,7 @@ export async function withKeyConflict<T>(write: () => Promise<T>): Promise<T> {
     return await write()
   }
   catch (err) {
-    if (isKeyConflict(err)) throw createError({ statusCode: 409, statusMessage: 'Another of your watches already uses this key' })
+    if (isKeyConflict(err)) throw createError({ statusCode: 409, statusMessage: 'Another watch of this team already uses this key' })
     throw err
   }
 }

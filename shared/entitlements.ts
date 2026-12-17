@@ -1,5 +1,6 @@
 // What a user may do, by plan. One source for every tier-limited feature: handlers ask
-// the server's entitlements(userId) and never hardcode a number. Billing is not built,
+// the server's entitlements(userId) or teamEntitlements(teamId) and never hardcode a
+// number. A team has the plan of its owner. Billing is not built,
 // so an admin sets the plan by hand.
 
 export const plans = ['free', 'supporter'] as const
@@ -21,15 +22,32 @@ export interface Limits {
   heavyPerDay: number
   writesPerDay: number
   activeTokens: number
+  // Per team, from the plan of the team's owner.
+  watchesPerTeam: number
+  channelsPerTeam: number
+  membersPerTeam: number
+  pendingInvites: number
+  // Per user, from their own plan: how many teams they can own. Membership in other
+  // people's teams is never limited.
+  ownedTeams: number
 }
 
-export const limitKeys = ['burstPerMinute', 'readsPerDay', 'heavyPerDay', 'writesPerDay', 'activeTokens'] as const satisfies readonly (keyof Limits)[]
+export const limitKeys = [
+  'burstPerMinute', 'readsPerDay', 'heavyPerDay', 'writesPerDay', 'activeTokens',
+  'watchesPerTeam', 'channelsPerTeam', 'membersPerTeam', 'pendingInvites', 'ownedTeams',
+] as const satisfies readonly (keyof Limits)[]
 
 // Starting numbers, to be tuned from real usage. nuxt.config.ts exposes them as runtime
 // config, so NUXT_LIMITS_FREE_READS_PER_DAY=5000 (and so on) overrides one without code.
 export const defaultLimits: Record<Plan, Limits> = {
-  free: { burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5 },
-  supporter: { burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20 },
+  free: {
+    burstPerMinute: 60, readsPerDay: 2000, heavyPerDay: 30, writesPerDay: 100, activeTokens: 5,
+    watchesPerTeam: 50, channelsPerTeam: 20, membersPerTeam: 5, pendingInvites: 10, ownedTeams: 1,
+  },
+  supporter: {
+    burstPerMinute: 300, readsPerDay: 20000, heavyPerDay: 300, writesPerDay: 1000, activeTokens: 20,
+    watchesPerTeam: 200, channelsPerTeam: 50, membersPerTeam: 25, pendingInvites: 50, ownedTeams: 5,
+  },
 }
 
 const dailyKey = { reads: 'readsPerDay', heavy: 'heavyPerDay', writes: 'writesPerDay' } as const satisfies Record<UsageClass, keyof Limits>

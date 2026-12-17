@@ -2,6 +2,8 @@
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const localePath = useLocalePath()
+const team = useTeam()
+const canWrite = computed(() => team.allows('write'))
 useSeoMeta({ title: () => t('app.watchesTitle'), robots: 'noindex' })
 
 const { data: watches } = await useFetch('/api/watches')
@@ -19,13 +21,20 @@ function ruleSummary(rules: { type: string, value?: string, product?: string, na
       <h1 class="text-2xl font-semibold tracking-tight">
         {{ t('app.watchesTitle') }}
       </h1>
-      <UButton :to="localePath('/app/watches/new')">
+      <UButton
+        v-if="canWrite"
+        :to="localePath('/app/watches/new')"
+      >
         {{ t('app.newWatch') }}
       </UButton>
     </div>
+    <ViewerNotice
+      v-if="!canWrite"
+      class="mb-6"
+    />
 
     <div
-      v-if="channels && !channels.length"
+      v-if="canWrite && channels && !channels.length"
       class="mb-6 border border-(--ui-border) bg-(--ui-bg-elevated) p-4 text-sm"
     >
       <p class="font-medium">

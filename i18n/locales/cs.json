@@ -382,7 +382,8 @@
     "channelCount": "Kanály: {count}",
     "alertCount": "Upozornění za 30 dní: {count}",
     "admin": "Administrace",
-    "tokens": "API tokeny"
+    "tokens": "API tokeny",
+    "team": "Tým"
   },
   "watch": {
     "matchedBy": "Shoda podle",
@@ -649,10 +650,10 @@
   "account": {
     "title": "Účet",
     "exportTitle": "Export dat",
-    "exportBody": "Stáhněte si profil, sledování, kanály (bez tajných údajů) a historii upozornění jako JSON.",
+    "exportBody": "Stáhněte si profil, členství v týmech, obsah týmů, které vlastníte (kanály bez tajných údajů), a historii upozornění jako JSON.",
     "export": "Stáhnout export",
     "deleteTitle": "Smazat účet",
-    "deleteBody": "Okamžitě smaže profil, sledování, kanály a historii upozornění. Nejde to vrátit.",
+    "deleteBody": "Okamžitě smaže profil i týmy, ve kterých jste sami, se vším, co v nich je. Sledování a kanály, které jste založili v jiných týmech, tam zůstanou. Nejde to vrátit.",
     "confirmWord": "smazat",
     "confirmLabel": "Pro potvrzení napište „{word}“",
     "delete": "Smazat účet",
@@ -666,8 +667,6 @@
     "adminId": "ID účtu",
     "adminIdHelp": "Pokud provozujete vlastní CVEWatch, přidejte ho do NUXT_ADMIN_USERS a otevře se vám administrace.",
     "usageTitle": "Využití API dnes",
-    "usageBody": "Volání přes API tokeny, počítaná za celý účet dohromady v tarifu {plan}. Upozornění do vašich kanálů se nepočítají.",
-    "usageTokens": "Spravovat tokeny",
     "callClass": "Volání",
     "used": "Dnes využito",
     "limit": "Limit",
@@ -685,7 +684,12 @@
       "supporter": "Podporovatel"
     },
     "usageResets": "Denní čítače se nulují o půlnoci UTC.",
-    "usageSupporter": "Tarif Podporovatel tyto limity zvyšuje."
+    "deleteBlocked": "Vlastníte týmy, ve kterých jsou i další lidé: {teams}. Nejdřív předejte vlastnictví někomu jinému, nebo tyto týmy smažte.",
+    "deleteFailed": "Účet se nepodařilo smazat",
+    "teamsTitle": "Vaše týmy",
+    "teamsOwned": "Vlastníte {owned} z {limit}",
+    "teamLine": "Role: {role}. Členů: {count}",
+    "openTeam": "Otevřít"
   },
   "privacy": {
     "metaTitle": "Zásady ochrany osobních údajů",
@@ -699,7 +703,7 @@
       },
       {
         "title": "Co zpracováváme",
-        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nCo si nastavíte: sledování, filtry, profil expozice a běžící verze, které zadáte, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování, kdy se doručily, jaký verdikt relevance jsme určili a jestli jste upozornění označili jako správné nebo špatné.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
+        "body": "Údaje z přihlášení přes GitHub, pokud ho použijete: ID účtu, zobrazované jméno a URL avataru. E-mailovou adresu nevyžadujeme ani neukládáme. U účtu s přístupovou frází ukládáme jen její hash, nikdy samotná slova.\nTýmy: název každého týmu, kdo v něm je a s jakou rolí, a odkazy s pozvánkou (jen hash odkazu, kdo ho vytvořil a kdy byl použit). Členové týmu vidí navzájem svá zobrazovaná jména a avatary.\nCo si nastavíte: sledování, filtry, profil expozice a běžící verze, které zadáte, názvy kanálů a URL webhooků nebo ID chatů v Telegramu. URL webhooků a ID chatů ukládáme šifrovaně.\nHistorie upozornění: které CVE odpovídaly kterému sledování, kdy se doručily, jaký verdikt relevance jsme určili a jestli jste upozornění označili jako správné nebo špatné.\nAPI tokeny, pokud nějaké vytvoříte: název, prvních několik znaků tokenu, oprávnění, platnost, čas posledního použití a hash tokenu. Samotný token se zobrazí jednou a neukládáme ho.\nVyužití API: počet volání za den podle druhu (čtení, náhledy, zápisy).\nLogy serveru: IP adresa, čas a cesta požadavku. Uchováváme je nejvýš 14 dní kvůli bezpečnosti a ladění.\nHlášení chyb: když web nebo server narazí na chybu, pošleme do Sentry popis chyby, adresu stránky a typ prohlížeče. Sentry si uloží přibližnou polohu (zemi a město), IP adresu ne. Jméno ani cookies neposíláme. Sentry hlášení maže nejpozději po 90 dnech."
       },
       {
         "title": "Proč",
@@ -1494,7 +1498,8 @@
     "copyUrl": "Kopírovat adresu",
     "urlCopied": "Adresa je zkopírovaná",
     "copyCommand": "Kopírovat příkaz",
-    "commandCopied": "Příkaz je zkopírovaný"
+    "commandCopied": "Příkaz je zkopírovaný",
+    "teamScope": "Tokeny jednají za vás v týmu {team}, nejvýš s vaší rolí v něm. Když tým opustíte, přestanou fungovat."
   },
   "profile": {
     "title": "Profil expozice",
@@ -1582,5 +1587,104 @@
       "exposed_network": "K chybě se dá dostat po síti, služba je vystavená internetu a popis neuvádí žádnou podmínku, která by ji omezovala.",
       "no_rule": "Z profilu nevyplývá, že se vás netýká, ani že týká, proto chodí jako obvykle."
     }
+  },
+  "team": {
+    "title": "Tým",
+    "lead": "Sledování, kanály a API tokeny patří týmu. Všichni v něm vidí stejná upozornění.",
+    "settings": "Nastavení týmu",
+    "create": "Založit tým",
+    "switcherLabel": "Tým: {name}. Přepnout tým",
+    "roles": {
+      "owner": "Vlastník",
+      "admin": "Správce",
+      "member": "Člen",
+      "viewer": "Čtenář"
+    },
+    "rolesHelp": "Vlastník může všechno včetně přejmenování, předání a smazání týmu. Správce navíc zve lidi a mění role. Člen upravuje sledování a kanály. Čtenář všechno vidí, ale nic nemění.",
+    "generalTitle": "Obecné",
+    "yourRole": "Vaše role: {role}.",
+    "planLine": "Tarif {plan}: nejvýš {watches} sledování, {channels} kanálů a {members} členů.",
+    "name": "Název týmu",
+    "nameHelp": "Třeba název firmy nebo systému, který sledujete. Později ho můžete změnit.",
+    "save": "Uložit",
+    "saved": "Tým je přejmenovaný",
+    "saveFailed": "Tým se nepodařilo přejmenovat",
+    "membersTitle": "Členové",
+    "memberSlots": "{count} z {limit}",
+    "you": "(vy)",
+    "joined": "V týmu od {when}",
+    "roleOf": "Role: {name}",
+    "roleChanged": "Role je změněná",
+    "roleFailed": "Roli se nepodařilo změnit",
+    "makeOwner": "Předat vlastnictví",
+    "remove": "Odebrat",
+    "removeLabel": "Odebrat z týmu: {name}",
+    "leave": "Opustit tým",
+    "removeTitle": "Odebrat z týmu: {name}?",
+    "removeBody": "Okamžitě ztratí přístup k týmu a jeho API tokeny pro tento tým přestanou fungovat. Co v týmu nastavil, zůstane.",
+    "removed": "Člen je odebraný",
+    "removeFailed": "Člena se nepodařilo odebrat",
+    "transferTitle": "Předat vlastnictví: {name}?",
+    "transferBody": "Získá plnou kontrolu nad týmem a limity týmu se budou řídit jeho tarifem. Vy zůstanete v týmu jako správce.",
+    "transferred": "Vlastnictví je předané",
+    "transferFailed": "Vlastnictví se nepodařilo předat",
+    "leaveTitle": "Opustit tým {team}?",
+    "leaveBody": "Okamžitě ztratíte přístup a vaše API tokeny pro tento tým přestanou fungovat. Pro návrat budete potřebovat novou pozvánku.",
+    "leaveFailed": "Tým se nepodařilo opustit",
+    "deleteSection": "Smazat tým",
+    "deleteLead": "Smaže tým se všemi sledováními, kanály, historií upozornění, API tokeny a pozvánkami. Členové ztratí přístup. Nejde to vrátit.",
+    "deleteConfirmLabel": "Pro potvrzení napište název týmu „{team}“",
+    "delete": "Smazat tým",
+    "deleteTitle": "Smazat tým {team}?",
+    "deleteBody": "Všechno v týmu se okamžitě smaže.",
+    "deleteFailed": "Tým se nepodařilo smazat",
+    "confirm": "Potvrdit",
+    "cancel": "Zpět",
+    "invitesTitle": "Pozvat lidi",
+    "invitesLead": "Vytvořte odkaz a pošlete ho sami jednomu člověku. Funguje jednou a za 7 dní vyprší. E-maily neposíláme.",
+    "inviteRole": "Role",
+    "createInvite": "Vytvořit odkaz s pozvánkou",
+    "inviteFailed": "Pozvánku se nepodařilo vytvořit",
+    "linkTitle": "Odkaz s pozvánkou",
+    "linkBody": "Zkopírujte si ho hned, zobrazí se jen jednou. Připojit se může kdokoli, kdo odkaz má, takže ho pošlete jen tomu, pro koho je.",
+    "copyLink": "Kopírovat odkaz",
+    "linkCopied": "Odkaz je zkopírovaný",
+    "copyFailed": "Kopírování se nepovedlo. Označte odkaz a zkopírujte ho ručně.",
+    "done": "Hotovo",
+    "inviteFor": "Pozvánka s rolí {role}",
+    "inviteMeta": "Autor: {who}, platí do {when}",
+    "revoke": "Zrušit",
+    "inviteRevoked": "Pozvánka je zrušená",
+    "revokeFailed": "Pozvánku se nepodařilo zrušit",
+    "noInvites": "Žádné otevřené pozvánky.",
+    "usageBody": "Volání přes API tokeny tohoto týmu, počítaná za celý tým v tarifu {plan} jeho vlastníka. Upozornění do kanálů se nepočítají.",
+    "usageSupporter": "Tarif Podporovatel u vlastníka tyto limity zvyšuje.",
+    "newTitle": "Založit tým",
+    "newLead": "Nový tým začíná prázdný. Budete jeho vlastníkem a můžete do něj zvát lidi.",
+    "newLeadFirst": "Pojmenujte svůj tým a můžete začít. Lidi do něj pozvete později.",
+    "ownedLimit": "Už vlastníte tolik týmů, kolik váš tarif dovoluje ({count}). Jestli chcete založit další, jeden smažte nebo předejte.",
+    "createFailed": "Tým se nepodařilo založit",
+    "viewerNotice": "V tomto týmu jste čtenář: všechno vidíte, ale nic neměníte. Roli vám může změnit správce týmu."
+  },
+  "invite": {
+    "title": "Připojit se k týmu",
+    "loading": "Ověřuji pozvánku...",
+    "signInBody": "Přihlaste se nebo si založte účet. Pak uvidíte pozvánku a můžete se k týmu připojit.",
+    "signIn": "Přihlásit se",
+    "invalid": "Tento odkaz s pozvánkou už neplatí. Možná byl použit, zrušen nebo vypršel. Požádejte o nový.",
+    "back": "Zpět",
+    "offerBy": "{who} vás zve do týmu {team}.",
+    "offer": "Máte pozvánku do týmu {team}.",
+    "role": "Vaše role bude: {role}.",
+    "roleHelp": {
+      "owner": "",
+      "admin": "Můžete upravovat všechno a spravovat členy.",
+      "member": "Můžete upravovat sledování a kanály.",
+      "viewer": "Všechno uvidíte, ale nic nezměníte."
+    },
+    "alreadyMember": "V tomto týmu už jste.",
+    "accept": "Připojit se",
+    "decline": "Teď ne",
+    "failed": "K týmu se nepodařilo připojit"
   }
 }

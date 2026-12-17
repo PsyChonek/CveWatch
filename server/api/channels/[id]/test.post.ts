@@ -1,4 +1,4 @@
-import { ownedChannel, requireUserId } from '../../../utils/auth'
+import { ownedChannel, requireTeam } from '../../../utils/auth'
 import type { AlertItem } from '../../../utils/channels'
 import { sendToChannelRow } from '../../../utils/dispatch'
 
@@ -22,8 +22,8 @@ const sample: AlertItem = {
 }
 
 export default defineEventHandler(async (event) => {
-  const userId = await requireUserId(event)
-  const channel = await ownedChannel(userId, getRouterParam(event, 'id')!)
+  const { teamId } = await requireTeam(event, 'write')
+  const channel = await ownedChannel(teamId, getRouterParam(event, 'id')!)
   const result = await sendToChannelRow(channel, [sample])
   return { ok: result.ok, error: result.ok ? null : result.error }
 })

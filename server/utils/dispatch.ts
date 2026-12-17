@@ -29,10 +29,12 @@ const disableAfterFailures = 20
 type WatchRow = typeof schema.watches.$inferSelect
 type ChannelRow = typeof schema.channels.$inferSelect
 
-// Suspended accounts get no new alerts, digests or heartbeats.
-function notSuspended(userId: typeof schema.watches.userId | typeof schema.channels.userId) {
+// A team whose owner is suspended gets no new alerts, digests or heartbeats.
+function notSuspended(teamId: typeof schema.watches.teamId | typeof schema.channels.teamId) {
   const db = useDb()
-  return notInArray(userId, db.select({ id: schema.users.id }).from(schema.users).where(isNotNull(schema.users.suspendedAt)))
+  return notInArray(teamId, db.select({ id: schema.teams.id }).from(schema.teams)
+    .innerJoin(schema.users, eq(schema.users.id, schema.teams.ownerId))
+    .where(isNotNull(schema.users.suspendedAt)))
 }
 
 function siteUrl(): string {
@@ -47,7 +49,7 @@ interface WatchTarget {
 
 async function enabledWatchesWithChannels(): Promise<WatchTarget[]> {
   const db = useDb()
-  const watches = await db.select().from(schema.watches).where(and(eq(schema.watches.enabled, true), notSuspended(schema.watches.userId)))
+  const watches = await db.select().from(schema.watches).where(and(eq(schema.watches.enabled, true), notSuspended(schema.watches.teamId)))
   if (!watches.length) return []
   const routes = await loadRoutes(watches.map(w => w.id))
   return watches.map(w => ({ watch: w, routes: routes.get(w.id) ?? [] }))
@@ -297,7 +299,8 @@ export async function processDeliveries() {
     .select({ delivery: schema.deliveries, channel: schema.channels, suspendedAt: schema.users.suspendedAt })
     .from(schema.deliveries)
     .innerJoin(schema.channels, eq(schema.channels.id, schema.deliveries.channelId))
-    .innerJoin(schema.users, eq(schema.users.id, schema.channels.userId))
+    .innerJoin(schema.teams, eq(schema.teams.id, schema.channels.teamId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.teams.ownerId))
     .where(and(eq(schema.deliveries.status, 'pending'), lte(schema.deliveries.nextAttemptAt, new Date())))
     .orderBy(schema.deliveries.createdAt)
     .limit(500)
@@ -384,7 +387,7 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
   ))
   const watches = await db.select().from(schema.watches).where(and(
     eq(schema.watches.digestHour, hour),
-    notSuspended(schema.watches.userId),
+    notSuspended(schema.watches.teamId),
     // Typed operators, not a raw sql template: postgres.js cannot send a bare Date.
     or(isNull(schema.watches.lastDigestAt), lt(schema.watches.lastDigestAt, dayStart)),
     or(eq(schema.watches.mode, 'daily'), exists(pendingDigest)),
@@ -441,7 +444,7 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
 export async function processHeartbeats() {
   const db = useDb()
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000)
-  const channels = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.userId)))
+  const channels = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.teamId)))
   if (!channels.length) return
   const [ingested] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.ingestedAt, weekAgo))
   const stale = await staleSources()

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { and, eq, gt, isNull } from 'drizzle-orm'
-import { insertChannelWithinLimit, maxChannelsPerUser } from '../../utils/channel-write'
+import { channelLimitMessage, insertChannelWithinLimit } from '../../utils/channel-write'
 import { channelHint } from '../../utils/channels'
 import { encryptJson } from '../../utils/crypto'
 import { useDb, schema } from '../../utils/db'
@@ -50,21 +50,22 @@ export default defineEventHandler(async (event) => {
       .where(and(eq(schema.telegramLinks.code, match[1]!), isNull(schema.telegramLinks.usedAt), gt(schema.telegramLinks.expiresAt, new Date())))
       .returning()
     if (!link) return { status: 'expired' as const }
-    const channel = await insertChannelWithinLimit({
+    const { channel, limit } = await insertChannelWithinLimit({
+      teamId: link.teamId,
       userId: link.userId,
       type: 'telegram',
       name: link.name,
       secret: encryptJson(secret),
       hint: channelHint('telegram', secret),
     }, tx)
-    return { status: channel ? 'linked' as const : 'limit' as const, userId: link.userId }
+    return { status: channel ? 'linked' as const : 'limit' as const, userId: link.userId, limit }
   })
 
   if (outcome.status === 'expired') {
     await reply(config.telegramBotToken, chat.id, 'This link has expired. Create a new one in CVEWatch.')
   }
   else if (outcome.status === 'limit') {
-    await reply(config.telegramBotToken, chat.id, `Your CVEWatch account already has ${maxChannelsPerUser} channels. Remove one and create a new link.`)
+    await reply(config.telegramBotToken, chat.id, `${channelLimitMessage(outcome.limit)}. Remove one in CVEWatch and create a new link.`)
   }
   else {
     logger.info('telegram channel linked', { userId: outcome.userId, chatType: chat.type })

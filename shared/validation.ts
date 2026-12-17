@@ -4,6 +4,7 @@ import { conditionFields, conditionMatches, conditionOps, conditionProblem } fro
 import { feedMaxPage } from './paging'
 import { plans } from './entitlements'
 import { cveSorts } from './cve-filters'
+import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
 import { maxTemplateLength, unknownPlaceholders } from './template'
@@ -240,6 +241,16 @@ export const tokenInputSchema = z.object({
   expiresInDays: z.number().int().min(1).max(730).nullable().default(null),
 })
 export type TokenInput = z.infer<typeof tokenInputSchema>
+
+export const teamInputSchema = z.object({
+  name: z.string().trim().min(1).max(teamNameMax),
+})
+
+export const memberRoleSchema = z.object({ role: z.enum(assignableRoles) })
+
+export const inviteInputSchema = z.object({ role: z.enum(assignableRoles) })
+
+export const transferInputSchema = z.object({ userId: z.uuid() })
 
 // Admin: move a user to another plan, by hand until billing exists.
 export const planInputSchema = z.object({ plan: z.enum(plans) })
