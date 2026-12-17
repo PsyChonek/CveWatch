@@ -28,6 +28,7 @@
     "deploy:major": "node scripts/release.mjs major"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@iconify-json/lucide": "^1.2.166",
     "@iconify-json/simple-icons": "^1.2.107",
     "@modelcontextprotocol/sdk": "^1.32.2",
