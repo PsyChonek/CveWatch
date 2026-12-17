@@ -164,7 +164,8 @@ run('channel routes and digests', () => {
     expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
     const alerts = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
     expect(alerts).toHaveLength(1)
-    expect(alerts[0]!.matchedBy).toContain('EPSS 5.0% to 20.0%')
+    // The original reason stays; the rise is added to it.
+    expect(alerts[0]!.matchedBy).toBe(`keyword "${riseTag}"; then EPSS 5.0% to 20.0%`)
 
     // Moving again changes nothing: each channel has its delivery.
     await createEpssAlerts([{ id: riseCveId, from: 0.08, to: 0.3 }])

@@ -1,6 +1,6 @@
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
-import { epssMoveRoutes } from '../../shared/cve-changes'
-import type { EpssMove } from '../../shared/cve-changes'
+import { epssMoveRouter } from '../../shared/cve-changes'
+import type { EpssMove, EpssMoveRouter } from '../../shared/cve-changes'
 import { insightView } from '../../shared/insight'
 import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { ChannelRoute, RouteSubject } from '../../shared/routes'
@@ -27,6 +27,7 @@ import { runAlertTriage, verdictColumns } from './triage'
 const newCveWindowDays = 30
 const retryDelaysMinutes = [1, 5, 30, 120, 360]
 const disableAfterFailures = 20
+const maxMatchedByLength = 500
 
 type WatchRow = typeof schema.watches.$inferSelect
 type ChannelRow = typeof schema.channels.$inferSelect
@@ -101,8 +102,9 @@ async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: Rou
 // and that it does not have yet. Used when a CVE's EPSS rose: a channel whose route held
 // the alert back on its EPSS condition may take it now. Left alone: an alert still waiting
 // for its verdict (triage delivers it with the CVE as it is then), a digest alert (the
-// digest routes it when it is sent) and one the relevance check suppressed.
-async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Extract<RouteSubject, { kind: 'cve' | 'kev' }>, values: { kind: 'cve' | 'kev', subjectKey: string, matchedBy: string }): Promise<boolean> {
+// digest routes it when it is sent) and one the relevance check suppressed. `note` (why it
+// is sent now) is added to how it matched, so the history keeps the original reason.
+async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Extract<RouteSubject, { kind: 'cve' | 'kev' }>, values: { kind: 'cve' | 'kev', subjectKey: string }, note: string | undefined): Promise<boolean> {
   const db = useDb()
   const [alert] = await db.select().from(schema.alerts).where(and(
     eq(schema.alerts.watchId, watch.id),
@@ -116,8 +118,11 @@ async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Ex
   const open = routes.filter(r => !have.has(r.channelId))
   const verdict = watch.aiTriage === 'off' ? null : alert.verdict
   if (!open.length || !(await insertDeliveries(db, alert.id, open, { ...subject, verdict }))) return false
-  // The message says why it arrives now.
-  await db.update(schema.alerts).set({ matchedBy: values.matchedBy }).where(eq(schema.alerts.id, alert.id))
+  // The message says why it arrives now. Capped, since each threshold crossed adds a note.
+  if (note && !alert.matchedBy.includes(note)) {
+    const matchedBy = `${alert.matchedBy}; then ${note}`
+    if (matchedBy.length <= maxMatchedByLength) await db.update(schema.alerts).set({ matchedBy }).where(eq(schema.alerts.id, alert.id))
+  }
   return true
 }
 
@@ -161,11 +166,12 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev', sco
         if (!routes) continue
         const result = matchCve(watch.rules, watch.filters, cve)
         if (!result.matched) continue
-        const matchedBy = scope.note ? `${result.by}, ${scope.note(row.id)}` : result.by
+        const note = scope.note?.(row.id)
+        const matchedBy = note ? `${result.by}, ${note}` : result.by
         const triage = watch.aiTriage === 'off' ? undefined : newAlertTriage(watch, cve, insights.get(row.id) ?? null, aiAvailable)
         const values = { kind, subjectKey: row.id, cveId: row.id, matchedBy }
         if (await createAlert(watch, routes, { kind, cve }, values, triage)) created++
-        else if (scope.reroute && await rerouteAlert(watch, routes, { kind, cve }, values)) created++
+        else if (scope.reroute && await rerouteAlert(watch, routes, { kind, cve }, values, note)) created++
       }
     }
   }
@@ -194,10 +200,25 @@ const percentText = (value: number) => `${(value * 100).toFixed(1)}%`
 // channels the rise opens get it as a new delivery (rerouteAlert). A first score only
 // alerts CVEs from the new-CVE window, like the record feeds.
 export async function createEpssAlerts(moves: EpssMove[]) {
-  const targets = await enabledWatchesWithChannels()
-  const byId = new Map(moves.filter(m => targets.some(t => epssMoveRoutes(t.watch, t.routes, m))).map(m => [m.id, m]))
+  const started = Date.now()
+  const routers = new Map<string, EpssMoveRouter<ChannelRoute>>()
+  for (const { watch, routes } of await enabledWatchesWithChannels()) {
+    const router = epssMoveRouter(watch, routes)
+    if (router) routers.set(watch.id, router)
+  }
+  if (!routers.size) return 0
+  const checks = [...routers.values()]
+  const byId = new Map(moves.filter(m => checks.some(check => check(m))).map(m => [m.id, m]))
+  logger.info('epss moves checked', { moves: moves.length, watches: routers.size, candidates: byId.size, ms: Date.now() - started })
   if (!byId.size) return 0
-  const routes = (watch: WatchRow, links: ChannelRoute[], cveId: string) => epssMoveRoutes(watch, links, byId.get(cveId)!)
+  // The routes are read again for the alerts, so a channel unlinked in between is left out.
+  const routes = (watch: WatchRow, links: ChannelRoute[], cveId: string) => {
+    const opened = routers.get(watch.id)?.(byId.get(cveId)!)
+    if (!opened) return null
+    const ids = new Set(opened.map(r => r.channelId))
+    const current = links.filter(l => ids.has(l.channelId))
+    return current.length ? current : null
+  }
   const note = (cveId: string) => {
     const move = byId.get(cveId)!
     return move.from === null ? `first EPSS score ${percentText(move.to)}` : `EPSS ${percentText(move.from)} to ${percentText(move.to)}`
