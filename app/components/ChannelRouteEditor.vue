@@ -50,7 +50,7 @@ function insert(name: string) {
 </script>
 
 <template>
-  <details class="border border-(--ui-border) bg-(--ui-bg-elevated)">
+  <details class="rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)">
     <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
       <span class="font-medium">{{ t('route.summary') }}</span>
       <span class="text-(--ui-text-muted)">{{ summary }}</span>

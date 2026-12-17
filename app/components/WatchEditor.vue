@@ -282,14 +282,21 @@ async function remove() {
   toast.add({ title: t('watch.deleted') })
   await navigateTo(localePath('/app'))
 }
+
+// Each part of the form is its own framed panel on the page fill, so the form reads as
+// a set of grouped fields instead of one long sheet.
+const panel = 'rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg-elevated) p-4 sm:p-6'
 </script>
 
 <template>
   <form
-    class="space-y-10"
+    class="space-y-6"
     @submit.prevent="save"
   >
-    <section class="grid items-start gap-4 sm:grid-cols-[1fr_auto]">
+    <section
+      class="grid items-start gap-4 sm:grid-cols-[1fr_auto]"
+      :class="panel"
+    >
       <UFormField
         :label="t('watch.name')"
         name="name"
@@ -321,7 +328,10 @@ async function remove() {
       </UFormField>
     </section>
 
-    <section aria-labelledby="rules-title">
+    <section
+      aria-labelledby="rules-title"
+      :class="panel"
+    >
       <h2
         id="rules-title"
         class="text-lg font-semibold"
@@ -358,7 +368,7 @@ async function remove() {
 
       <div
         v-if="suggestions.length"
-        class="mt-3 border border-(--ui-border) bg-(--ui-bg-elevated) p-3 text-sm"
+        class="mt-3 rounded-(--ui-radius) bg-(--ui-bg) p-3 text-sm"
         aria-live="polite"
       >
         <p class="font-medium">
@@ -466,7 +476,10 @@ async function remove() {
       </UButton>
     </section>
 
-    <section aria-labelledby="filters-title">
+    <section
+      aria-labelledby="filters-title"
+      :class="panel"
+    >
       <h2
         id="filters-title"
         class="text-lg font-semibold"
@@ -554,7 +567,10 @@ async function remove() {
       </div>
     </section>
 
-    <section aria-labelledby="triage-title">
+    <section
+      aria-labelledby="triage-title"
+      :class="panel"
+    >
       <h2
         id="triage-title"
         class="text-lg font-semibold"
@@ -578,7 +594,7 @@ async function remove() {
         </UFormField>
       </div>
 
-      <details class="mt-4 border border-(--ui-border) bg-(--ui-bg-elevated)">
+      <details class="mt-4 rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)">
         <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
           <span class="font-medium">{{ t('profile.title') }}</span>
           <span class="text-(--ui-text-muted)">{{ profileCount ? t('profile.countSet', { count: profileCount }) : t('profile.none') }}</span>
@@ -631,7 +647,10 @@ async function remove() {
       </details>
     </section>
 
-    <section aria-labelledby="delivery-title">
+    <section
+      aria-labelledby="delivery-title"
+      :class="panel"
+    >
       <h2
         id="delivery-title"
         class="text-lg font-semibold"
