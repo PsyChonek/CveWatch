@@ -17,6 +17,7 @@ const noFacts: ConditionFacts = {
   privilegesRequired: null,
   userInteraction: null,
   kind: null,
+  verdict: null,
   product: [],
 }
 
@@ -97,6 +98,8 @@ describe('evaluateCondition', () => {
       { field: 'epss', op: 'gte', value: 1 },
       { field: 'product', op: 'contains', value: 'nginx' },
       { field: 'product', op: 'notContains', value: 'nginx' },
+      { field: 'verdict', op: 'eq', value: 'relevant' },
+      { field: 'verdict', op: 'neq', value: 'not_relevant' },
     ]
     for (const c of ops) expect(evaluateCondition(c, noFacts), `${c.field} ${c.op}`).toBe(true)
   })
@@ -182,13 +185,39 @@ describe('conditionProblem and the zod schema', () => {
   })
 
   it('rejects unknown fields and ops and caps the list length', () => {
-    expect(conditionSchema.safeParse({ field: 'verdict', op: 'eq', value: 'relevant' }).success).toBe(false)
+    expect(conditionSchema.safeParse({ field: 'verdictish', op: 'eq', value: 'relevant' }).success).toBe(false)
     expect(conditionSchema.safeParse({ field: 'cvss', op: 'between', value: 5 }).success).toBe(false)
     expect(conditionsSchema.safeParse(Array.from({ length: 21 }, () => ({ field: 'kev', op: 'eq', value: true }))).success).toBe(false)
   })
 
   it('lists every field the schema accepts', () => {
-    expect([...conditionFields].sort()).toEqual(['attackComplexity', 'attackRequirements', 'attackVector', 'cvss', 'epss', 'kev', 'kind', 'privilegesRequired', 'product', 'severity', 'userInteraction'])
+    expect([...conditionFields].sort()).toEqual(['attackComplexity', 'attackRequirements', 'attackVector', 'cvss', 'epss', 'kev', 'kind', 'privilegesRequired', 'product', 'severity', 'userInteraction', 'verdict'])
+  })
+})
+
+describe('the verdict field', () => {
+  it('compares the verdict of a watch and fails open until one exists', () => {
+    const notRelevant: Condition = { field: 'verdict', op: 'neq', value: 'not_relevant' }
+    expect(evaluateCondition(notRelevant, facts({ verdict: 'not_relevant' }))).toBe(false)
+    expect(evaluateCondition(notRelevant, facts({ verdict: 'unsure' }))).toBe(true)
+    expect(evaluateCondition(notRelevant, noFacts)).toBe(true)
+    expect(evaluateCondition({ field: 'verdict', op: 'in', value: ['relevant', 'unsure'] }, facts({ verdict: 'unsure' }))).toBe(true)
+    expect(evaluateCondition({ field: 'verdict', op: 'present' }, noFacts)).toBe(false)
+  })
+
+  it('accepts the three verdicts and nothing else', () => {
+    for (const value of ['relevant', 'unsure', 'not_relevant']) {
+      expect(conditionSchema.safeParse({ field: 'verdict', op: 'eq', value }).success).toBe(true)
+    }
+    expect(conditionSchema.safeParse({ field: 'verdict', op: 'eq', value: 'maybe' }).success).toBe(false)
+    expect(conditionSchema.safeParse({ field: 'verdict', op: 'gte', value: 'relevant' }).success).toBe(false)
+  })
+
+  it('puts the verdict a caller computed into the facts of a CVE', () => {
+    expect(cveFacts(cve()).verdict).toBeNull()
+    expect(cveFacts(cve(), null, 'not_relevant').verdict).toBe('not_relevant')
+    // The cached base facts must not keep the last verdict.
+    expect(cveFacts(cve()).verdict).toBeNull()
   })
 })
 

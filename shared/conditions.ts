@@ -7,8 +7,9 @@ import type { MatchableCve, WatchFilters } from './types'
 // passes (fail open), so a CVE that lacks a vector or a score is never dropped by a
 // condition on it; only `present` and `missing` ask about the data itself.
 //
-// To add a field (phase 3 adds `verdict`): put it in `fieldSpecs`, add its fact to
-// `ConditionFacts` and fill it in `cveFacts`. Nothing else changes.
+// To add a field: put it in `fieldSpecs`, add its fact to `ConditionFacts` and fill it
+// in `cveFacts`. Nothing else changes. `verdict` is the one fact that belongs to a watch,
+// not to the CVE: cveFacts leaves it unknown unless the caller passes the watch's verdict.
 
 export const severities = ['none', 'low', 'medium', 'high', 'critical'] as const
 
@@ -20,6 +21,9 @@ const privileges = ['none', 'low', 'high'] as const
 const interactions = ['none', 'required'] as const
 const requirements = ['none', 'present'] as const
 export const alertKinds = ['cve', 'kev', 'release'] as const
+// What shared/verdict.ts decides for one watch. Unknown (no verdict yet) passes every condition.
+export const verdicts = ['relevant', 'unsure', 'not_relevant'] as const
+export type VerdictValue = typeof verdicts[number]
 
 export type FieldSpec
   = | { type: 'enum', values: readonly string[], ordered?: boolean }
@@ -40,6 +44,7 @@ export const fieldSpecs = {
   userInteraction: { type: 'enum', values: interactions },
   kind: { type: 'enum', values: alertKinds },
   product: { type: 'text' },
+  verdict: { type: 'enum', values: verdicts },
 } as const satisfies Record<string, FieldSpec>
 
 export type ConditionField = keyof typeof fieldSpecs
@@ -71,6 +76,8 @@ export interface ConditionFacts {
   kind: string | null
   // Lower-cased vendor and product names, one per affected entry, CPE and package.
   product: string[]
+  // The verdict of the watch being checked; null until one has been computed.
+  verdict: string | null
 }
 
 // Facts for a subject that has no CVE record behind it (a release alert).
@@ -86,6 +93,7 @@ export const noFacts: ConditionFacts = {
   userInteraction: null,
   kind: null,
   product: [],
+  verdict: null,
 }
 
 export function opsFor(spec: FieldSpec): readonly ConditionOp[] {
@@ -209,7 +217,8 @@ function productNames(cve: MatchableCve): string[] {
 const factsCache = new WeakMap<MatchableCve, ConditionFacts>()
 
 // `kind` is the alert kind; leave it out when the question is about the CVE alone.
-export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null): ConditionFacts {
+// `verdict` is the watch's verdict on this CVE, for routes that filter on it.
+export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null, verdict: VerdictValue | null = null): ConditionFacts {
   let facts = factsCache.get(cve)
   if (!facts) {
     const severity = cve.severity?.toLowerCase() ?? null
@@ -221,10 +230,11 @@ export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null)
       ...vectorFacts(cve.vector),
       kind: null,
       product: productNames(cve),
+      verdict: null,
     }
     factsCache.set(cve, facts)
   }
-  return kind === null ? facts : { ...facts, kind }
+  return kind === null && verdict === null ? facts : { ...facts, kind: kind ?? facts.kind, verdict: verdict ?? facts.verdict }
 }
 
 // A watch's filters as conditions, so watches and routes share one evaluator.

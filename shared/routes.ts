@@ -1,5 +1,5 @@
 import { conditionProblem, cveFacts, evaluateConditions, noFacts } from './conditions'
-import type { Condition } from './conditions'
+import type { Condition, VerdictValue } from './conditions'
 import type { MatchableCve } from './types'
 import { conditionsSchema } from './validation'
 
@@ -26,8 +26,10 @@ export function completeConditions(conditions: readonly Condition[]): Condition[
 }
 
 // What a route is checked against: a CVE (a new one, or one added to KEV) or a release.
+// `verdict` is the watch's verdict on the CVE once there is one; without it a condition on
+// the verdict passes.
 export type RouteSubject
-  = | { kind: 'cve' | 'kev', cve: MatchableCve }
+  = | { kind: 'cve' | 'kev', cve: MatchableCve, verdict?: VerdictValue | null }
     | { kind: 'release' }
 
 // A release has no CVE record, so conditions on CVE fields (severity, score, vector, ...)
@@ -38,5 +40,5 @@ export function routeAllows(conditions: readonly Condition[], subject: RouteSubj
   if (subject.kind === 'release') {
     return evaluateConditions(conditions.filter(c => c.field === 'kind'), { ...noFacts, kind: 'release' })
   }
-  return evaluateConditions(conditions, cveFacts(subject.cve, subject.kind))
+  return evaluateConditions(conditions, cveFacts(subject.cve, subject.kind, subject.verdict ?? null))
 }

@@ -42,6 +42,15 @@ describe('routeAllows', () => {
     expect(routeAllows(urgent, { kind: 'cve', cve: cve({ severity: null, vector: cvssColumns(null) }) })).toBe(true)
   })
 
+  it('routes on the verdict of the watch, and passes until one is computed', () => {
+    const skipNotRelevant: Condition[] = [{ field: 'verdict', op: 'neq', value: 'not_relevant' }]
+    expect(routeAllows(skipNotRelevant, { kind: 'cve', cve: cve(), verdict: 'not_relevant' })).toBe(false)
+    expect(routeAllows(skipNotRelevant, { kind: 'cve', cve: cve(), verdict: 'unsure' })).toBe(true)
+    expect(routeAllows(skipNotRelevant, { kind: 'cve', cve: cve(), verdict: null })).toBe(true)
+    expect(routeAllows(skipNotRelevant, { kind: 'cve', cve: cve() })).toBe(true)
+    expect(routeAllows([{ field: 'verdict', op: 'eq', value: 'relevant' }], { kind: 'kev', cve: cve(), verdict: 'unsure' })).toBe(false)
+  })
+
   it('tells a new CVE from a KEV addition with the kind field', () => {
     const kevOnly: Condition[] = [{ field: 'kind', op: 'eq', value: 'kev' }]
     expect(routeAllows(kevOnly, { kind: 'kev', cve: cve() })).toBe(true)
