@@ -110,7 +110,7 @@ function expired(expiresAt: string | null) {
 
     <section
       aria-labelledby="tokens-list"
-      class="mt-8"
+      class="form-panel mt-6"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2
@@ -135,12 +135,12 @@ function expired(expiresAt: string | null) {
       />
       <ul
         v-else-if="tokens"
-        class="mt-3 divide-y divide-(--ui-border) border-y border-(--ui-border)"
+        class="mt-3 divide-y divide-(--ui-border) border-t border-(--ui-border)"
       >
         <li
           v-for="item in tokens.items"
           :key="item.id"
-          class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3"
+          class="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 last:pb-0"
         >
           <div class="min-w-0 flex-1">
             <p class="font-medium">
@@ -187,7 +187,7 @@ function expired(expiresAt: string | null) {
 
     <section
       aria-labelledby="tokens-create"
-      class="mt-10 max-w-3xl"
+      class="form-panel mt-6"
     >
       <h2
         id="tokens-create"
@@ -285,7 +285,7 @@ function expired(expiresAt: string | null) {
 
     <section
       aria-labelledby="tokens-agent"
-      class="mt-10 max-w-3xl"
+      class="form-panel mt-6"
     >
       <h2
         id="tokens-agent"
@@ -302,7 +302,7 @@ function expired(expiresAt: string | null) {
             {{ t('tokens.agentUrl') }}
           </p>
           <div class="mt-1 flex flex-wrap items-center gap-2">
-            <code class="min-w-0 flex-1 rounded-md border border-(--ui-border) bg-(--ui-bg-elevated) px-2 py-1.5 font-mono text-xs break-all">{{ mcpUrl }}</code>
+            <code class="min-w-0 grow basis-full rounded-md sm:basis-0 border border-(--ui-border) bg-(--ui-bg) px-2 py-1.5 font-mono text-xs break-all">{{ mcpUrl }}</code>
             <UButton
               size="sm"
               color="neutral"
@@ -319,7 +319,7 @@ function expired(expiresAt: string | null) {
             {{ t('tokens.agentCommand') }}
           </p>
           <div class="mt-1 flex flex-wrap items-start gap-2">
-            <code class="min-w-0 flex-1 rounded-md border border-(--ui-border) bg-(--ui-bg-elevated) px-2 py-1.5 font-mono text-xs break-words">{{ claudeCommand }}</code>
+            <code class="min-w-0 grow basis-full rounded-md sm:basis-0 border border-(--ui-border) bg-(--ui-bg) px-2 py-1.5 font-mono text-xs break-words">{{ claudeCommand }}</code>
             <UButton
               size="sm"
               color="neutral"
