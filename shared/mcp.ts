@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { TokenScope } from './api-auth'
-import { conditionFields, fieldSpecs, verdicts } from './conditions'
+import { alertKinds, conditionFields, fieldSpecs, verdicts } from './conditions'
 import type { CallClass } from './entitlements'
 import type { InsightView } from './insight'
 import { feedMaxPage } from './paging'
@@ -57,6 +57,18 @@ const rulesInput = z.array(ruleSchema).min(1).max(100).describe([
 ].join(' '))
 
 // Every filter is optional for an agent; what it leaves out falls back to the default.
+// The condition language, shared by a watch's own conditions and its channel routes.
+const conditionLanguage = [
+  'Conditions are a list whose entries are {field, op, value} conditions or {match, conditions} groups, nested up to two levels;',
+  '`match` says how a list combines: "all" (and, the default), "any" (or) or "none" (not).',
+  `Fields: ${conditionFields.join(', ')}. severity is ${fieldSpecs.severity.values.join('|')}; epss is 0 to 1;`,
+  'text searches the title, description and product names for whole terms, like a keyword rule.',
+  'A condition on data the CVE lacks is unknown and never decides, so a missing score or vector never drops a CVE, in a "none" group either; only `present` and `missing` ask about the data itself.',
+  'Example, "on KEV or EPSS at least 10%, and not local": [{"match":"any","conditions":[{"field":"kev","op":"eq","value":true},{"field":"epss","op":"gte","value":0.1}]},{"field":"attackVector","op":"neq","value":"local"}].',
+].join(' ')
+
+const conditionHelp = `Route conditions decide which alerts reach that channel. ${conditionLanguage} Routes also take kind (${alertKinds.join('|')}) and verdict (${verdicts.join('|')}; unknown, so it passes, while a watch's aiTriage is off or its check has not run).`
+
 const filtersInput = filtersPatchSchema.optional().describe([
   'Narrow what a matching CVE needs to alert. Leave out what you do not need.',
   'minCvss (0 to 10), includeUnscored (default true: keep CVEs that have no score yet), kevOnly (only CISA KEV),',
@@ -67,6 +79,9 @@ const filtersInput = filtersPatchSchema.optional().describe([
   'notifyReleases (alert on new releases of repo rules, default true),',
   'networkOnly (remotely exploitable only), noPrivileges (no login needed), noUserInteraction.',
   'Apart from includeUnscored and includeUnscoredEpss, a CVE that lacks the data a filter needs passes it.',
+  'conditions and match: the watch\'s own conditions, on top of the fixed filters, for what they cannot say ("KEV or EPSS at least 10%", "not local", "text contains admin console").',
+  `${conditionLanguage} kind and verdict are for routes only. kevBypass does not apply to these, and they never apply to release alerts.`,
+  'An EPSS rise past an `epss` gte condition here alerts like a rise past minEpss. Given conditions replace the stored ones; an empty list removes them.',
 ].join(' '))
 
 const cveFilterFields = {
@@ -86,8 +101,6 @@ const cveFilterFields = {
   sort: cveSearchSchema.shape.sort.describe('Order of the results. Default: relevance when q is given, otherwise newest first.'),
   page: z.number().int().min(1).max(feedMaxPage).default(1).describe('Page number, 50 results a page.'),
 }
-
-const conditionHelp = `Route conditions (by default all must hold for an alert to reach that channel; set \`match\` to "any" when one is enough; fields: ${conditionFields.join(', ')}; severity is ${fieldSpecs.severity.values.join('|')}; verdict is ${verdicts.join('|')} and is unknown, so it passes, while a watch's aiTriage is off or its check has not run).`
 
 const profileInput = profilePatchSchema.optional().describe([
   'Facts about the stack that the relevance check reads, for example {"internet_facing":true,"untrusted_shell_access":false,"modules":["saml"]}.',
@@ -256,7 +269,7 @@ export const mcpTools = {
       filters: filtersInput,
       mode: watchInputSchema.shape.mode.optional().describe('"instant" sends each alert at once, "daily" sends one digest. Default instant.'),
       digestHour: watchInputSchema.shape.digestHour.optional().describe('UTC hour (0 to 23) of the daily digest. Default 7.'),
-      channels: z.array(channelRouteSchema).max(20).optional().describe('The channels this watch alerts, with an optional route per channel: `conditions`, `match` ("all" by default, or "any") and a `template`. Leave out to keep the current ones; an empty list unlinks all.'),
+      channels: z.array(channelRouteSchema).max(20).optional().describe('The channels this watch alerts, with an optional route per channel: `conditions` (with groups), `match` ("all" by default, "any" or "none") and a `template`. Leave out to keep the current ones; an empty list unlinks all.'),
       profile: profileInput,
       aiTriage: aiTriageSchema.optional().describe(`What happens to an alert judged not relevant: ${aiTriageModes.map(mode => `"${mode}" (${aiTriageInfo[mode]})`).join(' ')} Default "label" on a new watch; left out keeps the current mode.`),
     }),

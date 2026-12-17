@@ -337,3 +337,47 @@ describe('matchRelease', () => {
     expect(matchRelease([{ type: 'keyword', value: 'keycloak' }], defaultFilters, release).matched).toBe(false)
   })
 })
+
+describe('a watch\'s own conditions', () => {
+  const rules: WatchRule[] = [{ type: 'keyword', value: 'keycloak' }]
+  const record = (over: Partial<MatchableCve>): MatchableCve => ({
+    id: 'CVE-2026-0002',
+    title: 'Keycloak admin console flaw',
+    description: 'The admin console allows privilege escalation.',
+    haystack: 'keycloak admin console flaw \n the admin console allows privilege escalation',
+    affected: [],
+    cpes: [],
+    packages: [],
+    references: [],
+    cvssScore: 6.5,
+    severity: 'MEDIUM',
+    vector: cvssColumns('CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N'),
+    epss: 0.02,
+    kevAddedAt: null,
+    ...over,
+  })
+  // "10% EPSS or actively exploited", written as conditions instead of filters.
+  const exploited = { ...defaultFilters, conditions: [{ field: 'epss' as const, op: 'gte' as const, value: 0.1 }, { field: 'kev' as const, op: 'eq' as const, value: true }], match: 'any' as const }
+
+  it('alerts when one branch of an "or" holds', () => {
+    expect(matchCve(rules, exploited, record({})).matched).toBe(false)
+    expect(matchCve(rules, exploited, record({ epss: 0.2 })).matched).toBe(true)
+    expect(matchCve(rules, exploited, record({ kevAddedAt: new Date() })).matched).toBe(true)
+  })
+
+  it('narrows a noisy keyword with a text condition', () => {
+    const narrowed = { ...defaultFilters, conditions: [{ field: 'text' as const, op: 'contains' as const, value: 'admin console' }] }
+    expect(matchCve(rules, narrowed, record({})).matched).toBe(true)
+    expect(matchCve(rules, narrowed, record({ haystack: 'keycloak token leak' })).matched).toBe(false)
+  })
+
+  it('drops stored conditions that no longer validate, so the watch still alerts', () => {
+    const broken = { ...defaultFilters, conditions: [{ field: 'verdict', op: 'eq', value: 'relevant' }] } as unknown as WatchFilters
+    expect(matchCve(rules, broken, record({})).matched).toBe(true)
+  })
+
+  it('leaves release alerts alone', () => {
+    const release = { repo: 'keycloak/keycloak', tag: '26.0.1', name: null, body: '', publishedAt: new Date() } as unknown as Parameters<typeof matchRelease>[2]
+    expect(matchRelease([{ type: 'repo', value: 'keycloak/keycloak' }], exploited, release).matched).toBe(true)
+  })
+})

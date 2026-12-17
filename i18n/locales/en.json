@@ -455,16 +455,16 @@
   "route": {
     "summary": "Route and message",
     "summaryAll": "All alerts, default text",
-    "summaryConditions": "Conditions: {count}",
-    "summaryConditionsAny": "Any of {count} conditions",
+    "summaryConditions": {
+      "all": "Conditions: {count}",
+      "any": "Any of {count} conditions",
+      "none": "None of {count} conditions"
+    },
     "summaryText": "Custom text",
     "summaryChannelText": "Channel's default text",
     "conditionsTitle": "Only send alerts that match",
-    "conditionsHelp": "Leave empty to send everything this watch finds. By default all conditions must hold; with two or more you can accept any one instead. A CVE that lacks the data passes. Release alerts follow only the alert kind.",
+    "conditionsHelp": "Leave empty to send everything this watch finds. Add a group to mix \"and\", \"or\" and \"not\". A condition on data the CVE lacks never blocks it. Release alerts follow only the alert kind.",
     "matchLabel": "Send when",
-    "matchAll": "All conditions hold",
-    "matchAny": "Any one condition holds",
-    "matchHelp": "A single matching condition is enough. A condition that cannot be checked counts as met.",
     "verdictOffHint": "The relevance check is off for this watch, so a verdict condition always passes. Turn the check on in the Relevance check section.",
     "addCondition": "Add condition",
     "removeCondition": "Remove condition",
@@ -516,6 +516,7 @@
     "opLabel": "Comparison",
     "valueLabel": "Value",
     "productPlaceholder": "Vendor or product, for example keycloak",
+    "textPlaceholder": "Term in the title or description, for example admin console",
     "yes": "Yes",
     "no": "No",
     "field": {
@@ -530,7 +531,8 @@
       "userInteraction": "User interaction",
       "kind": "Alert kind",
       "product": "Affected product",
-      "verdict": "Relevance verdict"
+      "verdict": "Relevance verdict",
+      "text": "Text"
     },
     "op": {
       "eq": "is",
@@ -580,7 +582,17 @@
         "unsure": "Unsure",
         "not_relevant": "Not relevant"
       }
-    }
+    },
+    "matchLabel": "Conditions combine",
+    "match": {
+      "all": "All of these hold",
+      "any": "At least one holds",
+      "none": "None of these hold"
+    },
+    "groupMatchLabel": "How this group combines",
+    "groupLabel": "Conditions in the group",
+    "addGroup": "Add group",
+    "removeGroup": "Remove group"
   },
   "rule": {
     "type": "Rule type",
@@ -629,7 +641,10 @@
     "notifyKev": "Alert when CISA marks a match as exploited",
     "notifyKevHelp": "Also for older CVEs you have already seen.",
     "notifyReleases": "Alert on new releases of watched repos",
-    "notifyReleasesHelp": "Security fixes often ship before the CVE is published."
+    "notifyReleasesHelp": "Security fixes often ship before the CVE is published.",
+    "conditionsTitle": "Conditions",
+    "matchLabel": "Alert when",
+    "conditionsHelp": "For what the filters above cannot say, for example \"on the KEV list or EPSS at least 10%\", or \"text contains admin console\". A condition on data the CVE lacks never blocks it. Release alerts ignore these conditions."
   },
   "channel": {
     "title": "Channels",

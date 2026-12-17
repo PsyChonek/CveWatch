@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import type { Condition, ConditionMatch } from '~~/shared/conditions'
+import { conditionLeaves } from '~~/shared/conditions'
+import type { ConditionMatch, ConditionNode } from '~~/shared/conditions'
 import { completeConditions } from '~~/shared/routes'
 import type { ChannelType } from '~~/shared/types'
 
 // The optional part of a watch's channel link: which alerts go to this channel and how
 // its message reads. Closed by default, so a simple watch stays simple.
 export interface RouteDraft {
-  conditions: Condition[]
-  // "all" (the default) or "any"; only offered with two or more conditions.
+  conditions: ConditionNode[]
+  // How the top list combines: "all" (the default), "any" or "none".
   match: ConditionMatch
   template: string
 }
@@ -18,18 +19,9 @@ const draft = defineModel<RouteDraft>({ required: true })
 // while this watch has none of its own.
 const props = defineProps<{ channelId?: string, channelType: ChannelType, triageOff?: boolean, channelTemplate?: string | null }>()
 const { t } = useI18n()
-const id = useId()
 
-const conditionCount = computed(() => completeConditions(draft.value.conditions).length)
-const matchItems = computed(() => [
-  { value: 'all' as const, label: t('route.matchAll') },
-  { value: 'any' as const, label: t('route.matchAny') },
-])
-const verdictIgnored = computed(() => props.triageOff === true && completeConditions(draft.value.conditions).some(c => c.field === 'verdict'))
-
-function setMatch(match: ConditionMatch) {
-  draft.value = { ...draft.value, match }
-}
+const leaves = computed(() => conditionLeaves(completeConditions(draft.value.conditions)))
+const verdictIgnored = computed(() => props.triageOff === true && leaves.value.some(c => c.field === 'verdict'))
 
 const template = computed({
   get: () => draft.value.template,
@@ -38,8 +30,8 @@ const template = computed({
 
 const summary = computed(() => {
   const parts: string[] = []
-  const count = conditionCount.value
-  if (count) parts.push(t(count > 1 && draft.value.match === 'any' ? 'route.summaryConditionsAny' : 'route.summaryConditions', { count }))
+  const count = leaves.value.length
+  if (count) parts.push(t(`route.summaryConditions.${draft.value.match}`, { count }))
   if (draft.value.template.trim()) parts.push(t('route.summaryText'))
   else if (props.channelTemplate?.trim()) parts.push(t('route.summaryChannelText'))
   return parts.length ? parts.join(', ') : t('route.summaryAll')
@@ -59,26 +51,14 @@ const summary = computed(() => {
         </h3>
         <ConditionRows
           v-model="draft.conditions"
+          v-model:match="draft.match"
           class="mt-2"
           :label="t('route.conditionsTitle')"
+          :match-label="t('route.matchLabel')"
         />
         <p class="mt-2 text-sm text-(--ui-text-muted)">
           {{ t('route.conditionsHelp') }}
         </p>
-        <UFormField
-          v-if="conditionCount > 1"
-          :label="t('route.matchLabel')"
-          :name="`${id}-match`"
-          :help="t('route.matchHelp')"
-          class="mt-3 max-w-sm"
-        >
-          <USelect
-            :model-value="draft.match"
-            :items="matchItems"
-            class="w-full"
-            @update:model-value="(v: ConditionMatch) => setMatch(v)"
-          />
-        </UFormField>
         <UAlert
           v-if="verdictIgnored"
           class="mt-3"

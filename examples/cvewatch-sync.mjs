@@ -19,7 +19,8 @@
 //   ignore      package names to skip; a trailing "/" skips a whole scope ("@acme/")
 //   extraRules  rules added as they are, for infrastructure (keyword, product, repo)
 //   profile     exposure facts. null forgets a fact, facts left out keep their value
-//   filters     partial watch filters, for example { "minCvss": 7 }
+//   filters     partial watch filters, for example { "minCvss": 7 }, or conditions with
+//               groups: { "conditions": [{ "match": "any", "conditions": [...] }] }
 //   aiTriage    off | label | downgrade | suppress. Left out keeps the watch's mode
 //   channels    channel ids. Left out keeps the watch's current links
 //
@@ -37,7 +38,7 @@ const keyPattern = /^[a-z0-9][a-z0-9:._-]{0,63}$/
 const knownLockfiles = ['package-lock.json', 'pnpm-lock.yaml', 'go.mod', 'requirements.txt']
 
 // The filters a watch body must hold in full; the vector filters default to false,
-// kevBypass and includeUnscoredEpss to true.
+// kevBypass and includeUnscoredEpss to true, the watch's own conditions to none.
 const defaultFilters = {
   minCvss: null,
   includeUnscored: true,
@@ -51,6 +52,8 @@ const defaultFilters = {
   noUserInteraction: false,
   kevBypass: true,
   includeUnscoredEpss: true,
+  conditions: [],
+  match: 'all',
 }
 
 function fail(message, code = 1) {

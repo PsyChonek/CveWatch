@@ -455,16 +455,16 @@
   "route": {
     "summary": "Směrování a text zprávy",
     "summaryAll": "Všechna upozornění, výchozí text",
-    "summaryConditions": "Podmínky: {count}",
-    "summaryConditionsAny": "Kterákoli z {count} podmínek",
+    "summaryConditions": {
+      "all": "Podmínky: {count}",
+      "any": "Kterákoli z {count} podmínek",
+      "none": "Žádná z {count} podmínek"
+    },
     "summaryText": "Vlastní text",
     "summaryChannelText": "Výchozí text kanálu",
     "conditionsTitle": "Posílat jen upozornění, která splňují",
-    "conditionsHelp": "Nechte prázdné a dorazí vše, co sledování najde. Ve výchozím stavu musí platit všechny podmínky; při dvou a více můžete zvolit, že stačí kterákoli. CVE bez daného údaje projde. U vydání se posuzuje jen druh upozornění.",
+    "conditionsHelp": "Nechte prázdné a dorazí vše, co sledování najde. Skupinou zkombinujete „a“, „nebo“ i „ne“. Podmínka na údaj, který CVE nemá, ho nikdy nezastaví. U vydání se posuzuje jen druh upozornění.",
     "matchLabel": "Poslat, když",
-    "matchAll": "platí všechny podmínky",
-    "matchAny": "platí kterákoli podmínka",
-    "matchHelp": "Stačí jedna splněná podmínka. Podmínka, kterou nejde ověřit, se bere jako splněná.",
     "verdictOffHint": "U tohoto sledování je kontrola relevance vypnutá, takže podmínka na verdikt vždy projde. Zapněte ji v sekci Kontrola relevance.",
     "addCondition": "Přidat podmínku",
     "removeCondition": "Odebrat podmínku",
@@ -516,6 +516,7 @@
     "opLabel": "Porovnání",
     "valueLabel": "Hodnota",
     "productPlaceholder": "Výrobce nebo produkt, například keycloak",
+    "textPlaceholder": "Výraz v názvu nebo popisu, například admin console",
     "yes": "Ano",
     "no": "Ne",
     "field": {
@@ -530,7 +531,8 @@
       "userInteraction": "Zásah uživatele",
       "kind": "Druh upozornění",
       "product": "Dotčený produkt",
-      "verdict": "Verdikt relevance"
+      "verdict": "Verdikt relevance",
+      "text": "Text"
     },
     "op": {
       "eq": "je",
@@ -580,7 +582,17 @@
         "unsure": "Nejisté",
         "not_relevant": "Nerelevantní"
       }
-    }
+    },
+    "matchLabel": "Podmínky se vyhodnotí",
+    "match": {
+      "all": "Platí všechny",
+      "any": "Platí aspoň jedna",
+      "none": "Neplatí žádná"
+    },
+    "groupMatchLabel": "Jak se skupina vyhodnotí",
+    "groupLabel": "Podmínky ve skupině",
+    "addGroup": "Přidat skupinu",
+    "removeGroup": "Odebrat skupinu"
   },
   "rule": {
     "type": "Typ pravidla",
@@ -629,7 +641,10 @@
     "notifyKev": "Upozornit, když CISA označí shodu jako zneužívanou",
     "notifyKevHelp": "I u starších CVE, které už znáte.",
     "notifyReleases": "Upozornit na nové releasy sledovaných repozitářů",
-    "notifyReleasesHelp": "Bezpečnostní opravy často vyjdou dřív než samotné CVE."
+    "notifyReleasesHelp": "Bezpečnostní opravy často vyjdou dřív než samotné CVE.",
+    "conditionsTitle": "Podmínky",
+    "matchLabel": "Upozornit, když",
+    "conditionsHelp": "Na to, co filtry výše neumí, například „na seznamu KEV nebo EPSS aspoň 10 %“ nebo „text obsahuje admin console“. Podmínka na údaj, který CVE nemá, ho nikdy nezastaví. U vydání se tyto podmínky nepoužijí."
   },
   "channel": {
     "title": "Kanály",

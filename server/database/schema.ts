@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
-import type { Condition, ConditionMatch, VerdictValue } from '../../shared/conditions'
+import type { ConditionMatch, ConditionNode, VerdictValue } from '../../shared/conditions'
 import { cveChangeFields } from '../../shared/cve-changes'
 import type { InsightFields } from '../../shared/insight'
 import type { WatchProfile } from '../../shared/profile'
@@ -138,10 +138,10 @@ export const watches = pgTable('watches', {
 export const watchChannels = pgTable('watch_channels', {
   watchId: uuid('watch_id').notNull().references(() => watches.id, { onDelete: 'cascade' }),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
-  // Route: which of the watch's alerts this channel gets (ANDed, see shared/conditions.ts).
+  // Route: which of the watch's alerts this channel gets (conditions and groups, see shared/conditions.ts).
   // Empty sends everything. A list that fails validation also sends everything.
-  conditions: jsonb('conditions').$type<Condition[]>().notNull().default([]),
-  // "all": every condition has to hold. "any": one is enough.
+  conditions: jsonb('conditions').$type<ConditionNode[]>().notNull().default([]),
+  // "all": every entry has to hold. "any": one is enough. "none": none may hold.
   match: text('match').$type<ConditionMatch>().notNull().default('all'),
   // Text body with {{placeholders}} (shared/template.ts). Null uses the built-in text.
   template: text('template'),

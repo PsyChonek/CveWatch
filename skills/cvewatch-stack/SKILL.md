@@ -67,7 +67,7 @@ One watch per deployable service, plus one per distinct infrastructure layer whe
 - `name`: readable, at most 80 characters, for example `Shop api`. Keys and names carry repo and service names. Show them to the user and let them pick neutral ones if a name is confidential.
 - `rules`: `package` rules with exact versions where the lockfile has them, `product` or `keyword` rules for infrastructure. See [inventory.md](inventory.md) for the choice.
 - `profile`: only the facts you have evidence for.
-- `filters`: leave them out. The defaults are right to start with. Add `minCvss`, `networkOnly` or similar only after the preview shows too much noise. `minEpss` here is a probability from 0 to 1. A CVE on the CISA KEV list skips `minCvss` and `minEpss` by default (`kevBypass`), so "EPSS at least 10% or actively exploited" is just `minEpss: 0.1`. New CVEs have no EPSS for about a day and pass `minEpss` unscored; set `includeUnscoredEpss: false` to wait for the first score instead.
+- `filters`: leave them out. The defaults are right to start with. Add `minCvss`, `networkOnly` or similar only after the preview shows too much noise. `minEpss` here is a probability from 0 to 1. A CVE on the CISA KEV list skips `minCvss` and `minEpss` by default (`kevBypass`), so "EPSS at least 10% or actively exploited" is just `minEpss: 0.1`. New CVEs have no EPSS for about a day and pass `minEpss` unscored; set `includeUnscoredEpss: false` to wait for the first score instead. For what the fixed filters cannot say, `filters.conditions` takes condition groups with `match` all, any or none (the tool description has the fields and an example); use them only when the user asks for such logic or the preview shows a need.
 - `aiTriage`: `label` on a new watch. Leave it out on an existing one so the user's choice stays. Do not propose `downgrade` or `suppress` on your own. Explain that `label` delivers every alert at once and only attaches the verdict, and that the profile facts start to matter when the user later picks `downgrade` or `suppress`.
 - `mode`: `instant`, unless the user asks for a digest.
 - `channels`: ask which of the user's channels (from `list_channels`) should get it. With none yet, leave `channels` out. The watch still records alerts in the web app, and the user can link a channel there.
@@ -106,7 +106,7 @@ A good watch alerts a few times a week, while dozens a day is noise. Tune in thi
 1. A rule matches the wrong product (a name collision): add a vendor, or switch a `keyword` to a `product` or `package` rule. `keywords` in the preview shows the vendors per keyword and the product rule to switch to.
 2. Add exact `versions` where you have them.
 3. Drop low-value rules.
-4. Add filters: `minCvss` (4 or 7), `networkOnly` for internet-facing services, `minEpss`, `exclude` terms for collisions.
+4. Add filters: `minCvss` (4 or 7), `networkOnly` for internet-facing services, `minEpss`, `exclude` terms for collisions. A noisy keyword that cannot become a product rule can be narrowed with a `text` condition in `filters.conditions` (for example `keycloak` plus text contains `admin console`).
 5. Move library-heavy watches to `mode: daily`.
 
 ## Step 7: diff and approval

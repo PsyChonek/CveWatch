@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { tokenScopes } from './api-auth'
-import { conditionFields, conditionMatches, conditionOps, conditionProblem } from './conditions'
+import { conditionFields, conditionMatches, conditionOps, conditionProblem, conditionTreeProblem, maxConditionEntries, watchConditionLimits } from './conditions'
+import type { ConditionNode, ConditionTreeLimits } from './conditions'
 import { feedMaxPage } from './paging'
 import { plans } from './entitlements'
 import { cveSorts } from './cve-filters'
@@ -37,7 +38,42 @@ export const conditionSchema = z.object({
   const problem = conditionProblem(c)
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['value'] })
 })
-export const conditionsSchema = z.array(conditionSchema).max(20)
+
+// A condition or a group. Groups have `conditions`, conditions have `field`; a refused
+// entry reports the errors of the shape it has, not zod's bare "Invalid input".
+function nodeSchema<G extends z.ZodType>(group: G) {
+  return z.union([conditionSchema, group], {
+    error: (issue) => {
+      const input = issue.input
+      const isGroup = Boolean(input && typeof input === 'object' && 'conditions' in input)
+      const first = (issue as { errors?: { path: PropertyKey[], message: string }[][] }).errors?.[isGroup ? 1 : 0]?.[0]
+      if (!first) return undefined
+      const at = first.path.map(String).join('.')
+      if (!at) return first.message
+      // A group inside a group already put its own path in front of its message.
+      return /^[\w.]+: /.test(first.message) ? `${at}.${first.message}` : `${at}: ${first.message}`
+    },
+  })
+}
+
+const matchSchema = z.enum(conditionMatches)
+  .describe('How the entries combine: "all" must hold (and), "any" is enough (or), "none" may hold (not).')
+// Spelled out per level instead of recursive, so the JSON Schema of OpenAPI and MCP has no cycles.
+const innerGroupSchema = z.object({ match: matchSchema, conditions: z.array(conditionSchema).max(maxConditionEntries) })
+const groupSchema = z.object({ match: matchSchema, conditions: z.array(nodeSchema(innerGroupSchema)).max(maxConditionEntries) })
+
+function treeSchema(limits: ConditionTreeLimits = {}) {
+  return z.array(nodeSchema(groupSchema)).max(maxConditionEntries).superRefine((nodes, ctx) => {
+    const problem = conditionTreeProblem(nodes as ConditionNode[], limits)
+    if (problem) ctx.addIssue({ code: 'custom', message: problem })
+  })
+}
+
+// Conditions with groups nested up to two levels: a list whose entries are conditions or
+// `{ match, conditions }` groups. Used by channel routes.
+export const conditionsSchema = treeSchema()
+// A watch's own conditions: the same, without the per-alert fields (kind, verdict).
+export const watchConditionsSchema = treeSchema(watchConditionLimits)
 
 // Blank means no template. A placeholder or section we do not know is a typo, and an
 // unclosed section would swallow text, so say so on save.
@@ -53,7 +89,7 @@ export const templateSchema = z.string().trim().max(maxTemplateLength)
 export const channelRouteSchema = z.object({
   channelId: z.uuid(),
   conditions: conditionsSchema.default([]),
-  // "all" (default): every condition has to hold. "any": one is enough.
+  // "all" (default): every condition has to hold. "any": one is enough. "none": none may.
   match: z.enum(conditionMatches).default('all'),
   template: templateSchema,
 })
@@ -72,6 +108,8 @@ export const filtersSchema = z.object({
   noUserInteraction: z.boolean().default(false),
   kevBypass: z.boolean().default(true),
   includeUnscoredEpss: z.boolean().default(true),
+  conditions: watchConditionsSchema.default([]),
+  match: z.enum(conditionMatches).default('all'),
 })
 
 // The filters with every key optional and no default, for a patch: z.partial() keeps the

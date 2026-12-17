@@ -2,10 +2,13 @@ import type { CvssColumns } from './cvss'
 import { containsTerm, normalizeText, parseCpe } from './text'
 import type { MatchableCve, WatchFilters } from './types'
 
-// One engine for "does this CVE pass these checks": watch filters today, channel
-// routes and anything an agent proposes later. A condition list is ANDed. Missing data
-// passes (fail open), so a CVE that lacks a vector or a score is never dropped by a
-// condition on it; only `present` and `missing` ask about the data itself.
+// One engine for "does this CVE pass these checks": watch filters and conditions, channel
+// routes and anything an agent proposes later. A list combines its entries with `match`
+// (all, any or none) and an entry is a condition or a group with a list of its own, so
+// "(KEV or EPSS at least 10%) and not local" is one list. Missing data passes (fail open):
+// a condition that cannot be judged is "unknown", and only a definite "no" at the top
+// drops a CVE, so a CVE that lacks a vector or a score is never dropped by a condition on
+// it, inside a "none" group too. Only `present` and `missing` ask about the data itself.
 //
 // To add a field: put it in `fieldSpecs`, add its fact to `ConditionFacts` and fill it
 // in `cveFacts`. Nothing else changes. `verdict` is the one fact that belongs to a watch,
@@ -44,6 +47,8 @@ export const fieldSpecs = {
   userInteraction: { type: 'enum', values: interactions },
   kind: { type: 'enum', values: alertKinds },
   product: { type: 'text' },
+  // Whole-term search over the title, description and product names, like a keyword rule.
+  text: { type: 'text' },
   verdict: { type: 'enum', values: verdicts },
 } as const satisfies Record<string, FieldSpec>
 
@@ -62,6 +67,38 @@ export interface Condition {
   value?: ConditionValue
 }
 
+// How the entries of a list combine: every one has to hold ("all", the default and what
+// the fixed watch filters use), one is enough ("any") or none may hold ("none", for "not").
+export const conditionMatches = ['all', 'any', 'none'] as const
+export type ConditionMatch = typeof conditionMatches[number]
+
+// A nested list. An empty group is skipped, so a half-built editor never changes the result.
+export interface ConditionGroup {
+  match: ConditionMatch
+  conditions: ConditionNode[]
+}
+
+export type ConditionNode = Condition | ConditionGroup
+
+export function isConditionGroup(node: ConditionNode): node is ConditionGroup {
+  return 'conditions' in node
+}
+
+// The top list counts as level 1, so groups nest two deep. Enough for "(A or (B and C))
+// and D", and still something a person can read in the editor.
+export const maxConditionDepth = 3
+export const maxConditionEntries = 20
+export const maxConditionLeaves = 40
+
+// Every condition of a tree, groups flattened. `skipNegated` leaves out the ones under a
+// "none" group, where a condition holding counts against the list.
+export function conditionLeaves(nodes: readonly ConditionNode[], skipNegated = false): Condition[] {
+  return nodes.flatMap((node) => {
+    if (!isConditionGroup(node)) return [node]
+    return skipNegated && node.match === 'none' ? [] : conditionLeaves(node.conditions, skipNegated)
+  })
+}
+
 // What a condition is checked against. Null (or an empty list) means unknown.
 export interface ConditionFacts {
   severity: string | null
@@ -76,6 +113,8 @@ export interface ConditionFacts {
   kind: string | null
   // Lower-cased vendor and product names, one per affected entry, CPE and package.
   product: string[]
+  // The normalized title, description and product names, as one entry.
+  text: string[]
   // The verdict of the watch being checked; null until one has been computed.
   verdict: string | null
 }
@@ -93,6 +132,7 @@ export const noFacts: ConditionFacts = {
   userInteraction: null,
   kind: null,
   product: [],
+  text: [],
   verdict: null,
 }
 
@@ -117,6 +157,7 @@ function scalarProblem(spec: FieldSpec, value: unknown): string | null {
 }
 
 // Why a condition is not allowed, or null when it is. Used by the zod schema.
+// Rules for a whole tree (nesting, size, fields a place does not allow) are in conditionTreeProblem.
 export function conditionProblem(c: { field: ConditionField, op: ConditionOp, value?: unknown }): string | null {
   const spec: FieldSpec = fieldSpecs[c.field]
   if (!opsFor(spec).includes(c.op)) return `${c.field} does not support ${c.op}`
@@ -139,51 +180,128 @@ function compareFact(spec: FieldSpec, fact: string | number, value: unknown): nu
   return null
 }
 
-export function evaluateCondition(c: Condition, facts: ConditionFacts): boolean {
+// What one condition says about the facts. "unknown" is missing data, or a condition that
+// cannot be compared; it never counts as a "no".
+export type ConditionState = 'yes' | 'no' | 'unknown'
+
+const state = (holds: boolean): ConditionState => (holds ? 'yes' : 'no')
+
+export function conditionState(c: Condition, facts: ConditionFacts): ConditionState {
   const spec: FieldSpec = fieldSpecs[c.field]
   const fact = facts[c.field]
   const noData = fact === null || (Array.isArray(fact) && fact.length === 0)
-  if (c.op === 'present') return !noData
-  if (c.op === 'missing') return noData
-  if (noData) return true
+  if (c.op === 'present') return state(!noData)
+  if (c.op === 'missing') return state(noData)
+  if (noData) return 'unknown'
   // A stored condition that no longer fits its field (a value type that changed, an
-  // op that was removed) must not silence alerts, so it passes too.
-  if (conditionProblem(c)) return true
+  // op that was removed) must not silence alerts, so it is unknown too.
+  if (conditionProblem(c)) return 'unknown'
 
   switch (c.op) {
-    case 'eq': return fact === c.value
-    case 'neq': return fact !== c.value
-    case 'in': return (c.value as string[]).includes(fact as string)
-    case 'notIn': return !(c.value as string[]).includes(fact as string)
-    case 'gte': {
-      const order = compareFact(spec, fact as string | number, c.value)
-      return order === null || order >= 0
-    }
+    case 'eq': return state(fact === c.value)
+    case 'neq': return state(fact !== c.value)
+    case 'in': return state((c.value as string[]).includes(fact as string))
+    case 'notIn': return state(!(c.value as string[]).includes(fact as string))
+    case 'gte':
     case 'lte': {
       const order = compareFact(spec, fact as string | number, c.value)
-      return order === null || order <= 0
+      if (order === null) return 'unknown'
+      return state(c.op === 'gte' ? order >= 0 : order <= 0)
     }
-    case 'contains': return (fact as string[]).some(name => containsTerm(name, c.value as string))
-    case 'notContains': return !(fact as string[]).some(name => containsTerm(name, c.value as string))
-    default: return true
+    case 'contains': return state((fact as string[]).some(name => containsTerm(name, c.value as string)))
+    case 'notContains': return state(!(fact as string[]).some(name => containsTerm(name, c.value as string)))
+    default: return 'unknown'
   }
 }
 
-// How a list of conditions combines: every one has to hold ("all", the default and what
-// watch filters use) or one is enough ("any", for channel routes). An empty list lets
-// everything through either way. Missing data still passes each condition, so "any" also
-// passes when one of its conditions cannot be judged.
-export const conditionMatches = ['all', 'any'] as const
-export type ConditionMatch = typeof conditionMatches[number]
-
-export function evaluateConditions(conditions: readonly Condition[], facts: ConditionFacts, match: ConditionMatch = 'all'): boolean {
-  if (!conditions.length) return true
-  return match === 'any' ? conditions.some(c => evaluateCondition(c, facts)) : conditions.every(c => evaluateCondition(c, facts))
+// Whether one condition lets the CVE through on its own: anything but a definite "no".
+export function evaluateCondition(c: Condition, facts: ConditionFacts): boolean {
+  return conditionState(c, facts) !== 'no'
 }
 
-// The first condition that fails, to say why something was dropped.
-export function failedCondition(conditions: readonly Condition[], facts: ConditionFacts): Condition | null {
-  return conditions.find(c => !evaluateCondition(c, facts)) ?? null
+// Three-valued: "all" is no as soon as one entry is no, "any" is yes as soon as one is yes,
+// "none" is "any" turned around. Unknown stays unknown otherwise, so it never decides.
+export function combineStates(match: ConditionMatch, states: readonly ConditionState[]): ConditionState {
+  if (match === 'all') {
+    if (states.includes('no')) return 'no'
+    return states.includes('unknown') ? 'unknown' : 'yes'
+  }
+  const any: ConditionState = states.includes('yes') ? 'yes' : (states.includes('unknown') ? 'unknown' : 'no')
+  if (match === 'any') return any
+  return any === 'yes' ? 'no' : (any === 'no' ? 'yes' : 'unknown')
+}
+
+// The state of a list, or null when it has nothing to judge (empty, or only empty groups).
+// `leaf` answers for one condition, so routes can treat fields that do not apply as unknown.
+export function listState(nodes: readonly ConditionNode[], match: ConditionMatch, leaf: (c: Condition) => ConditionState): ConditionState | null {
+  const states: ConditionState[] = []
+  for (const node of nodes) {
+    const s = isConditionGroup(node) ? listState(node.conditions, node.match, leaf) : leaf(node)
+    if (s !== null) states.push(s)
+  }
+  return states.length ? combineStates(match, states) : null
+}
+
+// Whether a list lets the CVE through: anything but a definite "no". An empty list passes.
+export function evaluateConditions(nodes: readonly ConditionNode[], facts: ConditionFacts, match: ConditionMatch = 'all'): boolean {
+  return listState(nodes, match, c => conditionState(c, facts)) !== 'no'
+}
+
+// The first top-level entry that fails an "all" list, to say why something was dropped.
+export function failedCondition(nodes: readonly ConditionNode[], facts: ConditionFacts): ConditionNode | null {
+  const leaf = (c: Condition) => conditionState(c, facts)
+  return nodes.find(node => (isConditionGroup(node) ? listState(node.conditions, node.match, leaf) : leaf(node)) === 'no') ?? null
+}
+
+export interface ConditionTreeLimits {
+  // Fields this place does not allow, with the reason given to the user.
+  forbidden?: Partial<Record<ConditionField, string>>
+}
+
+// Why a tree is not allowed (too deep, too big, an empty group, a field the place does not
+// allow), or null. Each condition is checked on its own by conditionProblem.
+export function conditionTreeProblem(nodes: readonly ConditionNode[], limits: ConditionTreeLimits = {}): string | null {
+  const walk = (list: readonly ConditionNode[], depth: number): string | null => {
+    if (list.length > maxConditionEntries) return `a list holds at most ${maxConditionEntries} entries`
+    for (const node of list) {
+      if (isConditionGroup(node)) {
+        if (depth >= maxConditionDepth) return `groups nest at most ${maxConditionDepth - 1} levels deep`
+        if (!node.conditions.length) return 'a group needs at least one condition'
+        const problem = walk(node.conditions, depth + 1)
+        if (problem) return problem
+      }
+      else if (limits.forbidden?.[node.field]) {
+        return limits.forbidden[node.field]!
+      }
+    }
+    return null
+  }
+  const problem = walk(nodes, 1)
+  if (problem) return problem
+  return conditionLeaves(nodes).length > maxConditionLeaves ? `at most ${maxConditionLeaves} conditions in all` : null
+}
+
+function isConditionShape(value: unknown): value is Condition {
+  if (!value || typeof value !== 'object') return false
+  const c = value as Record<string, unknown>
+  return conditionFields.includes(c.field as ConditionField) && conditionOps.includes(c.op as ConditionOp)
+}
+
+// A stored tree that still has a valid shape, or null. Used where zod is not at hand
+// (normalizeFilters); a condition with a stale value is kept and evaluates as unknown.
+export function storedConditionTree(raw: unknown, limits: ConditionTreeLimits = {}): ConditionNode[] | null {
+  const shaped = (value: unknown): boolean => {
+    if (!Array.isArray(value)) return false
+    return value.every((node) => {
+      if (node && typeof node === 'object' && 'conditions' in node) {
+        return conditionMatches.includes((node as ConditionGroup).match) && shaped((node as ConditionGroup).conditions)
+      }
+      return isConditionShape(node)
+    })
+  }
+  if (!shaped(raw)) return null
+  const nodes = raw as ConditionNode[]
+  return conditionTreeProblem(nodes, limits) ? null : nodes
 }
 
 const byLetter = <T extends string>(map: Record<string, T>, letter: string | null): T | null => (letter ? map[letter] ?? null : null)
@@ -238,6 +356,7 @@ export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null,
       ...vectorFacts(cve.vector),
       kind: null,
       product: productNames(cve),
+      text: cve.haystack ? [cve.haystack] : [],
       verdict: null,
     }
     factsCache.set(cve, facts)
@@ -249,8 +368,10 @@ export function cveFacts(cve: MatchableCve, kind: ConditionFacts['kind'] = null,
 // Exclude terms are text search over the whole record and stay in the matcher.
 // `subject.kev` says the CVE is on the KEV list: with `kevBypass` on, the score
 // thresholds then do not apply (the vector filters still do, they describe reachability).
-export function filtersToConditions(filters: WatchFilters, subject: { kev?: boolean } = {}): Condition[] {
-  const out: Condition[] = []
+// The watch's own conditions come last as one group; kevBypass does not touch them, since
+// a person who wrote "EPSS at least 10%" by hand can add "or KEV" just as well.
+export function filtersToConditions(filters: WatchFilters, subject: { kev?: boolean } = {}): ConditionNode[] {
+  const out: ConditionNode[] = []
   const scored = !(filters.kevBypass && subject.kev)
   if (filters.kevOnly) out.push({ field: 'kev', op: 'eq', value: true })
   if (filters.minCvss !== null && scored) {
@@ -264,5 +385,15 @@ export function filtersToConditions(filters: WatchFilters, subject: { kev?: bool
   if (filters.networkOnly) out.push({ field: 'attackVector', op: 'eq', value: 'network' })
   if (filters.noPrivileges) out.push({ field: 'privilegesRequired', op: 'eq', value: 'none' })
   if (filters.noUserInteraction) out.push({ field: 'userInteraction', op: 'eq', value: 'none' })
+  if (filters.conditions?.length) out.push({ match: filters.match ?? 'all', conditions: filters.conditions })
   return out
+}
+
+// Fields a watch's own conditions cannot use: both are only known per alert, after matching.
+export const watchConditionFields = conditionFields.filter(f => f !== 'kind' && f !== 'verdict')
+export const watchConditionLimits: ConditionTreeLimits = {
+  forbidden: {
+    kind: 'kind applies to channel routes only, a watch matches before the alert kind is known',
+    verdict: 'verdict applies to channel routes only, the relevance check runs after matching',
+  },
 }

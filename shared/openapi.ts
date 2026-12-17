@@ -5,7 +5,7 @@ import { tokenScopes } from './api-auth'
 import { alertFeedbackSchema, profileSchema, watchInputSchema, watchKeyPattern, watchPreviewInputSchema } from './validation'
 import { aiTriageModes } from './types'
 import { feedbackValues, triageStatuses } from './triage'
-import { verdicts } from './conditions'
+import { conditionMatches, verdicts } from './conditions'
 
 // OpenAPI 3.1 description of /api/v1, served at /api/v1/openapi.json. The request bodies
 // are generated from the same zod schemas the handlers validate with, so they cannot
@@ -253,7 +253,7 @@ function schemas(): Record<string, unknown> {
         profile: { ...jsonSchema(profileSchema), description: 'The exposure profile: facts about your stack that the relevance check reads. An empty object means nothing is known.' },
         aiTriage: { type: 'string', enum: [...aiTriageModes], description: 'What happens to alerts judged not relevant: off, label (send at once, attach the verdict), downgrade (daily digest) or suppress (not sent).' },
         channelIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
-        routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' } }, match: { type: 'string', enum: ['all', 'any'], description: 'Whether every condition has to hold (all) or one is enough (any).' }, template: nullable({ type: 'string' }) } } },
+        routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' }, description: 'Conditions and `{ match, conditions }` groups, as in WatchInput.' }, match: { type: 'string', enum: [...conditionMatches], description: 'How the top list combines: every entry has to hold (all), one is enough (any) or none may hold (none).' }, template: nullable({ type: 'string' }) } } },
         alertsLast30Days: { type: 'integer', description: 'Only in the list.' },
         createdAt: dateTime,
         updatedAt: dateTime,

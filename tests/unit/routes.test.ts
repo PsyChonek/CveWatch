@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Condition } from '../../shared/conditions'
+import type { Condition, ConditionNode } from '../../shared/conditions'
 import { cvssColumns } from '../../shared/cvss'
-import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
+import { completeConditions, matchFor, routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { MatchableCve } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 
@@ -105,6 +105,7 @@ describe('storedMatch', () => {
   it('reads any and all, and takes everything else as all so old rows keep their meaning', () => {
     expect(storedMatch('any')).toBe('any')
     expect(storedMatch('all')).toBe('all')
+    expect(storedMatch('none')).toBe('none')
     expect(storedMatch(null)).toBe('all')
     expect(storedMatch(undefined)).toBe('all')
     expect(storedMatch('some')).toBe('all')
@@ -164,5 +165,45 @@ describe('watchInputSchema routes', () => {
   it('refuses a bad condition or template in a route', () => {
     expect(watchInputSchema.safeParse({ ...base, channelIds: [a], routes: [{ channelId: a, conditions: [{ field: 'cvss', op: 'gte', value: 11 }] }] }).success).toBe(false)
     expect(watchInputSchema.safeParse({ ...base, channelIds: [a], routes: [{ channelId: a, template: '{{nope}}' }] }).success).toBe(false)
+  })
+})
+
+describe('routes with groups', () => {
+  const kev: Condition = { field: 'kev', op: 'eq', value: true }
+  const epss10: Condition = { field: 'epss', op: 'gte', value: 0.1 }
+  const exploited: ConditionNode[] = [{ match: 'any', conditions: [kev, epss10] }, { field: 'severity', op: 'gte', value: 'high' }]
+
+  it('sends what one branch of an "or" group lets through', () => {
+    expect(routeAllows(exploited, { kind: 'cve', cve: cve({ epss: 0.02, kevAddedAt: new Date() }) })).toBe(true)
+    expect(routeAllows(exploited, { kind: 'cve', cve: cve({ epss: 0.4 }) })).toBe(true)
+    expect(routeAllows(exploited, { kind: 'cve', cve: cve({ epss: 0.02 }) })).toBe(false)
+  })
+
+  it('keeps releases out only through kind, inside groups too', () => {
+    expect(routeAllows(exploited, { kind: 'release' })).toBe(true)
+    expect(routeAllows([{ match: 'none', conditions: [{ field: 'kind', op: 'eq', value: 'release' }] }], { kind: 'release' })).toBe(false)
+    expect(routeAllows([{ field: 'kind', op: 'eq', value: 'release' }], { kind: 'release' }, 'none')).toBe(false)
+    // "not KEV" cannot be judged on a release, so it does not hold it back.
+    expect(routeAllows([kev], { kind: 'release' }, 'none')).toBe(true)
+  })
+
+  it('stores a group route and reads it back', () => {
+    expect(storedConditions(exploited)).toEqual(exploited)
+    expect(storedConditions([{ match: 'any', conditions: [] }])).toEqual([])
+  })
+})
+
+describe('completeConditions and matchFor', () => {
+  it('drops unfinished rows and the groups they leave empty', () => {
+    const unfinished: Condition = { field: 'product', op: 'contains', value: '' }
+    const tree: ConditionNode[] = [unfinished, { match: 'any', conditions: [unfinished] }, { match: 'none', conditions: [urgent[0]!, unfinished] }]
+    expect(completeConditions(tree)).toEqual([{ match: 'none', conditions: [urgent[0]] }])
+  })
+
+  it('stores "none" for one entry, but "any" only for two or more', () => {
+    expect(matchFor(urgent.slice(0, 1), 'none')).toBe('none')
+    expect(matchFor(urgent.slice(0, 1), 'any')).toBe('all')
+    expect(matchFor(urgent, 'any')).toBe('any')
+    expect(matchFor([], 'none')).toBe('all')
   })
 })

@@ -1,3 +1,5 @@
+import { conditionMatches, storedConditionTree, watchConditionLimits } from './conditions'
+import type { ConditionMatch, ConditionNode } from './conditions'
 import type { CvssColumns } from './cvss'
 
 export const ecosystems = ['npm', 'nuget', 'maven', 'pip', 'go', 'rubygems', 'composer', 'rust', 'actions', 'pub', 'swift', 'erlang'] as const
@@ -38,6 +40,11 @@ export interface WatchFilters {
   // unscored. False holds them back; the daily EPSS run then alerts the ones whose first
   // score reaches minEpss (createEpssAlerts).
   includeUnscoredEpss: boolean
+  // The watch's own conditions (shared/conditions.ts), with groups for "and", "or" and
+  // "not", on top of the fixed filters above. `match` says how the top list combines.
+  // They never apply to release alerts, which have no CVE record.
+  conditions: ConditionNode[]
+  match: ConditionMatch
 }
 
 export const defaultFilters: WatchFilters = {
@@ -53,11 +60,18 @@ export const defaultFilters: WatchFilters = {
   noUserInteraction: false,
   kevBypass: true,
   includeUnscoredEpss: true,
+  conditions: [],
+  match: 'all',
 }
 
-// Watches saved before a filter existed lack its key in the stored JSON.
+// Watches saved before a filter existed lack its key in the stored JSON. Stored conditions
+// that no longer have a valid shape are dropped, which lets everything through: a broken
+// condition must never be the reason a security alert disappears.
 export function normalizeFilters(filters: Partial<WatchFilters> | null | undefined): WatchFilters {
-  return { ...defaultFilters, ...filters }
+  const merged = { ...defaultFilters, ...filters }
+  const conditions = storedConditionTree(merged.conditions, watchConditionLimits) ?? []
+  const match = conditions.length ? (conditionMatches.find(m => m === merged.match) ?? 'all') : 'all'
+  return { ...merged, conditions, match }
 }
 
 // What happens to an alert the verdict (shared/verdict.ts) calls not relevant:

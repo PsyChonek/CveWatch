@@ -48,7 +48,7 @@ curl --silent --show-error \
 
 Add `"routes": [...]` (the shape of a watch's `routes`) to see which channels each match reaches in `deliveredTo` and the counts per channel in `routing`. The same body within 15 minutes is answered from a cache and counts as a read.
 
-Unlike the MCP tool, REST wants the seven filter keys above in full. `networkOnly`, `noPrivileges` and `noUserInteraction` default to `false` when left out, `kevBypass` and `includeUnscoredEpss` to `true`. On a PUT a key left out takes that default, not the stored value, so take the values from the defaults or from the existing watch.
+Unlike the MCP tool, REST wants the seven filter keys above in full. `networkOnly`, `noPrivileges` and `noUserInteraction` default to `false` when left out, `kevBypass` and `includeUnscoredEpss` to `true`, `conditions` to `[]` and `match` to `all`. On a PUT a key left out takes that default, not the stored value, so take the values from the defaults or from the existing watch.
 
 ## Upsert by key
 
@@ -81,7 +81,7 @@ What PUT does with each field:
 
 - `name`, `enabled`, `rules`, `filters`, `mode`, `digestHour`, `channelIds`, `routes`: replaced. Copy `filters`, `mode`, `digestHour`, `channelIds` and `routes` from the listed watch unless the proposal changes them. Dropping `channelIds` unlinks every channel.
 - `key`, `profile`, `aiTriage`: kept when left out. When `profile` is sent it replaces the whole profile (`{}` forgets everything), so merge the new facts into the listed `profile` yourself and send the result. Leave `aiTriage` out on an existing watch. A new watch gets `label`.
-- `routes` entries have the shape `{ "channelId": "...", "conditions": [], "template": null }`. Send back exactly what the list returned for channels that stay linked.
+- `routes` entries have the shape `{ "channelId": "...", "conditions": [], "match": "all", "template": null }`; `conditions` can hold `{ "match": "any", "conditions": [...] }` groups. Send back exactly what the list returned for channels that stay linked.
 
 ## Errors
 

@@ -2,7 +2,8 @@
 import { suggestionsFor } from '~~/shared/aliases'
 import { maxModuleLength, maxModules, osNames, profileFacts, profileSize } from '~~/shared/profile'
 import type { OsName, WatchProfile } from '~~/shared/profile'
-import { completeConditions } from '~~/shared/routes'
+import { completeConditions, matchFor } from '~~/shared/routes'
+import { watchConditionFields } from '~~/shared/conditions'
 import type { ChannelRoute } from '~~/shared/routes'
 import { templateProblems } from '~~/shared/template'
 import { aiTriageModes, defaultAiTriage, defaultFilters, ecosystems } from '~~/shared/types'
@@ -188,10 +189,15 @@ function setTypedEpss(text: string) {
 }
 
 const cleanRules = computed(() => rules.value.map(toRule).filter((r): r is WatchRule => r !== null))
-const cleanFilters = computed<WatchFilters>(() => ({
-  ...filters,
-  exclude: excludeText.value.split(',').map(s => s.trim()).filter(s => s.length >= 2).slice(0, 50),
-}))
+const cleanFilters = computed<WatchFilters>(() => {
+  const conditions = completeConditions(filters.conditions)
+  return {
+    ...filters,
+    exclude: excludeText.value.split(',').map(s => s.trim()).filter(s => s.length >= 2).slice(0, 50),
+    conditions,
+    match: matchFor(conditions, filters.match),
+  }
+})
 
 const cleanProfile = computed<WatchProfile>(() => {
   const profile: Record<string, unknown> = {}
@@ -291,8 +297,7 @@ const cleanRoutes = computed(() => channelIds.value.flatMap((channelId) => {
   if (!draft) return []
   const conditions = completeConditions(draft.conditions)
   const template = draft.template.trim()
-  // "any" means nothing with fewer than two conditions, so it is not stored for those.
-  const match = conditions.length > 1 ? draft.match : 'all'
+  const match = matchFor(conditions, draft.match)
   return conditions.length || template ? [{ channelId, conditions, match, template: template || null }] : []
 }))
 const badRoute = computed(() => channelIds.value.some(channelId => templateProblems(routes[channelId]?.template ?? '').length > 0))
@@ -738,6 +743,22 @@ async function remove() {
             :description="t('filter.notifyReleasesHelp')"
           />
         </div>
+        <fieldset class="mt-6">
+          <legend class="text-sm font-medium">
+            {{ t('filter.conditionsTitle') }}
+          </legend>
+          <ConditionRows
+            v-model="filters.conditions"
+            v-model:match="filters.match"
+            class="mt-2"
+            :label="t('filter.conditionsTitle')"
+            :match-label="t('filter.matchLabel')"
+            :fields="watchConditionFields"
+          />
+          <p class="mt-2 text-sm text-(--ui-text-muted)">
+            {{ t('filter.conditionsHelp') }}
+          </p>
+        </fieldset>
       </section>
 
       <section

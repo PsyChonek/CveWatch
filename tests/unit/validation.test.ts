@@ -24,6 +24,13 @@ describe('normalizeFilters', () => {
     expect(normalizeFilters(old)).toEqual({ ...defaultFilters, minCvss: 7 })
     expect(normalizeFilters(null)).toEqual(defaultFilters)
   })
+
+  it('keeps valid stored conditions and drops a broken tree, which lets everything through', () => {
+    const conditions = [{ match: 'any' as const, conditions: [{ field: 'kev' as const, op: 'eq' as const, value: true }] }]
+    expect(normalizeFilters({ conditions, match: 'none' })).toMatchObject({ conditions, match: 'none' })
+    expect(normalizeFilters({ conditions: [{ match: 'any', conditions: [] }], match: 'any' })).toMatchObject({ conditions: [], match: 'all' })
+    expect(normalizeFilters({ conditions: 'x' as never })).toMatchObject({ conditions: [], match: 'all' })
+  })
 })
 
 describe('alertFeedbackSchema', () => {

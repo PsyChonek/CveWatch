@@ -18,6 +18,7 @@ const cveId = `CVE-2099-${Date.now() % 100000}`
 const oldCveId = `CVE-2098-${Date.now() % 100000}`
 const riseCveId = `CVE-2097-${Date.now() % 100000}`
 const firstCveId = `CVE-2096-${Date.now() % 100000}`
+const groupCveId = `CVE-2095-${Date.now() % 100000}`
 
 const critical: Condition = { field: 'severity', op: 'gte', value: 'critical' }
 const localOnly: Condition = { field: 'attackVector', op: 'eq', value: 'local' }
@@ -67,7 +68,7 @@ run('channel routes and digests', () => {
     if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
-    await db.delete(schema.cves).where(inArray(schema.cves.id, [oldCveId, riseCveId, firstCveId]))
+    await db.delete(schema.cves).where(inArray(schema.cves.id, [oldCveId, riseCveId, firstCveId, groupCveId]))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
@@ -184,6 +185,21 @@ run('channel routes and digests', () => {
     expect(await deliveredChannels(watch!.id)).toEqual([channelIds.c])
     const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watch!.id))
     expect(alert!.matchedBy).toContain('first EPSS score 40.0%')
+  })
+
+  it('alerts a watch whose own "KEV or EPSS at least 10%" group an EPSS rise satisfies', async () => {
+    const groupTag = `${tag}group`
+    await db.insert(schema.cves).values({ id: groupCveId, state: 'PUBLISHED', title: `Group ${groupTag}`, description: groupTag, publishedAt: new Date(), epss: 0.02, haystack: groupTag })
+    const filters = { ...defaultFilters, conditions: [{ field: 'kev' as const, op: 'eq' as const, value: true }, { field: 'epss' as const, op: 'gte' as const, value: 0.1 }], match: 'any' as const }
+    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: groupTag, rules: [{ type: 'keyword', value: groupTag }], filters }).returning()
+    watchIds.push(watch!.id)
+    await db.insert(schema.watchChannels).values({ watchId: watch!.id, channelId: channelIds.c })
+    await createCveAlerts([groupCveId], 'cve')
+    expect(await deliveredChannels(watch!.id)).toEqual([])
+
+    await db.update(schema.cves).set({ epss: 0.3 }).where(eq(schema.cves.id, groupCveId))
+    await createEpssAlerts([{ id: groupCveId, from: 0.02, to: 0.3 }])
+    expect(await deliveredChannels(watch!.id)).toEqual([channelIds.c])
   })
 
   it('applies only the kind condition to a release', async () => {

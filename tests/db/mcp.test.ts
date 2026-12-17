@@ -250,6 +250,28 @@ run('MCP at /mcp', () => {
     expect((await callTool(aliceRead.token, 'get_watch', { key: 'stack:triage-bad' })).isError).toBe(true)
   })
 
+  it('stores grouped conditions on the watch and on a route, keeps them on an update that leaves them out, and refuses a route field on the watch', async () => {
+    const exploited = [{ match: 'any', conditions: [{ field: 'kev', op: 'eq', value: true }, { field: 'epss', op: 'gte', value: 0.1 }] }, { match: 'none', conditions: [{ field: 'attackVector', op: 'eq', value: 'local' }] }]
+    const route = { channelId: aliceChannel, conditions: [{ match: 'any', conditions: [{ field: 'severity', op: 'gte', value: 'critical' }, { field: 'kind', op: 'eq', value: 'kev' }] }], match: 'all' }
+    const created = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:groups', name: 'Groups', rules, filters: { conditions: exploited }, channels: [route] })
+    expect(created.isError, created.text).toBe(false)
+    const id = created.json.watch.id as string
+    const stored = await (await api(alice, `/api/watches/${id}`)).json() as { filters: { conditions: unknown, match: string }, routes: { conditions: unknown }[] }
+    expect(stored.filters).toMatchObject({ conditions: exploited, match: 'all' })
+    expect(stored.routes[0]!.conditions).toEqual(route.conditions)
+
+    const renamed = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:groups', name: 'Groups renamed', rules, filters: { minCvss: 4 } })
+    expect(renamed.isError, renamed.text).toBe(false)
+    const kept = await (await api(alice, `/api/watches/${id}`)).json() as typeof stored
+    expect(kept.filters.conditions).toEqual(exploited)
+
+    const verdictOnWatch = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:groups', name: 'x', rules, filters: { conditions: [{ field: 'verdict', op: 'eq', value: 'relevant' }] } })
+    expect(verdictOnWatch.isError).toBe(true)
+    expect(verdictOnWatch.text).toContain('channel routes only')
+    const tooDeep = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:groups', name: 'x', rules, filters: { conditions: [{ match: 'any', conditions: [{ match: 'all', conditions: [{ match: 'any', conditions: [{ field: 'kev', op: 'eq', value: true }] }] }] }] } })
+    expect(tooDeep.isError).toBe(true)
+  })
+
   it.runIf(hasDb)('shows the insight of a CVE with a note that a model wrote it', async () => {
     const cveId = `CVE-2099-${Date.now() % 100000}7`
     const db = useDb()
