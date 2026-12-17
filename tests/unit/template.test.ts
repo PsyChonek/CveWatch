@@ -7,6 +7,15 @@ import { channelRouteSchema, templateSchema } from '../../shared/validation'
 
 const item: TemplateItem = { ...sampleTemplateItem }
 
+const insightOf = (summary: string): NonNullable<AlertItem['insight']> => ({
+  summary,
+  attackPath: 'network',
+  flags: { localOnly: false, requiresAuth: null, requiresAdmin: null, requiresUserInteraction: null, requiresNonDefaultConfig: null, requiresFeature: [], component: '' },
+  conflict: false,
+  model: 'claude-test',
+  aiGenerated: true,
+})
+
 const alert = (over: Partial<AlertItem> = {}): AlertItem => ({
   kind: 'kev',
   id: 'CVE-2026-0001',
@@ -62,7 +71,7 @@ describe('renderTemplate', () => {
   })
 
   it('renders an unknown placeholder as nothing', () => {
-    expect(renderTemplate('a{{nope}}b {{insight.summary}}c', item)).toBe('ab c')
+    expect(renderTemplate('a{{nope}}b {{insight.nope}}c', item)).toBe('ab c')
   })
 
   it('does not run anything: no nesting, no code, no recursion into values', () => {
@@ -87,6 +96,49 @@ describe('renderTemplate', () => {
     const escaping = { value: (t: string) => t.replace(/&/g, '&amp;'), literal: (t: string) => t }
     const out = renderTemplate('{{title}}{{title}}', { ...item, title: '&'.repeat(10) }, escaping, 30)
     expect(out.replace(/&amp;/g, '')).not.toMatch(/&/)
+  })
+})
+
+describe('verdict and insight variables', () => {
+  const verdict = { value: 'not_relevant', reason: 'Needs a local shell, and untrusted people have none.' }
+  const insight = { summary: 'A local user can read other users files.' }
+
+  it('names them in the list, so a template that uses them validates', () => {
+    for (const name of ['verdict', 'verdict.reason', 'insight.summary']) expect(templateVariableNames).toContain(name)
+    expect(unknownPlaceholders('{{verdict}} {{verdict.reason}} {{insight.summary}}')).toEqual([])
+    expect(templateSchema.safeParse('{{verdict}}: {{verdict.reason}}').success).toBe(true)
+  })
+
+  it('reads the verdict as words and the reason as text', () => {
+    expect(renderTemplate('{{verdict}} / {{verdict.reason}} / {{insight.summary}}', { ...item, verdict, insight }))
+      .toBe('not relevant / Needs a local shell, and untrusted people have none. / A local user can read other users files.')
+    expect(renderTemplate('{{verdict}}', { ...item, verdict: { value: 'relevant', reason: '' } })).toBe('relevant')
+    expect(renderTemplate('{{verdict}}', { ...item, verdict: { value: 'unsure', reason: '' } })).toBe('unsure')
+  })
+
+  it('says unknown or nothing before there is a verdict or an insight', () => {
+    expect(renderTemplate('{{verdict}}|{{verdict.reason}}|{{insight.summary}}', { ...item, verdict: null, insight: null })).toBe('unknown||')
+    expect(renderTemplate('{{verdict}}|{{verdict.reason}}|{{insight.summary}}', { ...item, verdict: undefined, insight: undefined })).toBe('unknown||')
+  })
+
+  it('caps the model text, so one long summary cannot take the whole message', () => {
+    const long = { ...item, verdict: { value: 'unsure', reason: 'r'.repeat(2000) }, insight: { summary: 's'.repeat(2000) } }
+    expect(templateVariables['verdict.reason'](long).length).toBeLessThanOrEqual(300)
+    expect(templateVariables['insight.summary'](long).length).toBeLessThanOrEqual(280)
+  })
+
+  it('escapes them like any other value, for every channel', () => {
+    const evil = { ...item, verdict: { value: 'unsure', reason: '<b>x</b> [a](https://evil.example)' }, insight: { summary: '<!channel> *bold* & more' } }
+    const text = '{{verdict.reason}} {{insight.summary}}'
+    const slack = JSON.stringify(formatSlack([alert({ template: text, verdict: { value: 'unsure', rule: 'no_rule', reason: evil.verdict.reason, facts: [] }, insight: { ...insightOf(evil.insight.summary) } })]))
+    expect(slack).toContain('&lt;b&gt;x&lt;/b&gt;')
+    expect(slack).toContain('&lt;!channel&gt;')
+    expect(slack).not.toContain('<!channel>')
+    const telegram = formatTelegram([alert({ template: text, insight: insightOf(evil.insight.summary) })])
+    expect(telegram).toContain('&lt;!channel&gt;')
+    expect(telegram).not.toContain('<!channel>')
+    const discord = formatDiscord([alert({ template: text, insight: insightOf(evil.insight.summary) })]).embeds[0]!.description
+    expect(discord).toContain('\\*bold\\*')
   })
 })
 
@@ -121,7 +173,7 @@ describe('channelRouteSchema', () => {
   const channelId = '2c0a8d5e-3f55-4a0d-9d0a-7a6f4f0f6c11'
 
   it('defaults to no conditions and no template', () => {
-    expect(channelRouteSchema.parse({ channelId })).toEqual({ channelId, conditions: [], template: null })
+    expect(channelRouteSchema.parse({ channelId })).toEqual({ channelId, conditions: [], match: 'all', template: null })
   })
 
   it('validates conditions with the engine rules', () => {
@@ -192,6 +244,27 @@ describe('channel formats with a template', () => {
     expect(JSON.stringify(formatSlack([empty]))).toContain('Affects')
     expect(formatDiscord([empty]).embeds[0]!.fields).toBeDefined()
     expect(formatTelegram([empty])).toContain('Watch: Prod')
+  })
+
+  it('webhook: carries verdict and insight, and null for both when there are none', () => {
+    const plain = formatWebhook([alert()]).items[0] as Record<string, unknown>
+    expect(plain).toHaveProperty('verdict', null)
+    expect(plain).toHaveProperty('insight', null)
+    const verdict = { value: 'not_relevant' as const, rule: 'local_only', reason: 'Needs a local shell.', facts: ['untrusted_shell_access'] }
+    const withBoth = formatWebhook([alert({ verdict, insight: insightOf('A local flaw.'), template: '{{verdict}}: {{insight.summary}}' })]).items[0] as Record<string, unknown>
+    expect(withBoth.verdict).toEqual(verdict)
+    expect(withBoth.insight).toMatchObject({ summary: 'A local flaw.', aiGenerated: true, model: 'claude-test' })
+    expect(withBoth.text).toBe('not relevant: A local flaw.')
+    expect(withBoth).not.toHaveProperty('template')
+  })
+
+  it('shows a short relevance line when the watch has a verdict, and none when it has not', () => {
+    const verdict = { value: 'unsure' as const, rule: 'no_rule', reason: 'Nothing in your profile rules it out.', facts: [] }
+    expect(JSON.stringify(formatSlack([alert({ verdict })]))).toContain('Relevance')
+    expect(JSON.stringify(formatSlack([alert({ verdict })]))).toContain('Unsure: Nothing in your profile rules it out.')
+    expect(JSON.stringify(formatSlack([alert()]))).not.toContain('Relevance')
+    expect(formatTelegram([alert({ verdict })])).toContain('Relevance')
+    expect(formatTelegram([alert()])).not.toContain('Relevance')
   })
 
   it('webhook: the payload stays whole and a template only adds `text`', () => {

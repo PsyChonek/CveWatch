@@ -169,8 +169,16 @@ export function evaluateCondition(c: Condition, facts: ConditionFacts): boolean 
   }
 }
 
-export function evaluateConditions(conditions: readonly Condition[], facts: ConditionFacts): boolean {
-  return conditions.every(c => evaluateCondition(c, facts))
+// How a list of conditions combines: every one has to hold ("all", the default and what
+// watch filters use) or one is enough ("any", for channel routes). An empty list lets
+// everything through either way. Missing data still passes each condition, so "any" also
+// passes when one of its conditions cannot be judged.
+export const conditionMatches = ['all', 'any'] as const
+export type ConditionMatch = typeof conditionMatches[number]
+
+export function evaluateConditions(conditions: readonly Condition[], facts: ConditionFacts, match: ConditionMatch = 'all'): boolean {
+  if (!conditions.length) return true
+  return match === 'any' ? conditions.some(c => evaluateCondition(c, facts)) : conditions.every(c => evaluateCondition(c, facts))
 }
 
 // The first condition that fails, to say why something was dropped.

@@ -1,6 +1,9 @@
+import type { VerdictValue } from '../../shared/conditions'
+import type { InsightView } from '../../shared/insight'
 import { renderTemplate } from '../../shared/template'
 import type { TemplateEscaping } from '../../shared/template'
 import type { ChannelType } from '../../shared/types'
+import type { VerdictView } from '../../shared/verdict'
 import { hmacSha256 } from './crypto'
 import { assertPublicHttpsUrl, safePostJson } from './safe-http'
 
@@ -9,6 +12,10 @@ export interface ChannelSecret {
   signingSecret?: string
   chatId?: string
 }
+
+// The watch's verdict on a CVE, as it is shown to people and sent to webhooks. Only
+// present for a watch whose relevance check is on.
+export type AlertVerdict = VerdictView
 
 export interface AlertItem {
   kind: 'cve' | 'kev' | 'release'
@@ -27,6 +34,9 @@ export interface AlertItem {
   watchName: string
   matchedBy: string
   publishedAt: string | null
+  // Set for a watch whose relevance check is on, once there is something to say.
+  verdict?: AlertVerdict | null
+  insight?: InsightView | null
   // The route's message template for this channel (shared/template.ts), set when the
   // delivery is built. Each channel type renders and escapes it itself.
   template?: string | null
@@ -97,12 +107,15 @@ function headline(item: AlertItem): string {
   return `${prefix}: ${id}${score}`
 }
 
+const verdictWords: Record<VerdictValue, string> = { relevant: 'Relevant', unsure: 'Unsure', not_relevant: 'Not relevant' }
+
 function facts(item: AlertItem): [string, string][] {
   const out: [string, string][] = []
   if (item.products.length) out.push(['Affects', item.products.slice(0, 4).map(p => truncate(p, 100)).join(', ')])
   if (item.kevAddedAt) out.push(['CISA KEV', `added ${item.kevAddedAt}${item.kevDueDate ? `, due ${item.kevDueDate}` : ''}${item.ransomware ? ', used in ransomware' : ''}`])
   if (item.epss !== null) out.push(['EPSS', `${(item.epss * 100).toFixed(1)}%`])
   if (item.cveIds.length) out.push(['CVEs', item.cveIds.slice(0, 10).map(id => truncate(id, 40)).join(', ')])
+  if (item.verdict) out.push(['Relevance', truncate(`${verdictWords[item.verdict.value]}${item.verdict.reason ? `: ${item.verdict.reason}` : ''}`, 300)])
   out.push(['Watch', truncate(`${item.watchName} (${item.matchedBy})`, 300)])
   return out
 }
@@ -276,10 +289,13 @@ export function formatTelegram(items: AlertItem[], intro?: string): string {
 }
 
 // The payload stays complete; a route's template only adds a `text` field to each item.
+// `verdict` and `insight` are always there, null when the watch has the relevance check
+// off or nothing is known yet, so a receiver can rely on the keys.
 export function formatWebhook(items: AlertItem[], intro?: string) {
-  const payloadItems = items.map(({ template, ...item }) => {
-    const text = template ? renderTemplate(template, item, undefined, bodyLimit.webhook).trim() : ''
-    return text ? { ...item, text } : item
+  const payloadItems = items.map(({ template, verdict, insight, ...item }) => {
+    const text = template ? renderTemplate(template, { ...item, verdict, insight }, undefined, bodyLimit.webhook).trim() : ''
+    const base = { ...item, verdict: verdict ?? null, insight: insight ?? null }
+    return text ? { ...base, text } : base
   })
   return { event: intro ? 'digest' : 'alert', message: intro ?? null, items: payloadItems, sentAt: new Date().toISOString() }
 }

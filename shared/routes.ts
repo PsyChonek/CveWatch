@@ -1,5 +1,5 @@
-import { conditionProblem, cveFacts, evaluateConditions, noFacts } from './conditions'
-import type { Condition, VerdictValue } from './conditions'
+import { conditionMatches, conditionProblem, cveFacts, evaluateCondition, evaluateConditions, noFacts } from './conditions'
+import type { Condition, ConditionMatch, VerdictValue } from './conditions'
 import type { MatchableCve } from './types'
 import { conditionsSchema } from './validation'
 
@@ -8,6 +8,8 @@ import { conditionsSchema } from './validation'
 export interface ChannelRoute {
   channelId: string
   conditions: Condition[]
+  // Whether all conditions have to hold or one is enough. Only matters with two or more.
+  match: ConditionMatch
   // Text body with {{placeholders}}, see shared/template.ts. Null keeps the built-in text.
   template: string | null
 }
@@ -17,6 +19,11 @@ export interface ChannelRoute {
 export function storedConditions(raw: unknown): Condition[] {
   const parsed = conditionsSchema.safeParse(raw)
   return parsed.success ? parsed.data : []
+}
+
+// Anything but "any" is "all", the original behavior.
+export function storedMatch(raw: unknown): ConditionMatch {
+  return conditionMatches.find(m => m === raw) ?? 'all'
 }
 
 // The rows of an editor that the server would accept. A row still being filled in is
@@ -35,10 +42,14 @@ export type RouteSubject
 // A release has no CVE record, so conditions on CVE fields (severity, score, vector, ...)
 // do not apply to it and pass. Only `kind` still filters, so a route can keep releases
 // out of a channel (`kind` not in release) or send only them to one (`kind` in release).
-export function routeAllows(conditions: readonly Condition[], subject: RouteSubject): boolean {
+// With "any", a condition that does not apply counts as met, so such a route lets a
+// release through: the rule that a route never hides an alert it cannot judge.
+export function routeAllows(conditions: readonly Condition[], subject: RouteSubject, match: ConditionMatch = 'all'): boolean {
   if (!conditions.length) return true
   if (subject.kind === 'release') {
-    return evaluateConditions(conditions.filter(c => c.field === 'kind'), { ...noFacts, kind: 'release' })
+    const releaseFacts = { ...noFacts, kind: 'release' }
+    const met = conditions.map(c => c.field !== 'kind' || evaluateCondition(c, releaseFacts))
+    return match === 'any' ? met.some(Boolean) : met.every(Boolean)
   }
-  return evaluateConditions(conditions, cveFacts(subject.cve, subject.kind, subject.verdict ?? null))
+  return evaluateConditions(conditions, cveFacts(subject.cve, subject.kind, subject.verdict ?? null), match)
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Condition } from '../../shared/conditions'
 import { cvssColumns } from '../../shared/cvss'
-import { routeAllows, storedConditions } from '../../shared/routes'
+import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { MatchableCve } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 
@@ -51,6 +51,34 @@ describe('routeAllows', () => {
     expect(routeAllows([{ field: 'verdict', op: 'eq', value: 'relevant' }], { kind: 'kev', cve: cve(), verdict: 'unsure' })).toBe(false)
   })
 
+  it('with match "any" sends an alert that meets one condition', () => {
+    const mediumNetwork = cve({ severity: 'MEDIUM', cvssScore: 5 })
+    const highLocal = cve({ vector: cvssColumns('CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H') })
+    const lowLocal = cve({ severity: 'LOW', cvssScore: 2, vector: cvssColumns('CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N') })
+    expect(routeAllows(urgent, { kind: 'cve', cve: mediumNetwork }, 'any')).toBe(true)
+    expect(routeAllows(urgent, { kind: 'cve', cve: highLocal }, 'any')).toBe(true)
+    expect(routeAllows(urgent, { kind: 'cve', cve: lowLocal }, 'any')).toBe(false)
+    expect(routeAllows(urgent, { kind: 'cve', cve: mediumNetwork }, 'all')).toBe(false)
+    expect(routeAllows(urgent, { kind: 'cve', cve: mediumNetwork })).toBe(false)
+  })
+
+  it('with match "any" a KEV or a relevant verdict can each send the alert', () => {
+    const either: Condition[] = [{ field: 'kev', op: 'eq', value: true }, { field: 'verdict', op: 'eq', value: 'relevant' }]
+    expect(routeAllows(either, { kind: 'kev', cve: cve({ kevAddedAt: '2026-12-01' }), verdict: 'unsure' }, 'any')).toBe(true)
+    expect(routeAllows(either, { kind: 'cve', cve: cve(), verdict: 'relevant' }, 'any')).toBe(true)
+    expect(routeAllows(either, { kind: 'cve', cve: cve(), verdict: 'not_relevant' }, 'any')).toBe(false)
+    // No verdict yet passes the verdict condition, so "any" lets it through.
+    expect(routeAllows(either, { kind: 'cve', cve: cve(), verdict: null }, 'any')).toBe(true)
+  })
+
+  it('with match "any" a release passes unless every `kind` condition rules it out and nothing else applies', () => {
+    const onlyKev: Condition[] = [{ field: 'kind', op: 'eq', value: 'kev' }]
+    expect(routeAllows(onlyKev, { kind: 'release' }, 'any')).toBe(false)
+    // A CVE field cannot be judged on a release, so it counts as met: a route never hides what it cannot judge.
+    expect(routeAllows([...onlyKev, ...urgent], { kind: 'release' }, 'any')).toBe(true)
+    expect(routeAllows([...onlyKev, ...urgent], { kind: 'release' }, 'all')).toBe(false)
+  })
+
   it('tells a new CVE from a KEV addition with the kind field', () => {
     const kevOnly: Condition[] = [{ field: 'kind', op: 'eq', value: 'kev' }]
     expect(routeAllows(kevOnly, { kind: 'kev', cve: cve() })).toBe(true)
@@ -70,6 +98,16 @@ describe('routeAllows', () => {
     expect(routeAllows([{ field: 'kind', op: 'notIn', value: ['release'] }], { kind: 'release' })).toBe(false)
     expect(routeAllows([{ field: 'kind', op: 'eq', value: 'release' }, ...urgent], { kind: 'release' })).toBe(true)
     expect(routeAllows([{ field: 'kind', op: 'eq', value: 'cve' }], { kind: 'release' })).toBe(false)
+  })
+})
+
+describe('storedMatch', () => {
+  it('reads any and all, and takes everything else as all so old rows keep their meaning', () => {
+    expect(storedMatch('any')).toBe('any')
+    expect(storedMatch('all')).toBe('all')
+    expect(storedMatch(null)).toBe('all')
+    expect(storedMatch(undefined)).toBe('all')
+    expect(storedMatch('some')).toBe('all')
   })
 })
 
@@ -103,9 +141,16 @@ describe('watchInputSchema routes', () => {
     expect(parsed.routes).toEqual([])
   })
 
+  it('takes a match on a route and defaults it to all', () => {
+    const route = (extra: object) => watchInputSchema.parse({ ...base, channelIds: [a], routes: [{ channelId: a, conditions: urgent, ...extra }] }).routes[0]!
+    expect(route({}).match).toBe('all')
+    expect(route({ match: 'any' }).match).toBe('any')
+    expect(watchInputSchema.safeParse({ ...base, channelIds: [a], routes: [{ channelId: a, match: 'maybe' }] }).success).toBe(false)
+  })
+
   it('takes a route per linked channel', () => {
     const parsed = watchInputSchema.parse({ ...base, channelIds: [a, b], routes: [{ channelId: a, conditions: urgent, template: '{{id}}' }] })
-    expect(parsed.routes).toEqual([{ channelId: a, conditions: urgent, template: '{{id}}' }])
+    expect(parsed.routes).toEqual([{ channelId: a, conditions: urgent, match: 'all', template: '{{id}}' }])
   })
 
   it('refuses a route for a channel the watch does not use', () => {

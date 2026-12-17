@@ -136,6 +136,27 @@ describe('evaluateConditions', () => {
     expect(evaluateConditions(list, facts({ attackVector: 'network', privilegesRequired: 'low' }))).toBe(false)
   })
 
+  it('with "any", one condition that holds is enough', () => {
+    const both = facts({ attackVector: 'network', privilegesRequired: 'none' })
+    const one = facts({ attackVector: 'network', privilegesRequired: 'low' })
+    const neither = facts({ attackVector: 'local', privilegesRequired: 'low' })
+    expect(evaluateConditions(list, both, 'any')).toBe(true)
+    expect(evaluateConditions(list, one, 'any')).toBe(true)
+    expect(evaluateConditions(list, neither, 'any')).toBe(false)
+    expect(evaluateConditions(list, one, 'all')).toBe(false)
+    expect(evaluateConditions(list, one)).toBe(false)
+  })
+
+  it('passes an empty list whichever way it combines', () => {
+    expect(evaluateConditions([], noFacts, 'any')).toBe(true)
+    expect(evaluateConditions([], noFacts, 'all')).toBe(true)
+  })
+
+  it('still lets missing data pass, so "any" also passes when one condition cannot be judged', () => {
+    expect(evaluateConditions(list, facts({ attackVector: 'local' }), 'any')).toBe(true)
+    expect(evaluateConditions(list, facts({ attackVector: 'local' }), 'all')).toBe(false)
+  })
+
   it('names the first condition that fails', () => {
     expect(failedCondition(list, facts({ attackVector: 'local', privilegesRequired: 'low' }))).toEqual(list[0])
     expect(failedCondition(list, facts({ attackVector: 'network', privilegesRequired: 'low' }))).toEqual(list[1])

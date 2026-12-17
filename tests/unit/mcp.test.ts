@@ -2,7 +2,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
 import { tokenScopes } from '../../shared/api-auth'
-import { alertView, channelsToLinks, clip, compact, cveListItem, cveRecordView, cveSearchFromInput, mcpToolNames, mcpTools, untrustedNotice, watchView } from '../../shared/mcp'
+import { alertView, channelsToLinks, clip, compact, cveListItem, cveRecordView, cveSearchFromInput, insightNotice, mcpToolNames, mcpTools, profileSchemaView, untrustedNotice, watchView } from '../../shared/mcp'
+import { profileFactIds } from '../../shared/profile'
+import { verdictRuleIds } from '../../shared/verdict'
 import { defaultFilters } from '../../shared/types'
 import { filtersPatchSchema, filtersSchema, watchInputSchema, watchKeyPattern, watchKeySchema } from '../../shared/validation'
 import { buildMcpServer } from '../../server/utils/mcp'
@@ -76,13 +78,61 @@ describe('channelsToLinks', () => {
   })
 })
 
+describe('profile_schema', () => {
+  const view = profileSchemaView()
+
+  it('lists every profile fact with its type and meaning', () => {
+    expect(view.facts.map(f => f.id)).toEqual(profileFactIds)
+    for (const fact of view.facts) {
+      expect(fact.description, fact.id).toBeTruthy()
+      expect(['boolean', 'string[]']).toContain(fact.type)
+    }
+    expect(view.facts.find(f => f.id === 'os')?.allowedValues).toContain('linux')
+    expect(view.facts.find(f => f.id === 'internet_facing')?.allowedValues).toEqual([true, false])
+  })
+
+  it('lists the rules, the verdicts and the triage modes', () => {
+    expect(view.rules.map(r => r.id)).toEqual([...verdictRuleIds])
+    expect(view.verdicts).toEqual(['relevant', 'unsure', 'not_relevant'])
+    expect(view.aiTriage.map(m => m.mode)).toEqual(['off', 'label', 'downgrade', 'suppress'])
+    expect(view.notice).toContain('rules nothing out')
+  })
+
+  it('is what upsert_watch and preview_watch accept: the same keys, nothing else', () => {
+    const upsert = mcpTools.upsert_watch.input
+    const base = { key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }] }
+    const all = Object.fromEntries(view.facts.map(f => [f.id, f.type === 'boolean' ? true : f.id === 'os' ? ['linux'] : ['saml']]))
+    expect(upsert.safeParse({ ...base, profile: all }).success).toBe(true)
+    expect(upsert.safeParse({ ...base, profile: { internet_facing: null, modules: [] } }).success).toBe(true)
+    expect(upsert.safeParse({ ...base, profile: { made_up: true } }).success).toBe(false)
+    expect(upsert.safeParse({ ...base, profile: { internet_facing: 'yes' } }).success).toBe(false)
+  })
+})
+
+describe('upsert_watch relevance check input', () => {
+  const upsert = mcpTools.upsert_watch.input
+  const base = { key: 'stack:x', name: 'X', rules: [{ type: 'keyword', value: 'keycloak' }] }
+
+  it('takes an aiTriage mode and refuses an unknown one', () => {
+    for (const mode of ['off', 'label', 'downgrade', 'suppress']) expect(upsert.safeParse({ ...base, aiTriage: mode }).success, mode).toBe(true)
+    expect(upsert.safeParse({ ...base, aiTriage: 'block' }).success).toBe(false)
+    expect(upsert.parse(base)).not.toHaveProperty('aiTriage')
+  })
+
+  it('takes a route match of all or any and defaults to all', () => {
+    const route = (extra: object) => ({ ...base, channels: [{ channelId: channelA, conditions: [{ field: 'kev', op: 'eq', value: true }], ...extra }] })
+    expect(upsert.parse(route({})).channels![0]!.match).toBe('all')
+    expect(upsert.parse(route({ match: 'any' })).channels![0]!.match).toBe('any')
+    expect(upsert.safeParse(route({ match: 'some' })).success).toBe(false)
+  })
+})
+
 describe('tool table', () => {
   it('lists exactly the planned tools', () => {
     expect([...mcpToolNames].sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'search_cves', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'upsert_watch',
     ])
-    // Exposure profiles belong to a later phase.
-    expect(mcpToolNames).not.toContain('profile_schema')
+    expect(mcpTools.profile_schema).toMatchObject({ scope: 'read', cls: 'reads' })
   })
 
   it.each(mcpToolNames)('%s has a description, a title, a schema, a scope and a class', (name) => {
@@ -245,7 +295,7 @@ describe('compact output', () => {
   })
 
   it('shows a watch with its channels in the shape upsert_watch takes', () => {
-    const route = { channelId: channelA, conditions: [], template: null }
+    const route = { channelId: channelA, conditions: [], match: 'all', template: null }
     const view = watchView({
       id: 'w1', key: null, name: 'API', enabled: true, mode: 'instant', digestHour: 7,
       rules: [{ type: 'keyword', value: 'keycloak' }], filters: { minCvss: 7 }, routes: [route],
@@ -255,6 +305,31 @@ describe('compact output', () => {
     expect(view.channels).toEqual([route])
     expect(view.filters).toEqual({ ...defaultFilters, minCvss: 7 })
     expect(watchView({ ...view, key: 'stack:api', routes: [], createdAt: '', updatedAt: '', id: 'w1', name: 'API', enabled: true, mode: 'instant', digestHour: 7, rules: [], filters: {} })).toMatchObject({ key: 'stack:api' })
+  })
+
+  it('shows the insight of a CVE with a note that a model wrote it', () => {
+    const base = { ...listed, state: 'PUBLISHED', updatedAt: null, cvssVector: null, cvssAv: null, cvssAc: null, cvssAt: null, cvssPr: null, cvssUi: null, cvssScope: null, cwes: [], packages: [], ghsaPackages: [], references: [], epssPercentile: null, ghsaIds: [] }
+    expect(cveRecordView({ ...base, insight: null })).not.toHaveProperty('insight')
+    const insight = { summary: 'Remote code execution in the login form.', attackPath: 'network', flags: { requiresAuth: false }, conflict: false, model: 'claude-test', aiGenerated: true as const }
+    const view = cveRecordView({ ...base, insight })
+    expect(view.insight).toMatchObject({ summary: insight.summary, model: 'claude-test', aiGenerated: true, notice: insightNotice })
+    expect(insightNotice).toContain('can be wrong')
+  })
+
+  it('carries a verdict on a listed CVE only when there is one', () => {
+    expect(cveListItem(listed)).not.toHaveProperty('verdict')
+    const verdict = { value: 'not_relevant' as const, rule: 'local_only', reason: 'Needs a local shell.', facts: ['untrusted_shell_access'] }
+    expect(cveListItem({ ...listed, verdict })).toMatchObject({ verdict })
+  })
+
+  it('shows the outcome, verdict and feedback of an alert', () => {
+    const base = { id: 'a', kind: 'cve', subjectKey: 'CVE-1', matchedBy: 'keyword "x"', createdAt: '2026-12-01', cveTitle: null, cvssScore: null, cvssSeverity: null, releaseUrl: null }
+    const verdict = { value: 'unsure', rule: 'no_insight', reason: 'No analysis yet.', facts: [] as string[], reasonKey: 'verdict.reason.no_insight' }
+    const view = alertView({ ...base, outcome: 'sent', triageStatus: 'done', verdict, feedback: 'wrong' })
+    expect(view).toMatchObject({ outcome: 'sent', feedback: 'wrong', verdict: { value: 'unsure', rule: 'no_insight', reason: 'No analysis yet.' } })
+    // The localisation key is for the web app; an agent reads the English reason.
+    expect(view.verdict).not.toHaveProperty('reasonKey')
+    expect(alertView({ ...base, verdict: null })).not.toHaveProperty('verdict')
   })
 
   it('renames the alert subject and keeps only what is set', () => {

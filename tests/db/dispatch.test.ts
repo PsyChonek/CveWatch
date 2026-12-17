@@ -27,6 +27,9 @@ run('channel routes and digests', () => {
   let releaseId: string
 
   beforeAll(async () => {
+    // New watches default to the label mode: with no key the check has nothing to wait for,
+    // and a test here must never reach the model.
+    vi.stubEnv('NUXT_ANTHROPIC_API_KEY', '')
     const [user] = await db.insert(schema.users).values({ provider: 'test', providerId: tag, name: tag }).returning()
     userId = user!.id
     for (const key of ['a', 'b', 'c'] as const) {
@@ -54,6 +57,7 @@ run('channel routes and digests', () => {
   })
 
   afterAll(async () => {
+    vi.unstubAllEnvs()
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
@@ -164,6 +168,52 @@ run('channel routes and digests', () => {
     // Nothing left: the next day it is not picked up again.
     await processDigests(new Date(Date.UTC(2031, 0, 7, hour, 0)), send)
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the digest when every channel fails and sends it again at the next run', async () => {
+    const [hour] = await quietHours(1) as [number]
+    const watchId = await makeWatch('daily', hour, [{ key: 'a' }, { key: 'b' }])
+    await createCveAlerts([cveId], 'cve')
+
+    const failing = vi.fn(async (_channel: typeof schema.channels.$inferSelect, _items: AlertItem[], _intro?: string): Promise<SendResult> => ({ ok: false, permanent: false }))
+    await processDigests(new Date(Date.UTC(2031, 0, 9, hour, 5)), failing)
+    expect(failing).toHaveBeenCalledTimes(2)
+    const [unsent] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(unsent!.digestSentAt).toBeNull()
+    const [watchAfterFailure] = await db.select().from(schema.watches).where(eq(schema.watches.id, watchId))
+    expect(watchAfterFailure!.lastDigestAt).toBeNull()
+
+    const send = sender()
+    await processDigests(new Date(Date.UTC(2031, 0, 9, hour, 20)), send)
+    expect(send).toHaveBeenCalledTimes(2)
+    const [sent] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(sent!.digestSentAt).not.toBeNull()
+    const [watchAfter] = await db.select().from(schema.watches).where(eq(schema.watches.id, watchId))
+    expect(watchAfter!.lastDigestAt).not.toBeNull()
+  })
+
+  it('counts a send that throws as a failure and keeps the digest', async () => {
+    const [hour] = await quietHours(1) as [number]
+    const watchId = await makeWatch('daily', hour, [{ key: 'a' }])
+    await createCveAlerts([cveId], 'cve')
+    const throwing = vi.fn(async (_channel: typeof schema.channels.$inferSelect, _items: AlertItem[], _intro?: string): Promise<SendResult> => {
+      throw new Error('network down')
+    })
+    await processDigests(new Date(Date.UTC(2031, 0, 10, hour, 5)), throwing)
+    expect(throwing).toHaveBeenCalledTimes(1)
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert!.digestSentAt).toBeNull()
+  })
+
+  it('marks the digest sent when some channels got it, so they do not get it twice', async () => {
+    const [hour] = await quietHours(1) as [number]
+    const watchId = await makeWatch('daily', hour, [{ key: 'a' }, { key: 'b' }])
+    await createCveAlerts([cveId], 'cve')
+    const half = vi.fn(async (channel: typeof schema.channels.$inferSelect, _items: AlertItem[], _intro?: string): Promise<SendResult> => ({ ok: channel.id === channelIds.a, permanent: false }))
+    await processDigests(new Date(Date.UTC(2031, 0, 11, hour, 5)), half)
+    expect(half).toHaveBeenCalledTimes(2)
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert!.digestSentAt).not.toBeNull()
   })
 
   it('leaves an instant watch without pending digest alerts alone', async () => {

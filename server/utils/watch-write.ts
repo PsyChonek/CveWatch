@@ -1,6 +1,6 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 import type { ChannelRoute } from '../../shared/routes'
-import { storedConditions } from '../../shared/routes'
+import { storedConditions, storedMatch } from '../../shared/routes'
 import type { WatchInput } from '../../shared/validation'
 import { useDb, schema } from './db'
 
@@ -35,6 +35,7 @@ export async function setWatchChannels(watchId: string, channelIds: string[], ro
     watchId,
     channelId,
     conditions: byChannel.get(channelId)?.conditions ?? [],
+    match: byChannel.get(channelId)?.match ?? 'all',
     template: byChannel.get(channelId)?.template ?? null,
   }))
   await db.insert(schema.watchChannels).values(links)
@@ -42,8 +43,8 @@ export async function setWatchChannels(watchId: string, channelIds: string[], ro
 }
 
 // Every linked channel with its route, in the shape the API sends and accepts.
-export function routesOf(links: { channelId: string, conditions: unknown, template: string | null }[]): ChannelRoute[] {
-  return links.map(l => ({ channelId: l.channelId, conditions: storedConditions(l.conditions), template: l.template }))
+export function routesOf(links: { channelId: string, conditions: unknown, match: unknown, template: string | null }[]): ChannelRoute[] {
+  return links.map(l => ({ channelId: l.channelId, conditions: storedConditions(l.conditions), match: storedMatch(l.match), template: l.template }))
 }
 
 export function watchValues(input: WatchInput) {

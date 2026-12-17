@@ -48,6 +48,23 @@ export const verdictRuleIds = [
 ] as const
 export type VerdictRuleId = typeof verdictRuleIds[number]
 
+// What each rule does, in English, for MCP profile_schema: an agent that knows which fact
+// moves which verdict can ask the user the right questions. Completeness is typed, and
+// tests/unit/verdict.test.ts checks that it follows `verdictRuleIds`.
+export const verdictRuleInfo: Record<VerdictRuleId, { verdict: VerdictValue, facts: ProfileFactId[], description: string }> = {
+  always_deliver_kev: { verdict: 'relevant', facts: [], description: 'The CVE is in the CISA KEV catalog (exploited in the wild). Always delivered, whatever the profile says.' },
+  always_deliver_critical_network: { verdict: 'relevant', facts: [], description: 'CVSS 9.0 or higher, reachable over the network, no privileges needed. Always delivered, whatever the profile says.' },
+  no_insight: { verdict: 'unsure', facts: [], description: 'The CVE text has not been analysed, so nothing can be ruled out. Delivered normally.' },
+  insight_conflict: { verdict: 'unsure', facts: [], description: 'The text analysis and the CVSS vector disagree on how far away the attacker can be. Neither is trusted; delivered normally.' },
+  local_only: { verdict: 'not_relevant', facts: ['untrusted_shell_access'], description: 'The flaw needs local access and untrusted_shell_access is false.' },
+  feature_not_enabled: { verdict: 'not_relevant', facts: ['modules'], description: 'The flaw needs an optional feature that is not in the modules list. Only applies when modules is given.' },
+  admin_sso_only: { verdict: 'not_relevant', facts: ['admin_sso_only'], description: 'The flaw needs an administrator account and admin_sso_only is true.' },
+  user_interaction_untrusted_users: { verdict: 'not_relevant', facts: ['untrusted_users'], description: 'The flaw needs a user to click or open something and untrusted_users is false.' },
+  internal_network_only: { verdict: 'not_relevant', facts: ['internet_facing', 'untrusted_users'], description: 'The flaw is reached over the network, internet_facing is false and untrusted_users is false.' },
+  exposed_network: { verdict: 'relevant', facts: ['internet_facing', 'modules'], description: 'The flaw is reachable over the network, internet_facing is true and the text names no limiting condition.' },
+  no_rule: { verdict: 'unsure', facts: [], description: 'No rule applies, so the alert is delivered normally.' },
+}
+
 export interface VerdictResult {
   verdict: VerdictValue
   rule: VerdictRuleId
@@ -57,6 +74,19 @@ export interface VerdictResult {
   reason: string
   reasonKey: string
   reasonParams: Record<string, string | number>
+}
+
+// A verdict as it leaves the system (webhooks, MCP, preview): the value, the rule that
+// decided it, the profile facts it read and the English reason.
+export interface VerdictView {
+  value: VerdictValue
+  rule: string
+  reason: string
+  facts: string[]
+}
+
+export function verdictView(result: VerdictResult): VerdictView {
+  return { value: result.verdict, rule: result.rule, reason: result.reason, facts: result.facts }
 }
 
 function result(verdict: VerdictValue, rule: VerdictRuleId, reason: string, facts: ProfileFactId[] = [], params: Record<string, string | number> = {}): VerdictResult {

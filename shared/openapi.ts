@@ -2,8 +2,10 @@ import { z } from 'zod'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
-import { profileSchema, previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
+import { alertFeedbackSchema, profileSchema, previewInputSchema, watchInputSchema, watchKeyPattern } from './validation'
 import { aiTriageModes } from './types'
+import { feedbackValues, triageStatuses } from './triage'
+import { verdicts } from './conditions'
 
 // OpenAPI 3.1 description of /api/v1, served at /api/v1/openapi.json. The request bodies
 // are generated from the same zod schemas the handlers validate with, so they cannot
@@ -42,6 +44,7 @@ interface Param {
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const idParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the watch.', schema: { type: 'string', format: 'uuid' } }
+const alertIdParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the alert, as returned in the alert list of a watch.', schema: { type: 'string', format: 'uuid' } }
 const pageParam: Param = { name: 'page', in: 'query', description: 'Page number, 50 results per page.', schema: { type: 'integer', minimum: 1, maximum: 200, default: 1 } }
 
 const filterParams: Param[] = [
@@ -103,8 +106,13 @@ export const operations: Operation[] = [
   },
   {
     id: 'listWatchAlerts', method: 'get', path: '/api/v1/watches/{id}/alerts', summary: 'List the alerts of a watch', tag: 'Watches', scope: 'read', limit: 'reads',
-    description: 'The latest 100 alerts, newest first.',
+    description: 'The latest 100 alerts, newest first. With the relevance check on, each alert carries its verdict and the reason, and `outcome` says where it went.',
     parameters: [idParam], response: { status: '200', schema: { type: 'array', items: ref('Alert') }, description: 'Alerts.' }, notFound: true,
+  },
+  {
+    id: 'rateAlertVerdict', method: 'post', path: '/api/v1/alerts/{id}/feedback', summary: 'Say whether the verdict on an alert was right', tag: 'Watches', scope: 'write', limit: 'writes',
+    description: 'Stores `correct` or `wrong` on one of your alerts, or `null` to take it back. Only an alert that has a verdict can be rated (422 otherwise). The label is kept with the alert and included in your account export.',
+    parameters: [alertIdParam], body: 'AlertFeedbackInput', response: { status: '200', schema: ref('AlertFeedback'), description: 'The stored feedback.' }, notFound: true,
   },
   {
     id: 'previewWatch', method: 'post', path: '/api/v1/watches/preview', summary: 'Preview what a watch would have caught', tag: 'Watches', scope: 'read', limit: 'heavy',
@@ -207,6 +215,11 @@ function schemas(): Record<string, unknown> {
     },
     WatchInput: jsonSchema(watchInputSchema),
     PreviewInput: jsonSchema(previewInputSchema),
+    AlertFeedbackInput: jsonSchema(alertFeedbackSchema),
+    AlertFeedback: {
+      type: 'object',
+      properties: { id: { type: 'string', format: 'uuid' }, feedback: nullable({ type: 'string', enum: [...feedbackValues] }) },
+    },
     Watch: {
       type: 'object',
       description: 'The watch as stored: the fields of WatchInput plus ids and timestamps. `routes` has one entry per linked channel.',
@@ -223,7 +236,7 @@ function schemas(): Record<string, unknown> {
         profile: { ...jsonSchema(profileSchema), description: 'The exposure profile: facts about your stack that the relevance check reads. An empty object means nothing is known.' },
         aiTriage: { type: 'string', enum: [...aiTriageModes], description: 'What happens to alerts judged not relevant: off, label (send at once, attach the verdict), downgrade (daily digest) or suppress (not sent).' },
         channelIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
-        routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' } }, template: nullable({ type: 'string' }) } } },
+        routes: { type: 'array', items: { type: 'object', properties: { channelId: { type: 'string', format: 'uuid' }, conditions: { type: 'array', items: { type: 'object' } }, match: { type: 'string', enum: ['all', 'any'], description: 'Whether every condition has to hold (all) or one is enough (any).' }, template: nullable({ type: 'string' }) } } },
         alertsLast30Days: { type: 'integer', description: 'Only in the list.' },
         createdAt: dateTime,
         updatedAt: dateTime,
@@ -263,6 +276,22 @@ function schemas(): Record<string, unknown> {
         cvssScore: nullable({ type: 'number' }),
         cvssSeverity: nullable({ type: 'string' }),
         releaseUrl: nullable({ type: 'string' }),
+        triageStatus: { type: 'string', enum: [...triageStatuses], description: 'none: no relevance check. pending: waiting for the analysis of the CVE text. done: checked. timed_out: sent without a verdict because the check took too long or failed.' },
+        outcome: { type: 'string', enum: ['checking', 'sent', 'digest', 'digest_sent', 'not_sent'], description: 'Where the alert went: sent to channels, waiting for or included in the daily digest, held while checked, or not sent (suppressed, or no channel route accepted it).' },
+        verdict: nullable({
+          type: 'object',
+          description: 'The watch\'s verdict on the CVE. Null without a relevance check or before one is made.',
+          properties: {
+            value: { type: 'string', enum: [...verdicts] },
+            rule: { type: 'string' },
+            reason: { type: 'string', description: 'Short English text.' },
+            reasonKey: nullable({ type: 'string' }),
+            reasonParams: { type: 'object', additionalProperties: true },
+            facts: { type: 'array', items: { type: 'string' }, description: 'Ids of the profile facts the rule read.' },
+          },
+        }),
+        feedback: nullable({ type: 'string', enum: [...feedbackValues] }),
+        feedbackAt: nullable(dateTime),
       },
     },
     Usage: {

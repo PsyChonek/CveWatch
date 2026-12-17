@@ -127,12 +127,18 @@ export interface StoredInsight {
   createdAt: Date
 }
 
+type InsightRow = typeof schema.cveInsights.$inferSelect
+
 // The stored insight when it still fits the CVE: same text, same prompt version.
-async function loadInsight(row: CveRow): Promise<StoredInsight | null> {
-  const [found] = await useDb().select().from(schema.cveInsights).where(eq(schema.cveInsights.cveId, row.id))
+export function storedInsightOf(row: CveRow, found: InsightRow | undefined): StoredInsight | null {
   if (!found || found.promptVersion !== insightPromptVersion || found.descriptionHash !== descriptionHash(row.title, row.description)) return null
   const fields = storedInsightFields(found.fields)
   return fields ? { cveId: found.cveId, fields, conflict: found.conflict, model: found.model, promptVersion: found.promptVersion, createdAt: found.createdAt } : null
+}
+
+async function loadInsight(row: CveRow): Promise<StoredInsight | null> {
+  const [found] = await useDb().select().from(schema.cveInsights).where(eq(schema.cveInsights.cveId, row.id))
+  return storedInsightOf(row, found)
 }
 
 // Read only: what is stored and still valid, never a model call. For pages and tools that
@@ -146,6 +152,30 @@ export async function getInsight(cveId: string): Promise<StoredInsight | null> {
     logger.warn('insight lookup failed', { cve: cveId, error: errorMessage(err) })
     return null
   }
+}
+
+// The same for many CVEs in one query. A CVE without a valid insight is not in the map.
+export async function getInsights(rows: CveRow[]): Promise<Map<string, StoredInsight>> {
+  const out = new Map<string, StoredInsight>()
+  if (!rows.length) return out
+  try {
+    const found = await useDb().select().from(schema.cveInsights).where(inArray(schema.cveInsights.cveId, rows.map(r => r.id)))
+    const byId = new Map(found.map(f => [f.cveId, f]))
+    for (const row of rows) {
+      const insight = storedInsightOf(row, byId.get(row.id))
+      if (insight) out.set(row.id, insight)
+    }
+  }
+  catch (err) {
+    logger.warn('insight lookup failed', { cves: rows.length, error: errorMessage(err) })
+  }
+  return out
+}
+
+// True when a new insight can be made (a key is set). Without one, waiting for an insight
+// is pointless.
+export function insightEnabled(): boolean {
+  return insightConfig().enabled
 }
 
 function startOfUtcDay(): Date {

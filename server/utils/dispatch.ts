@@ -1,15 +1,24 @@
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
-import { routeAllows, storedConditions } from '../../shared/routes'
+import { insightView } from '../../shared/insight'
+import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { ChannelRoute, RouteSubject } from '../../shared/routes'
+import { planNewAlert } from '../../shared/triage'
+import type { NewAlertPlan } from '../../shared/triage'
 import type { ChannelType } from '../../shared/types'
+import { computeVerdict } from '../../shared/verdict'
+import type { VerdictResult } from '../../shared/verdict'
+import { insertDeliveries, loadRoutes } from './alert-delivery'
 import type { AlertItem, ChannelSecret } from './channels'
 import { sendToChannel } from './channels'
 import { decryptJson } from './crypto'
 import { useDb, schema } from './db'
+import { getInsights, insightEnabled, storedInsightOf } from './insight'
+import type { InsightClient, StoredInsight } from './insight'
 import { errorMessage, logger } from './logger'
 import { matchCve, matchRelease } from './matcher'
 import type { CveRow } from './store'
 import { sourceStaleAfterMinutes, toMatchable } from './store'
+import { runAlertTriage, verdictColumns } from './triage'
 
 // A CVE published longer ago than this does not alert as "new" when it is
 // merely updated; it can still alert when CISA adds it to KEV.
@@ -40,39 +49,46 @@ async function enabledWatchesWithChannels(): Promise<WatchTarget[]> {
   const db = useDb()
   const watches = await db.select().from(schema.watches).where(and(eq(schema.watches.enabled, true), notSuspended(schema.watches.userId)))
   if (!watches.length) return []
-  const links = await db
-    .select({ watchId: schema.watchChannels.watchId, channelId: schema.watchChannels.channelId, conditions: schema.watchChannels.conditions, template: schema.watchChannels.template })
-    .from(schema.watchChannels)
-    .innerJoin(schema.channels, eq(schema.channels.id, schema.watchChannels.channelId))
-    .where(and(inArray(schema.watchChannels.watchId, watches.map(w => w.id)), isNull(schema.channels.disabledAt)))
-  return watches.map(w => ({
-    watch: w,
-    routes: links.filter(l => l.watchId === w.id).map(l => ({ channelId: l.channelId, conditions: storedConditions(l.conditions), template: l.template })),
-  }))
+  const routes = await loadRoutes(watches.map(w => w.id))
+  return watches.map(w => ({ watch: w, routes: routes.get(w.id) ?? [] }))
+}
+
+// How a new alert starts out under the watch's relevance check (shared/triage.ts). The
+// verdict is only kept on the alert when it is final; while the insight is still to come
+// the alert is created without one.
+interface NewTriage {
+  plan: NewAlertPlan
+  verdict: VerdictResult | null
+}
+
+function newAlertTriage(watch: WatchRow, cve: ReturnType<typeof toMatchable>, insight: StoredInsight | null, aiAvailable: boolean): NewTriage {
+  const verdict = computeVerdict({ cve, insight: insight ? { fields: insight.fields, conflict: insight.conflict } : null, profile: watch.profile })
+  const plan = planNewAlert({ mode: watch.aiTriage, verdict, hasInsight: insight !== null, aiAvailable })
+  return { plan, verdict: plan.status === 'done' ? verdict : null }
 }
 
 // Deliveries are made for the channels whose route lets the alert through. An alert that
-// no route accepts is still recorded, so the watch history shows it.
+// no route accepts is still recorded, so the watch history shows it. With the relevance
+// check on, a CVE alert may start `pending` (waiting for its insight, and without
+// deliveries unless the mode is label), be moved to the digest or be recorded only.
 async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: RouteSubject, values: {
   kind: 'cve' | 'kev' | 'release'
   subjectKey: string
   cveId?: string
   releaseId?: string
   matchedBy: string
-}): Promise<boolean> {
+}, triage?: NewTriage): Promise<boolean> {
   const db = useDb()
+  const plan: NewAlertPlan = triage?.plan ?? { status: 'none', action: 'deliver' }
   // A daily watch collects alerts into its digest, which filters per channel when it is sent.
-  const digest = watch.mode === 'daily'
+  const digest = plan.action === 'digest' || (plan.action !== 'record' && watch.mode === 'daily')
   const [alert] = await db.insert(schema.alerts)
-    .values({ watchId: watch.id, digest, ...values })
+    .values({ watchId: watch.id, digest, triageStatus: plan.status, ...verdictColumns(triage?.verdict ?? null), ...values })
     .onConflictDoNothing()
     .returning({ id: schema.alerts.id })
   if (!alert) return false
-  const channelIds = routes.filter(r => routeAllows(r.conditions, subject)).map(r => r.channelId)
-  if (!digest && channelIds.length) {
-    await db.insert(schema.deliveries)
-      .values(channelIds.map(channelId => ({ alertId: alert.id, channelId })))
-      .onConflictDoNothing()
+  if (!digest && plan.action === 'deliver') {
+    await insertDeliveries(db, alert.id, routes, subject.kind === 'release' ? subject : { ...subject, verdict: triage?.verdict?.verdict ?? null })
   }
   return true
 }
@@ -85,8 +101,12 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
   if (!watches.length) return 0
   const newCutoff = Date.now() - newCveWindowDays * 24 * 3600 * 1000
   let created = 0
+  const triaged = watches.some(w => w.watch.aiTriage !== 'off')
+  const aiAvailable = insightEnabled()
   for (let i = 0; i < cveIds.length; i += 500) {
     const rows = await db.select().from(schema.cves).where(inArray(schema.cves.id, cveIds.slice(i, i + 500)))
+    // Stored insights for the whole batch in one query, and only when some watch uses them.
+    const insights = triaged ? await getInsights(rows) : new Map<string, StoredInsight>()
     for (const row of rows) {
       if (row.state !== 'PUBLISHED') continue
       if (kind === 'cve' && row.publishedAt && row.publishedAt.getTime() < newCutoff) continue
@@ -96,7 +116,8 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
         if (kind === 'kev' && !watch.filters.notifyKev) continue
         const result = matchCve(watch.rules, watch.filters, cve)
         if (!result.matched) continue
-        if (await createAlert(watch, routes, { kind, cve }, { kind, subjectKey: row.id, cveId: row.id, matchedBy: result.by })) created++
+        const triage = watch.aiTriage === 'off' ? undefined : newAlertTriage(watch, cve, insights.get(row.id) ?? null, aiAvailable)
+        if (await createAlert(watch, routes, { kind, cve }, { kind, subjectKey: row.id, cveId: row.id, matchedBy: result.by }, triage)) created++
       }
     }
   }
@@ -106,8 +127,20 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
 
 export async function dispatchCveAlerts(cveIds: string[], kind: 'cve' | 'kev') {
   const created = await createCveAlerts(cveIds, kind)
-  if (created) await processDeliveries()
+  if (created) {
+    await processDeliveries()
+    kickTriage()
+  }
   return created
+}
+
+// Starts the triage of alerts that wait for their insight without holding up the ingest
+// run that created them: a model call can take half a minute. Whatever this misses, the
+// triage:alerts task picks up within a minute.
+export function kickTriage() {
+  void runAlertTriage()
+    .then(run => (run.resolved || run.failedOpen ? processDeliveries() : undefined))
+    .catch(err => logger.warn('alert triage after ingest failed', { error: errorMessage(err) }))
 }
 
 export async function createReleaseAlerts(releaseIds: string[]) {
@@ -189,21 +222,34 @@ interface LoadedAlert {
   subject: RouteSubject
 }
 
-async function loadAlerts(alertIds: string[]): Promise<Map<string, LoadedAlert>> {
+// The stored verdict and the insight belong in a message only for a watch that has the
+// relevance check on: switching it off means no AI text reaches its channels.
+function triageParts(alert: typeof schema.alerts.$inferSelect, aiTriage: WatchRow['aiTriage'], cve: CveRow, insight: typeof schema.cveInsights.$inferSelect | null): Pick<AlertItem, 'verdict' | 'insight'> {
+  if (aiTriage === 'off') return { verdict: null, insight: null }
+  const stored = storedInsightOf(cve, insight ?? undefined)
+  return {
+    verdict: alert.verdict ? { value: alert.verdict, rule: alert.verdictRule ?? '', reason: alert.verdictReason ?? '', facts: alert.verdictFacts } : null,
+    insight: stored ? insightView(stored) : null,
+  }
+}
+
+export async function loadAlerts(alertIds: string[]): Promise<Map<string, LoadedAlert>> {
   const db = useDb()
   const out = new Map<string, LoadedAlert>()
   if (!alertIds.length) return out
   const rows = await db
-    .select({ alert: schema.alerts, watchName: schema.watches.name, cve: schema.cves, release: schema.releases })
+    .select({ alert: schema.alerts, watchName: schema.watches.name, aiTriage: schema.watches.aiTriage, cve: schema.cves, release: schema.releases, insight: schema.cveInsights })
     .from(schema.alerts)
     .innerJoin(schema.watches, eq(schema.watches.id, schema.alerts.watchId))
     .leftJoin(schema.cves, eq(schema.cves.id, schema.alerts.cveId))
+    .leftJoin(schema.cveInsights, eq(schema.cveInsights.cveId, schema.alerts.cveId))
     .leftJoin(schema.releases, eq(schema.releases.id, schema.alerts.releaseId))
     .where(inArray(schema.alerts.id, alertIds))
   for (const r of rows) {
     const watchId = r.alert.watchId
     if (r.cve && r.alert.kind !== 'release') {
-      out.set(r.alert.id, { watchId, item: cveAlertItem(r.cve, r.alert.kind, r.watchName, r.alert.matchedBy), subject: { kind: r.alert.kind, cve: toMatchable(r.cve) } })
+      const item = { ...cveAlertItem(r.cve, r.alert.kind, r.watchName, r.alert.matchedBy), ...triageParts(r.alert, r.aiTriage, r.cve, r.insight) }
+      out.set(r.alert.id, { watchId, item, subject: { kind: r.alert.kind, cve: toMatchable(r.cve), verdict: r.aiTriage === 'off' ? null : r.alert.verdict } })
     }
     else if (r.release) {
       out.set(r.alert.id, { watchId, item: releaseAlertItem(r.release, r.watchName, r.alert.matchedBy), subject: { kind: 'release' } })
@@ -315,7 +361,19 @@ export async function processDeliveries() {
 // sent here, whatever the watch's mode is now: a daily watch collects them, and an
 // instant watch has them when its mode was switched or when triage downgrades an alert
 // to the digest. `send` is a seam for tests.
-export async function processDigests(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow) {
+//
+// Triage runs first, so alerts still waiting for their verdict are decided before the
+// digest is built (the ones it cannot decide go out unchecked), and each item carries
+// its verdict.
+//
+// A digest counts as sent when at least one channel took it, or when no channel was left
+// to send to. If every send failed the alerts stay unsent and the watch is tried again
+// at the next run (every 15 minutes) for as long as its digest hour lasts, and again the
+// next day if that was not enough. When only some channels failed the digest is still
+// marked sent: the alerts have no per-channel record, resending would repeat the digest
+// on the channels that got it, and a failing channel is already counted, shown in the
+// app and disabled after repeated failures (sendToChannelRow).
+export async function processDigests(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow, triage: { client?: InsightClient } = {}) {
   const db = useDb()
   const hour = now.getUTCHours()
   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
@@ -332,24 +390,50 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
     or(eq(schema.watches.mode, 'daily'), exists(pendingDigest)),
   ))
   for (const watch of watches) {
+    try {
+      await runAlertTriage({ watchIds: [watch.id], force: true, client: triage.client })
+    }
+    catch (err) {
+      // Fail open: the digest goes out with what it has.
+      logger.warn('triage before the digest failed', { watch: watch.id, error: errorMessage(err) })
+    }
     const pending = await db.select({ id: schema.alerts.id }).from(schema.alerts).where(and(
       eq(schema.alerts.watchId, watch.id),
       eq(schema.alerts.digest, true),
       isNull(schema.alerts.digestSentAt),
     ))
-    await db.update(schema.watches).set({ lastDigestAt: now }).where(eq(schema.watches.id, watch.id))
-    if (!pending.length) continue
+    if (!pending.length) {
+      await db.update(schema.watches).set({ lastDigestAt: now }).where(eq(schema.watches.id, watch.id))
+      continue
+    }
     const alerts = [...(await loadAlerts(pending.map(p => p.id))).values()]
-    const links = await db.select({ channel: schema.channels, conditions: schema.watchChannels.conditions, template: schema.watchChannels.template }).from(schema.watchChannels)
+    const links = await db.select({ channel: schema.channels, conditions: schema.watchChannels.conditions, match: schema.watchChannels.match, template: schema.watchChannels.template }).from(schema.watchChannels)
       .innerJoin(schema.channels, eq(schema.channels.id, schema.watchChannels.channelId))
       .where(and(eq(schema.watchChannels.watchId, watch.id), isNull(schema.channels.disabledAt)))
-    for (const { channel, conditions, template } of links) {
+    let attempted = 0
+    let failed = 0
+    for (const { channel, conditions, match, template } of links) {
       // Each channel gets the part of the digest its route lets through.
       const route = storedConditions(conditions)
-      const items = alerts.filter(a => routeAllows(route, a.subject)).map(a => ({ ...a.item, template }))
+      const how = storedMatch(match)
+      const items = alerts.filter(a => routeAllows(route, a.subject, how)).map(a => ({ ...a.item, template }))
       if (!items.length) continue
-      await send(channel, items, `Daily digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)
+      attempted++
+      let ok = false
+      try {
+        ok = (await send(channel, items, `Daily digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)).ok
+      }
+      catch (err) {
+        logger.warn('digest send threw', { watch: watch.id, channel: channel.id, error: errorMessage(err) })
+      }
+      if (!ok) failed++
     }
+    if (attempted > 0 && failed === attempted) {
+      logger.warn('digest not sent, trying again at the next run', { watch: watch.id, channels: attempted })
+      continue
+    }
+    if (failed) logger.warn('digest sent to some channels only', { watch: watch.id, failed, channels: attempted })
+    await db.update(schema.watches).set({ lastDigestAt: now }).where(eq(schema.watches.id, watch.id))
     await db.update(schema.alerts).set({ digestSentAt: now }).where(inArray(schema.alerts.id, pending.map(p => p.id)))
   }
 }

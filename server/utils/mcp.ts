@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import pkg from '../../package.json'
 import { hasScope, parseBearer } from '../../shared/api-auth'
-import { alertView, channelsToLinks, cveListItem, cveRecordView, cveSearchFromInput, mcpInstructions, mcpToolNames, mcpTools, untrustedNotice, watchView } from '../../shared/mcp'
+import { alertView, channelsToLinks, cveListItem, cveRecordView, cveSearchFromInput, mcpInstructions, mcpToolNames, mcpTools, profileSchemaView, untrustedNotice, watchView } from '../../shared/mcp'
 import type { McpArgs, McpToolName } from '../../shared/mcp'
 import { defaultFilters } from '../../shared/types'
 import { previewInputSchema } from '../../shared/validation'
@@ -75,13 +75,17 @@ const handlers: Handlers = {
     }
   },
 
+  async profile_schema() {
+    return profileSchemaView()
+  },
+
   async get_usage({ userId, plan }) {
     return await accountUsage(userId, plan)
   },
 
   async preview_watch(_auth, args) {
     const input = previewInputSchema.parse({ rules: args.rules, filters: { ...defaultFilters, ...args.filters }, days: args.days })
-    const preview = await previewWatch(input)
+    const preview = await previewWatch(input, { profile: args.profile ?? {} })
     return {
       notice: untrustedNotice,
       days: args.days,

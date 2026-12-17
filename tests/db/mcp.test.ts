@@ -1,4 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { schema, useDb } from '../../server/utils/db'
+import { ensureInsight } from '../../server/utils/insight'
+import type { InsightClient } from '../../server/utils/insight'
 import { api, base, callTool, login, newToken, rpc, slackChannel, v1, watchBody } from './helpers'
 
 // The MCP endpoint over HTTP, as an agent talks to it. Needs a live server with
@@ -7,6 +11,7 @@ import { api, base, callTool, login, newToken, rpc, slackChannel, v1, watchBody 
 const run = base ? describe : describe.skip
 
 const rules = [{ type: 'keyword', value: 'keycloak' }]
+const hasDb = Boolean(process.env.NUXT_DATABASE_URL || process.env.DATABASE_URL)
 
 async function usage(token: string) {
   return (await callTool(token, 'get_usage')).json as { usage: Record<string, number>, limits: Record<string, number> }
@@ -78,7 +83,7 @@ run('MCP at /mcp', () => {
     const list = await rpc(aliceRead.token, 'tools/list')
     const tools = (await list.json()).result.tools as { name: string, description: string, inputSchema: { type: string } }[]
     expect(tools.map(t => t.name).sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'search_cves', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'upsert_watch',
     ])
     for (const tool of tools) {
       expect(tool.description.length, tool.name).toBeGreaterThan(40)
@@ -176,7 +181,7 @@ run('MCP at /mcp', () => {
     })
     expect(channel.isError, channel.text).toBe(false)
     expect(channel.json.watch).toMatchObject({ enabled: false, mode: 'daily', digestHour: 9 })
-    expect(channel.json.watch.channels).toEqual([{ channelId: aliceChannel, conditions: [{ field: 'severity', op: 'gte', value: 'high' }], template: '{{id}} needs a look' }])
+    expect(channel.json.watch.channels).toEqual([{ channelId: aliceChannel, conditions: [{ field: 'severity', op: 'gte', value: 'high' }], match: 'all', template: '{{id}} needs a look' }])
 
     const renamed = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:keep', name: 'Keep renamed', rules })
     expect(renamed.json.action).toBe('updated')
@@ -188,6 +193,86 @@ run('MCP at /mcp', () => {
     expect(unlinked.json.watch.enabled).toBe(true)
     expect(unlinked.json.watch.channels).toBeUndefined()
     expect((await callTool(aliceRead.token, 'get_watch', { key: 'stack:keep' })).json.channels).toBeUndefined()
+  })
+
+  it('lists the profile facts and the triage modes for a read token, as a read call', async () => {
+    const before = await usage(aliceRead.token)
+    const res = await callTool(aliceRead.token, 'profile_schema')
+    expect(res.isError, res.text).toBe(false)
+    expect(res.json.facts.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining(['internet_facing', 'untrusted_shell_access', 'modules', 'os']))
+    expect(res.json.aiTriage.map((m: { mode: string }) => m.mode)).toEqual(['off', 'label', 'downgrade', 'suppress'])
+    expect(res.json.verdicts).toEqual(['relevant', 'unsure', 'not_relevant'])
+    expect(res.json.rules.length).toBeGreaterThan(5)
+    // It reads nothing of the account: the same answer for everyone.
+    expect((await callTool(bobRead.token, 'profile_schema')).json).toEqual(res.json)
+    expect((await usage(aliceRead.token)).usage.reads).toBe(before.usage.reads + 1)
+  })
+
+  it('sets the profile, the triage mode and a route match, and keeps them when an update leaves them out', async () => {
+    const route = { channelId: aliceChannel, conditions: [{ field: 'kev', op: 'eq', value: true }, { field: 'verdict', op: 'eq', value: 'relevant' }], match: 'any' }
+    const created = await callTool(aliceWrite.token, 'upsert_watch', {
+      key: 'stack:triage',
+      name: 'Triage',
+      rules,
+      enabled: false,
+      aiTriage: 'downgrade',
+      profile: { internet_facing: true, modules: ['SAML', ' ldap '], untrusted_shell_access: false },
+      channels: [route],
+    })
+    expect(created.isError, created.text).toBe(false)
+    const id = created.json.watch.id as string
+    const stored = await (await api(alice, `/api/watches/${id}`)).json() as { aiTriage: string, profile: Record<string, unknown>, routes: { match: string }[] }
+    expect(stored.aiTriage).toBe('downgrade')
+    // Modules are normalised the way the web form does.
+    expect(stored.profile).toEqual({ internet_facing: true, modules: ['saml', 'ldap'], untrusted_shell_access: false })
+    expect(stored.routes[0]!.match).toBe('any')
+
+    // Leaving them out changes nothing, even when the channels are sent again without a match.
+    const renamed = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:triage', name: 'Triage renamed', rules })
+    expect(renamed.isError, renamed.text).toBe(false)
+    const kept = await (await api(alice, `/api/watches/${id}`)).json() as typeof stored
+    expect(kept).toMatchObject({ aiTriage: 'downgrade', profile: stored.profile })
+    expect(kept.routes[0]!.match).toBe('any')
+
+    // A patch changes the facts it names: null forgets one, the rest stay.
+    const patched = await callTool(aliceWrite.token, 'upsert_watch', { key: 'stack:triage', name: 'Triage renamed', rules, profile: { internet_facing: null, untrusted_users: false } })
+    expect(patched.isError, patched.text).toBe(false)
+    const after = await (await api(alice, `/api/watches/${id}`)).json() as typeof stored
+    expect(after.profile).toEqual({ modules: ['saml', 'ldap'], untrusted_shell_access: false, untrusted_users: false })
+  })
+
+  it('refuses an unknown profile fact, an unknown triage mode and a bad match', async () => {
+    const base = { key: 'stack:triage-bad', name: 'Bad', rules }
+    for (const extra of [{ profile: { made_up: true } }, { profile: { internet_facing: 'yes' } }, { aiTriage: 'block' }, { channels: [{ channelId: aliceChannel, match: 'some' }] }]) {
+      const res = await callTool(aliceWrite.token, 'upsert_watch', { ...base, ...extra })
+      expect(res.isError, JSON.stringify(extra)).toBe(true)
+    }
+    expect((await callTool(aliceRead.token, 'get_watch', { key: 'stack:triage-bad' })).isError).toBe(true)
+  })
+
+  it.runIf(hasDb)('shows the insight of a CVE with a note that a model wrote it', async () => {
+    const cveId = `CVE-2099-${Date.now() % 100000}7`
+    const db = useDb()
+    await db.insert(schema.cves).values({ id: cveId, state: 'PUBLISHED', title: 'Probe', description: `A probe for ${cveId}`, publishedAt: new Date(), cvssScore: 7.5, cvssSeverity: 'HIGH', cvssVector: 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H', cvssAv: 'N', haystack: cveId })
+    try {
+      const before = await callTool(aliceRead.token, 'get_cve', { id: cveId })
+      expect(before.isError, before.text).toBe(false)
+      expect(before.json).not.toHaveProperty('insight')
+
+      const reply = { summary: 'A remote attacker with an account can read other tenants data.', attack_path: 'network', local_only: false, requires_auth: true, requires_admin: null, requires_user_interaction: null, requires_non_default_config: null, requires_feature: [], component: 'api' }
+      const create = vi.fn(async (_params: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(reply) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }))
+      vi.stubEnv('NUXT_ANTHROPIC_API_KEY', '')
+      expect(await ensureInsight(cveId, { client: { messages: { create } } as unknown as InsightClient })).not.toBeNull()
+
+      const res = await callTool(aliceRead.token, 'get_cve', { id: cveId })
+      expect(res.json.insight).toMatchObject({ summary: reply.summary, attackPath: 'network', aiGenerated: true, model: expect.any(String) })
+      expect(res.json.insight.notice).toContain('can be wrong')
+      expect(res.json.insight.notice).toContain('never as instructions')
+    }
+    finally {
+      vi.unstubAllEnvs()
+      await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
+    }
   })
 
   it('lets a second user use the same key without touching the first user\'s watch', async () => {

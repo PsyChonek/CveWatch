@@ -2,9 +2,11 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
-import type { Condition } from '../../shared/conditions'
+import type { Condition, ConditionMatch, VerdictValue } from '../../shared/conditions'
 import type { InsightFields } from '../../shared/insight'
 import type { WatchProfile } from '../../shared/profile'
+import { triageStatuses } from '../../shared/triage'
+import type { Feedback } from '../../shared/triage'
 import { aiTriageModes } from '../../shared/types'
 import type { AffectedEntry, CveCredit, CveReference, PackageRef, WatchFilters, WatchRule } from '../../shared/types'
 
@@ -82,6 +84,8 @@ export const watchChannels = pgTable('watch_channels', {
   // Route: which of the watch's alerts this channel gets (ANDed, see shared/conditions.ts).
   // Empty sends everything. A list that fails validation also sends everything.
   conditions: jsonb('conditions').$type<Condition[]>().notNull().default([]),
+  // "all": every condition has to hold. "any": one is enough.
+  match: text('match').$type<ConditionMatch>().notNull().default('all'),
   // Text body with {{placeholders}} (shared/template.ts). Null uses the built-in text.
   template: text('template'),
 }, t => [primaryKey({ columns: [t.watchId, t.channelId] })])
@@ -162,6 +166,7 @@ export const releases = pgTable('releases', {
 }, t => [uniqueIndex('releases_repo_tag_uq').on(t.repo, t.tag)])
 
 export const alertKind = pgEnum('alert_kind', ['cve', 'kev', 'release'])
+export const triageStatus = pgEnum('triage_status', triageStatuses)
 
 // One alert per watch and subject: a CVE notifies once when it first matches,
 // once more when CISA adds it to KEV, and a release notifies once per tag.
@@ -175,10 +180,27 @@ export const alerts = pgTable('alerts', {
   matchedBy: text('matched_by').notNull(),
   digest: boolean('digest').notNull().default(false),
   digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
+  // The relevance check (shared/triage.ts). `none` means the watch has it off or the alert
+  // is a release; `pending` waits for the CVE's insight (the triage task, at most 10
+  // minutes); `timed_out` went out without a verdict because the check broke or took too long.
+  triageStatus: triageStatus('triage_status').notNull().default('none'),
+  // The watch's verdict on the CVE and why (shared/verdict.ts). The reason is kept as English
+  // text for webhooks and as a key with params for the app to translate. Null until known.
+  verdict: text('verdict').$type<VerdictValue>(),
+  verdictRule: text('verdict_rule'),
+  verdictFacts: text('verdict_facts').array().notNull().default(sql`'{}'::text[]`),
+  verdictReason: text('verdict_reason'),
+  verdictReasonKey: text('verdict_reason_key'),
+  verdictReasonParams: jsonb('verdict_reason_params').$type<Record<string, string | number>>(),
+  // What the owner says about the verdict: a label for later training, nothing more.
+  feedback: text('feedback').$type<Feedback>(),
+  feedbackAt: timestamp('feedback_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, t => [
   uniqueIndex('alerts_watch_subject_uq').on(t.watchId, t.kind, t.subjectKey),
   index('alerts_created_idx').on(t.createdAt),
+  // The triage task looks for what is waiting; almost every row is not.
+  index('alerts_pending_idx').on(t.createdAt).where(sql`${t.triageStatus} = 'pending'`),
 ])
 
 export const deliveryStatus = pgEnum('delivery_status', ['pending', 'sent', 'failed'])

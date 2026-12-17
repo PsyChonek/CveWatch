@@ -3,8 +3,11 @@
 // and in what order. The template replaces the text body of an alert; the headline, the
 // link and the card layout stay ours.
 //
-// To add a variable (phase 3 adds `insight.summary` and `verdict.reason`): put a reader
-// in `templateVariables` and its field on `TemplateItem`. Names may contain dots.
+// To add a variable: put a reader in `templateVariables` and its field on `TemplateItem`.
+// Names may contain dots. `verdict`, `verdict.reason` and `insight.summary` are filled only
+// for watches whose relevance check is on, and read as unknown or empty before a verdict
+// or an insight exists. The summary is model output about a CVE text written by third
+// parties: it is capped here and escaped per channel like every other value.
 //
 // An unknown placeholder is refused at save time and renders as nothing, so a variable
 // that is removed later never leaks `{{name}}` into a message.
@@ -25,6 +28,9 @@ export interface TemplateItem {
   products: string[]
   watchName: string
   matchedBy: string
+  // The watch's verdict on this CVE, and the model's reading of the CVE text, when there are any.
+  verdict?: { value: string, reason: string } | null
+  insight?: { summary: string } | null
 }
 
 function clip(text: string, max: number): string {
@@ -33,19 +39,24 @@ function clip(text: string, max: number): string {
 
 // Each reader returns plain text. Missing data reads as "n/a" or "unknown" so a line like
 // "CVSS {{score}}" stays readable on a CVE that is not scored yet.
+const verdictWords: Record<string, string> = { relevant: 'relevant', unsure: 'unsure', not_relevant: 'not relevant' }
+
 export const templateVariables = {
-  id: item => item.id,
-  kind: item => item.kind,
-  title: item => item.title || clip(item.summary, 200),
-  description: item => clip(item.summary, 500),
-  url: item => item.url,
-  score: item => (item.score === null ? 'n/a' : item.score.toFixed(1)),
-  severity: item => item.severity?.toLowerCase() ?? 'unknown',
-  kev: item => (item.kevAddedAt ? 'yes' : 'no'),
-  epss: item => (item.epss === null ? 'n/a' : `${(item.epss * 100).toFixed(1)}%`),
-  watch: item => item.watchName,
-  matchedBy: item => item.matchedBy,
-  products: item => item.products.slice(0, 4).join(', '),
+  'id': item => item.id,
+  'kind': item => item.kind,
+  'title': item => item.title || clip(item.summary, 200),
+  'description': item => clip(item.summary, 500),
+  'url': item => item.url,
+  'score': item => (item.score === null ? 'n/a' : item.score.toFixed(1)),
+  'severity': item => item.severity?.toLowerCase() ?? 'unknown',
+  'kev': item => (item.kevAddedAt ? 'yes' : 'no'),
+  'epss': item => (item.epss === null ? 'n/a' : `${(item.epss * 100).toFixed(1)}%`),
+  'watch': item => item.watchName,
+  'matchedBy': item => item.matchedBy,
+  'products': item => item.products.slice(0, 4).join(', '),
+  'verdict': item => (item.verdict ? verdictWords[item.verdict.value] ?? 'unknown' : 'unknown'),
+  'verdict.reason': item => (item.verdict ? clip(item.verdict.reason, 300) : ''),
+  'insight.summary': item => (item.insight ? clip(item.insight.summary, 280) : ''),
 } as const satisfies Record<string, (item: TemplateItem) => string>
 
 export const templateVariableNames = Object.keys(templateVariables)
@@ -104,4 +115,6 @@ export const sampleTemplateItem: TemplateItem = {
   products: ['Example vendor Example Server'],
   watchName: 'Production stack',
   matchedBy: 'product example server',
+  verdict: { value: 'relevant', reason: 'It is reachable over the network, your service is exposed to the internet, and the description names no condition that limits it.' },
+  insight: { summary: 'A crafted request lets an unauthenticated attacker run code on the server.' },
 }

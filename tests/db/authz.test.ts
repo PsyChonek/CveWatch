@@ -629,3 +629,101 @@ run('per-user limits', () => {
     await api(carol, '/api/account', { method: 'DELETE' })
   })
 })
+
+// The verdict an alert carries is the owner's to rate. Alerts are inserted directly, since
+// a verdict needs the triage pipeline; everything else goes through the real routes.
+run('alert verdict feedback', () => {
+  let alice: string
+  let bob: string
+  let aliceWrite: Awaited<ReturnType<typeof newToken>>
+  let aliceRead: Awaited<ReturnType<typeof newToken>>
+  let bobWrite: Awaited<ReturnType<typeof newToken>>
+  let withVerdict: string
+  let withoutVerdict: string
+
+  beforeAll(async () => {
+    alice = await login(`fbalice-${Date.now()}`)
+    bob = await login(`fbbob-${Date.now()}`)
+    aliceWrite = await newToken(alice, { name: 'fb write', scopes: ['write'] })
+    aliceRead = await newToken(alice, { name: 'fb read', scopes: ['read'] })
+    bobWrite = await newToken(bob, { name: 'fb bob write', scopes: ['write'] })
+    if (!hasDb) return
+    const watch = await api(alice, '/api/watches', { method: 'POST', body: watchBody([]) })
+    const watchId = (await watch.json()).id as string
+    const db = useDb()
+    const [rated, bare] = await db.insert(schema.alerts).values([
+      { watchId, kind: 'cve', subjectKey: 'CVE-2099-1', matchedBy: 'keyword', triageStatus: 'done', verdict: 'not_relevant', verdictRule: 'local_only', verdictFacts: ['untrusted_shell_access'], verdictReason: 'Only local access.', verdictReasonKey: 'verdict.reason.local_only' },
+      { watchId, kind: 'cve', subjectKey: 'CVE-2099-2', matchedBy: 'keyword' },
+    ]).returning({ id: schema.alerts.id })
+    withVerdict = rated!.id
+    withoutVerdict = bare!.id
+  })
+
+  const feedback = (cookie: string | null, id: string, body: unknown, origin = true) =>
+    api(cookie, `/api/alerts/${id}/feedback`, { method: 'POST', body: JSON.stringify(body), ...(origin ? {} : { headers: { origin: 'https://evil.example' } }) })
+
+  it.runIf(hasDb)('rejects anonymous callers and another user\'s session with a 404', async () => {
+    expect((await feedback(null, withVerdict, { feedback: 'wrong' })).status).toBe(401)
+    expect((await feedback(bob, withVerdict, { feedback: 'wrong' })).status).toBe(404)
+    // The same answer for an id that does not exist, so a stranger learns nothing.
+    expect((await feedback(bob, '00000000-0000-4000-8000-000000000000', { feedback: 'wrong' })).status).toBe(404)
+    expect((await feedback(bob, 'not-a-uuid', { feedback: 'wrong' })).status).toBe(404)
+    // Ownership is checked before the body, so a stranger cannot probe with a bad one.
+    expect((await feedback(bob, withVerdict, { feedback: 'maybe' })).status).toBe(404)
+    const mine = await (await api(alice, `/api/watches/${await watchOfAlert(withVerdict)}/alerts`)).json() as { id: string, feedback: string | null }[]
+    expect(mine.find(a => a.id === withVerdict)!.feedback).toBeNull()
+  })
+
+  it.runIf(hasDb)('blocks a cross-site post and a bearer token on the web route', async () => {
+    expect((await feedback(alice, withVerdict, { feedback: 'wrong' }, false)).status).toBe(403)
+    const viaToken = await v1(aliceWrite.token, `/api/alerts/${withVerdict}/feedback`, { method: 'POST', headers: { origin: base! }, body: JSON.stringify({ feedback: 'wrong' }) })
+    expect(viaToken.status).toBe(401)
+  })
+
+  it.runIf(hasDb)('lets the owner rate a verdict, change the answer and take it back', async () => {
+    expect((await feedback(alice, withVerdict, { feedback: 'wrong' })).status).toBe(200)
+    expect(await (await api(alice, `/api/watches/${await watchOfAlert(withVerdict)}/alerts`)).json()).toEqual(expect.arrayContaining([expect.objectContaining({ id: withVerdict, feedback: 'wrong', outcome: 'not_sent' })]))
+    expect((await feedback(alice, withVerdict, { feedback: 'correct' })).status).toBe(200)
+    expect((await feedback(alice, withVerdict, { feedback: null })).status).toBe(200)
+    const db = useDb()
+    const [row] = await db.select().from(schema.alerts).where(eq(schema.alerts.id, withVerdict))
+    expect(row).toMatchObject({ feedback: null, feedbackAt: null })
+    expect((await feedback(alice, withVerdict, { feedback: 'maybe' })).status).toBe(400)
+    expect((await feedback(alice, withVerdict, {})).status).toBe(400)
+  })
+
+  it.runIf(hasDb)('refuses to rate an alert that has no verdict', async () => {
+    expect((await feedback(alice, withoutVerdict, { feedback: 'wrong' })).status).toBe(422)
+  })
+
+  it.runIf(hasDb)('answers on /api/v1 only to a write token of the owner', async () => {
+    const post = (token: string | null, id: string, body: unknown = { feedback: 'correct' }) => v1(token, `/api/v1/alerts/${id}/feedback`, { method: 'POST', body: JSON.stringify(body) })
+    // An Origin gets an anonymous call past the origin check, so it is the token check that answers.
+    expect((await v1(null, `/api/v1/alerts/${withVerdict}/feedback`, { method: 'POST', headers: { origin: base! }, body: JSON.stringify({ feedback: 'correct' }) })).status).toBe(401)
+    expect((await post(aliceRead.token, withVerdict)).status).toBe(403)
+    expect((await post(bobWrite.token, withVerdict)).status).toBe(404)
+    expect((await post(bobWrite.token, 'not-a-uuid')).status).toBe(404)
+    // The session cookie does not open /api/v1.
+    expect((await api(alice, `/api/v1/alerts/${withVerdict}/feedback`, { method: 'POST', body: JSON.stringify({ feedback: 'correct' }) })).status).toBe(401)
+    const ok = await post(aliceWrite.token, withVerdict)
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toEqual({ id: withVerdict, feedback: 'correct' })
+    expect((await post(aliceWrite.token, withoutVerdict)).status).toBe(422)
+    const listed = await (await v1(aliceRead.token, `/api/v1/watches/${await watchOfAlert(withVerdict)}/alerts`)).json() as { id: string, feedback: string | null, verdict: { value: string, rule: string } | null }[]
+    expect(listed.find(a => a.id === withVerdict)).toMatchObject({ feedback: 'correct', verdict: { value: 'not_relevant', rule: 'local_only' } })
+  })
+
+  it.runIf(hasDb)('puts the label in the account export, and removes it with the account', async () => {
+    const exported = await (await api(alice, '/api/account/export')).json() as { alerts: { id: string, feedback: string | null, verdict: string | null, verdictRule: string | null }[] }
+    expect(exported.alerts.find(a => a.id === withVerdict)).toMatchObject({ feedback: 'correct', verdict: 'not_relevant', verdictRule: 'local_only' })
+    expect((await api(alice, '/api/account', { method: 'DELETE' })).status).toBe(204)
+    const db = useDb()
+    expect(await db.select().from(schema.alerts).where(eq(schema.alerts.id, withVerdict))).toHaveLength(0)
+    await api(bob, '/api/account', { method: 'DELETE' })
+  })
+})
+
+async function watchOfAlert(alertId: string): Promise<string> {
+  const [row] = await useDb().select({ watchId: schema.alerts.watchId }).from(schema.alerts).where(eq(schema.alerts.id, alertId))
+  return row!.watchId
+}

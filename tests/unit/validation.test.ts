@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultFilters, normalizeFilters } from '../../shared/types'
-import { filtersSchema, ruleSchema, watchInputSchema } from '../../shared/validation'
+import { alertFeedbackSchema, filtersSchema, ruleSchema, watchInputSchema } from '../../shared/validation'
 
 describe('filtersSchema', () => {
   it('accepts the vector filters', () => {
@@ -23,6 +23,20 @@ describe('normalizeFilters', () => {
     const { networkOnly: _a, noPrivileges: _b, noUserInteraction: _c, ...old } = { ...defaultFilters, minCvss: 7 }
     expect(normalizeFilters(old)).toEqual({ ...defaultFilters, minCvss: 7 })
     expect(normalizeFilters(null)).toEqual(defaultFilters)
+  })
+})
+
+describe('alertFeedbackSchema', () => {
+  it('takes correct, wrong, or null to take an answer back', () => {
+    expect(alertFeedbackSchema.parse({ feedback: 'correct' })).toEqual({ feedback: 'correct' })
+    expect(alertFeedbackSchema.parse({ feedback: 'wrong' })).toEqual({ feedback: 'wrong' })
+    expect(alertFeedbackSchema.parse({ feedback: null })).toEqual({ feedback: null })
+  })
+
+  it('refuses anything else, and a body with no answer', () => {
+    expect(alertFeedbackSchema.safeParse({ feedback: 'maybe' }).success).toBe(false)
+    expect(alertFeedbackSchema.safeParse({}).success).toBe(false)
+    expect(alertFeedbackSchema.safeParse({ feedback: 1 }).success).toBe(false)
   })
 })
 

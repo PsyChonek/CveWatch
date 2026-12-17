@@ -2,15 +2,21 @@ import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { ChannelRoute } from '../../shared/routes'
 import { mergeProfile } from '../../shared/profile'
-import type { ProfilePatch } from '../../shared/profile'
+import type { ProfilePatch, WatchProfile } from '../../shared/profile'
+import { alertOutcome } from '../../shared/triage'
+import type { Feedback } from '../../shared/triage'
 import { defaultAiTriage, defaultFilters } from '../../shared/types'
 import type { WatchFilters } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
 import type { previewInputSchema, WatchInput } from '../../shared/validation'
-import { notFound, ownedWatch, ownedWatchByKey } from './auth'
+import { computeVerdict, verdictView } from '../../shared/verdict'
+import { isUuid, notFound, ownedWatch, ownedWatchByKey } from './auth'
 import { namesByCve } from './cve-query'
 import { useDb, schema } from './db'
+import { getInsights } from './insight'
+import type { StoredInsight } from './insight'
 import { matchCve, prefilterTerms } from './matcher'
+import type { CveRow } from './store'
 import { toMatchable } from './store'
 import { assertWatchLimit, ownChannelIds, routesOf, setWatchChannels, watchValues, withKeyConflict } from './watch-write'
 
@@ -133,9 +139,11 @@ export async function deleteWatch(userId: string, id: string) {
   await useDb().delete(schema.watches).where(eq(schema.watches.id, watch.id))
 }
 
+// The alert history of a watch, with the verdict of the relevance check, where each alert
+// ended up (`outcome`) and what the owner said about the verdict.
 export async function watchAlerts(userId: string, id: string) {
   const watch = await ownedWatch(userId, id)
-  return await useDb()
+  const rows = await useDb()
     .select({
       id: schema.alerts.id,
       kind: schema.alerts.kind,
@@ -146,6 +154,18 @@ export async function watchAlerts(userId: string, id: string) {
       cvssScore: schema.cves.cvssScore,
       cvssSeverity: schema.cves.cvssSeverity,
       releaseUrl: schema.releases.url,
+      digest: schema.alerts.digest,
+      digestSentAt: schema.alerts.digestSentAt,
+      triageStatus: schema.alerts.triageStatus,
+      verdict: schema.alerts.verdict,
+      verdictRule: schema.alerts.verdictRule,
+      verdictFacts: schema.alerts.verdictFacts,
+      verdictReason: schema.alerts.verdictReason,
+      verdictReasonKey: schema.alerts.verdictReasonKey,
+      verdictReasonParams: schema.alerts.verdictReasonParams,
+      feedback: schema.alerts.feedback,
+      feedbackAt: schema.alerts.feedbackAt,
+      deliveries: sql<number>`(select count(*) from ${schema.deliveries} d where d.alert_id = ${schema.alerts.id})::int`,
     })
     .from(schema.alerts)
     .leftJoin(schema.cves, eq(schema.cves.id, schema.alerts.cveId))
@@ -153,6 +173,30 @@ export async function watchAlerts(userId: string, id: string) {
     .where(eq(schema.alerts.watchId, watch.id))
     .orderBy(desc(schema.alerts.createdAt))
     .limit(100)
+  return rows.map(({ digest, digestSentAt, deliveries, verdict, verdictRule, verdictFacts, verdictReason, verdictReasonKey, verdictReasonParams, ...row }) => ({
+    ...row,
+    outcome: alertOutcome({ triageStatus: row.triageStatus, digest, digestSentAt, deliveries }),
+    verdict: verdict && verdictRule
+      ? { value: verdict, rule: verdictRule, facts: verdictFacts, reason: verdictReason ?? '', reasonKey: verdictReasonKey, reasonParams: verdictReasonParams ?? {} }
+      : null,
+  }))
+}
+
+// The owner's call on a verdict: it was right, it was wrong, or null to take it back.
+// Only alerts that have a verdict can be rated; an alert of another user is a 404. The body
+// is read after the ownership check, so a stranger gets a 404 whatever they send.
+export async function setAlertFeedback(userId: string, alertId: string, readInput: () => Promise<{ feedback: Feedback | null }>) {
+  if (!isUuid(alertId)) notFound()
+  const db = useDb()
+  const [alert] = await db.select({ id: schema.alerts.id, verdict: schema.alerts.verdict })
+    .from(schema.alerts)
+    .innerJoin(schema.watches, eq(schema.watches.id, schema.alerts.watchId))
+    .where(and(eq(schema.alerts.id, alertId), eq(schema.watches.userId, userId)))
+  if (!alert) notFound()
+  const { feedback } = await readInput()
+  if (alert.verdict === null) throw createError({ statusCode: 422, statusMessage: 'This alert has no verdict to rate' })
+  await db.update(schema.alerts).set({ feedback, feedbackAt: feedback ? new Date() : null }).where(eq(schema.alerts.id, alert.id))
+  return { id: alert.id, feedback }
 }
 
 // Never the secret: the hint is enough to tell channels apart.
@@ -178,7 +222,10 @@ function likePattern(term: string): string {
 // What a watch would have caught over the last N days. The heaviest query of the app
 // (it scans up to 3,000 rows), so it has its own per-IP bucket on the public route and
 // the "heavy" class on /api/v1.
-export async function previewWatch(input: z.infer<typeof previewInputSchema>) {
+//
+// With `options.profile` each match also carries the verdict that profile would give it,
+// from the insights that are already stored: the model is never called here.
+export async function previewWatch(input: z.infer<typeof previewInputSchema>, options: { profile?: WatchProfile } = {}) {
   const since = new Date(Date.now() - input.days * 24 * 3600 * 1000)
   const terms = prefilterTerms(input.rules).map(likePattern)
   const repos = input.rules.filter(r => r.type === 'repo').map(r => likePattern(`github.com/${r.value}`))
@@ -201,9 +248,16 @@ export async function previewWatch(input: z.infer<typeof previewInputSchema>) {
   }
   const shown = matched.slice(0, 100)
   const names = await namesByCve(shown.map(m => m.row.id))
+  const { profile } = options
+  const insights = profile ? await getInsights(shown.map(m => m.row)) : new Map<string, StoredInsight>()
+  const verdictOf = (row: CveRow) => {
+    const insight = insights.get(row.id)
+    return verdictView(computeVerdict({ cve: toMatchable(row), insight: insight ? { fields: insight.fields, conflict: insight.conflict } : null, profile: profile ?? {} }))
+  }
   return {
     total: matched.length,
     items: shown.map(({ row, by }) => ({
+      ...(profile ? { verdict: verdictOf(row) } : {}),
       id: row.id,
       title: row.title,
       description: row.description.slice(0, 280),

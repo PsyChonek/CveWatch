@@ -35,7 +35,21 @@ function worst(over: Partial<AlertItem> = {}): AlertItem {
 const quotes = () => worst({ title: huge('"', 300), products: Array.from({ length: 4 }, () => huge('"', 500)) })
 const longTemplate = () => worst({ template: '{{title}}{{description}}{{products}}'.repeat(40).slice(0, maxTemplateLength) })
 const release = () => worst({ kind: 'release', id: `${huge('a', 200)}/${huge('b', 200)} ${huge('v', 300)}`, url: `https://github.com/${huge('x', 400)}` })
-const cases: [string, () => AlertItem][] = [['entity heavy', () => worst()], ['quotes', quotes], ['max length template', longTemplate], ['release with long names', release]]
+// The reason and the summary are model output about third-party text: worst case both
+// are long and full of markup, in the facts and in a template.
+const verdictHeavy = () => worst({
+  verdict: { value: 'not_relevant', rule: 'local_only', reason: huge('<&', 1500), facts: ['untrusted_shell_access'] },
+  insight: {
+    summary: huge('&', 600),
+    attackPath: 'local',
+    flags: { localOnly: true, requiresAuth: null, requiresAdmin: null, requiresUserInteraction: null, requiresNonDefaultConfig: null, requiresFeature: [], component: '' },
+    conflict: false,
+    model: 'claude-test',
+    aiGenerated: true,
+  },
+})
+const verdictTemplate = () => ({ ...verdictHeavy(), template: '{{verdict}} {{verdict.reason}} {{insight.summary}} '.repeat(30).slice(0, maxTemplateLength) })
+const cases: [string, () => AlertItem][] = [['entity heavy', () => worst()], ['quotes', quotes], ['max length template', longTemplate], ['release with long names', release], ['verdict and insight', verdictHeavy], ['verdict and insight in a template', verdictTemplate]]
 const intro = `Daily digest for "${huge('&', 80)}": 10 alerts`
 
 describe('Telegram', () => {

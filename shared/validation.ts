@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { tokenScopes } from './api-auth'
-import { conditionFields, conditionOps, conditionProblem } from './conditions'
+import { conditionFields, conditionMatches, conditionOps, conditionProblem } from './conditions'
 import { feedMaxPage } from './paging'
 import { plans } from './entitlements'
 import { cveSorts } from './cve-filters'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
 import { maxTemplateLength, unknownPlaceholders } from './template'
+import { feedbackValues } from './triage'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
 import { isFloatingVersion } from './version-schemes'
 
@@ -51,6 +52,8 @@ export const templateSchema = z.string().trim().max(maxTemplateLength)
 export const channelRouteSchema = z.object({
   channelId: z.uuid(),
   conditions: conditionsSchema.default([]),
+  // "all" (default): every condition has to hold. "any": one is enough.
+  match: z.enum(conditionMatches).default('all'),
   template: templateSchema,
 })
 
@@ -140,6 +143,11 @@ export const watchInputSchema = z.object({
   })
 })
 export type WatchInput = z.infer<typeof watchInputSchema>
+
+// What the owner says about the verdict on one alert; null takes the answer back.
+export const alertFeedbackSchema = z.object({
+  feedback: z.enum(feedbackValues).nullable(),
+})
 
 export const previewInputSchema = z.object({
   rules: z.array(ruleSchema).min(1).max(100),

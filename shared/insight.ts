@@ -79,6 +79,46 @@ export function storedInsightFields(raw: unknown): InsightFields | null {
   return parsed.success ? parsed.data : null
 }
 
+// An insight as it leaves the system: the webhook payload, MCP get_cve and the public
+// API. Always marked as model output, because a person did not write or check it.
+export interface InsightView {
+  summary: string
+  attackPath: AttackPath
+  flags: {
+    localOnly: boolean | null
+    requiresAuth: boolean | null
+    requiresAdmin: boolean | null
+    requiresUserInteraction: boolean | null
+    requiresNonDefaultConfig: boolean | null
+    requiresFeature: string[]
+    component: string
+  }
+  // The text and the CVSS vector disagree, so the verdict does not rely on it.
+  conflict: boolean
+  model: string
+  aiGenerated: true
+}
+
+export function insightView(insight: { fields: InsightFields, conflict: boolean, model: string }): InsightView {
+  const { fields } = insight
+  return {
+    summary: fields.summary,
+    attackPath: fields.attack_path,
+    flags: {
+      localOnly: fields.local_only,
+      requiresAuth: fields.requires_auth,
+      requiresAdmin: fields.requires_admin,
+      requiresUserInteraction: fields.requires_user_interaction,
+      requiresNonDefaultConfig: fields.requires_non_default_config,
+      requiresFeature: fields.requires_feature,
+      component: fields.component,
+    },
+    conflict: insight.conflict,
+    model: insight.model,
+    aiGenerated: true,
+  }
+}
+
 // The same fields as a JSON schema for structured outputs. Written by hand: the API
 // accepts no length or count limits in a schema, and `insightFieldsSchema` enforces them.
 const nullableFlag = (description: string) => ({ anyOf: [{ type: 'boolean' }, { type: 'null' }], description })
