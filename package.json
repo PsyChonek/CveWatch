@@ -1,6 +1,6 @@
 {
   "name": "cvewatch",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "CVE alerts for the software you run, delivered to Slack, Discord, Teams, Telegram or a webhook.",
   "license": "AGPL-3.0-only",
