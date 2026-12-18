@@ -11,9 +11,12 @@ export type ChannelType = typeof channelTypes[number]
 // A watch matches when any rule matches and no exclude term matches. `versions` are the
 // versions the user runs: a CVE is skipped only when its version data clearly rules
 // out every one of them, and an alert goes out whenever that data is missing or odd.
+// A product rule's `exclude` lists terms that take a product name out of the rule
+// (".net" without "framework"): such an affected entry or CPE does not count for it, while
+// the CVE still matches through any other entry the rule names.
 export type WatchRule
   = | { type: 'keyword', value: string }
-    | { type: 'product', vendor?: string, product: string, versions?: string[] }
+    | { type: 'product', vendor?: string, product: string, versions?: string[], exclude?: string[] }
     | { type: 'package', ecosystem: Ecosystem, name: string, versions?: string[] }
     | { type: 'repo', value: string }
 

@@ -51,7 +51,7 @@ const watchRef = z.object({
 const rulesInput = z.array(ruleSchema).min(1).max(100).describe([
   'What to watch for; an alert needs any one rule to match. Each rule is an object with a type:',
   '{type:"keyword", value:"keycloak"} matches the whole term in the CVE text;',
-  '{type:"product", vendor?:"red hat", product:"keycloak", versions?:["24.0.1"]} matches the CPE vendor and product;',
+  '{type:"product", vendor?:"red hat", product:"keycloak", versions?:["24.0.1"], exclude?:["operator"]} matches the CPE vendor and product (a product name that contains an `exclude` term does not count, so {product:".net", exclude:["framework"]} is the .NET runtime without .NET Framework);',
   '{type:"package", ecosystem:"npm", name:"lodash", versions?:["4.17.20"]} matches a package of an ecosystem;',
   '{type:"repo", value:"owner/name"} matches a GitHub repository.',
   '`versions` are the versions you run: a CVE is skipped only when its data clearly excludes every one of them, and unclear data still alerts.',

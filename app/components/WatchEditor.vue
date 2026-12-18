@@ -23,6 +23,8 @@ interface EditableRule {
   name: string
   // Versions the user runs, comma separated; product and package rules only.
   versions: string
+  // Terms that take a product name out of a product rule, comma separated.
+  exclude: string
 }
 
 export interface WatchModel {
@@ -67,6 +69,7 @@ function toEditable(rule: WatchRule): EditableRule {
     ecosystem: rule.type === 'package' ? rule.ecosystem : 'npm',
     name: rule.type === 'package' ? rule.name : '',
     versions: rule.type === 'product' || rule.type === 'package' ? (rule.versions ?? []).join(', ') : '',
+    exclude: rule.type === 'product' ? (rule.exclude ?? []).join(', ') : '',
   }
 }
 
@@ -81,7 +84,10 @@ function toRule(r: EditableRule): WatchRule | null {
   switch (r.type) {
     case 'keyword': return r.value.trim().length >= 2 ? { type: 'keyword', value: r.value.trim() } : null
     case 'repo': return /^[\w.-]+\/[\w.-]+$/.test(r.value.trim()) ? { type: 'repo', value: r.value.trim().toLowerCase() } : null
-    case 'product': return r.product.trim().length >= 2 ? { type: 'product', product: r.product.trim(), ...(r.vendor.trim() ? { vendor: r.vendor.trim() } : {}), ...withVersions } : null
+    case 'product': {
+      const exclude = [...new Set(r.exclude.split(',').map(v => v.trim().slice(0, 100)).filter(v => v.length >= 2))].slice(0, 10)
+      return r.product.trim().length >= 2 ? { type: 'product', product: r.product.trim(), ...(r.vendor.trim() ? { vendor: r.vendor.trim() } : {}), ...withVersions, ...(exclude.length ? { exclude } : {}) } : null
+    }
     case 'package': return r.name.trim() ? { type: 'package', ecosystem: r.ecosystem, name: r.name.trim(), ...withVersions } : null
   }
 }
@@ -226,7 +232,7 @@ const ruleFilter = ref('')
 const visibleRules = computed(() => {
   const needle = ruleFilter.value.trim().toLowerCase()
   if (!needle) return rules.value
-  return rules.value.filter(r => [t(`rule.${r.type}`), r.value, r.vendor, r.product, r.name, r.versions, r.type === 'package' ? r.ecosystem : '']
+  return rules.value.filter(r => [t(`rule.${r.type}`), r.value, r.vendor, r.product, r.exclude, r.name, r.versions, r.type === 'package' ? r.ecosystem : '']
     .some(text => text.toLowerCase().includes(needle)))
 })
 
@@ -281,7 +287,7 @@ const hasVersionRules = computed(() => rules.value.some(r => r.type === 'product
 function describe(rule: WatchRule): string {
   switch (rule.type) {
     case 'keyword': return `${t('rule.keyword')}: ${rule.value}`
-    case 'product': return `${t('rule.product')}: ${rule.vendor ? `${rule.vendor} / ` : ''}${rule.product}`
+    case 'product': return `${t('rule.product')}: ${rule.vendor ? `${rule.vendor} / ` : ''}${rule.product}${rule.exclude?.length ? ` (${t('rule.excludeShort', { terms: rule.exclude.join(', ') })})` : ''}`
     case 'package': return `${t('rule.package')}: ${rule.ecosystem}:${rule.name}`
     case 'repo': return `${t('rule.repo')}: ${rule.value}`
   }
@@ -607,6 +613,13 @@ async function remove() {
                     class="w-full"
                     :aria-label="t('rule.product')"
                     :placeholder="t('rule.productPlaceholder')"
+                  />
+                  <UInput
+                    v-model="r.exclude"
+                    size="sm"
+                    class="mt-1 w-full"
+                    :aria-label="t('rule.exclude')"
+                    :placeholder="t('rule.excludePlaceholder')"
                   />
                 </td>
               </template>

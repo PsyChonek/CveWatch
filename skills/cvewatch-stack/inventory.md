@@ -7,7 +7,7 @@ Read names and versions only. Never copy file contents into a tool call.
 | Rule | Use it for | Notes |
 | --- | --- | --- |
 | `package` | Anything from a package registry | `{ "type": "package", "ecosystem": "npm", "name": "lodash", "versions": ["4.17.20"] }`. Most precise. Names compare case-insensitively and are otherwise exact. |
-| `product` | Software without a package, and OS or runtime components | `{ "type": "product", "vendor": "red hat", "product": "keycloak", "versions": ["24.0.1"] }`. `vendor` is optional. Matches how CVE records name the product (CPE vendor and product, or the record's own names). |
+| `product` | Software without a package, and OS or runtime components | `{ "type": "product", "vendor": "red hat", "product": "keycloak", "versions": ["24.0.1"] }`. `vendor` is optional. Matches how CVE records name the product (CPE vendor and product, or the record's own names). `exclude` (optional) lists terms that take a product name out of the rule: `{ "product": ".net", "exclude": ["framework"] }` is the .NET runtime of any version without .NET Framework. |
 | `keyword` | Distinctive product names when no `product` rule is known to work | Matches the whole term anywhere in the CVE text, so `nginx` and `postgresql` are fine, while `go`, `node`, `core` or `rust` are noise. No `versions`. A name other projects mention (`keycloak` hits Quarkus and WildFly CVEs) gets noisy: the preview's `keywords` counts the matches per vendor and proposes the `product` rule, so switch when it does. |
 | `repo` | Release notifications for a GitHub repository | `{ "type": "repo", "value": "nginx/nginx" }`. Skip unless the user wants release alerts. |
 
@@ -61,7 +61,7 @@ Rules the CveWatch editor itself suggests for these names. They work with real r
 | docker | `keyword` docker, `keyword` containerd, `keyword` runc, `keyword` moby |
 | kubernetes | `keyword` kubernetes, `keyword` ingress-nginx |
 | keycloak | `keyword` keycloak, `keyword` red hat build of keycloak, `keyword` red hat single sign-on, `package` maven `org.keycloak:keycloak-services` |
-| .net | `product` microsoft / .net framework, `product` microsoft / .net |
+| .net | `product` microsoft / .net framework for .NET Framework, `product` microsoft / .net with `exclude: ["framework"]` for the .NET runtime (5 and later); use only the one the stack runs |
 | asp.net | `product` microsoft / asp.net core, `product` microsoft / .net framework |
 | iis | `product` microsoft / windows server, `keyword` internet information services |
 | sql server | `product` microsoft / sql server |

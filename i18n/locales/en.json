@@ -617,6 +617,9 @@
     "packageName": "Package name",
     "versions": "Versions you run",
     "versionsPlaceholder": "Optional: 4.17.20, 4.17.21",
+    "exclude": "Except product names with",
+    "excludePlaceholder": "Except names with, e.g. framework",
+    "excludeShort": "except {terms}",
     "remove": "Remove rule"
   },
   "filter": {
@@ -1460,7 +1463,7 @@
       },
       "rule": {
         "term": "Rule",
-        "body": "One line of a watch: a keyword, a product (optionally with its vendor), a package, or a GitHub repo. A CVE matches when any rule matches. Keywords and products match whole words, so \"iis\" matches \"Microsoft IIS\" but not \"iiscrypt\". A product or package rule can list the versions you run, and then a CVE is skipped only when its data clearly rules out every one of them."
+        "body": "One line of a watch: a keyword, a product (optionally with its vendor), a package, or a GitHub repo. A CVE matches when any rule matches. Keywords and products match whole words, so \"iis\" matches \"Microsoft IIS\" but not \"iiscrypt\". A product or package rule can list the versions you run, and then a CVE is skipped only when its data clearly rules out every one of them. A product rule can also leave out product names that contain a word, so \".net\" except \"framework\" watches the .NET runtime of every version without .NET Framework."
       },
       "filter": {
         "term": "Filter",

@@ -13,11 +13,13 @@ export const aliasSuggestions: Record<string, WatchRule[]> = {
   'asp.net': [
     { type: 'product', vendor: 'microsoft', product: '.net framework' },
     { type: 'product', vendor: 'microsoft', product: 'asp.net core' },
-    { type: 'product', vendor: 'microsoft', product: '.net' },
+    { type: 'product', vendor: 'microsoft', product: '.net', exclude: ['framework'] },
   ],
+  // The runtime (".NET 10.0 runtime", ".NET 8.0 installed on Linux") and the Framework are
+  // separate rules, so a stack runs one or both and keeps only the one it needs.
   '.net': [
     { type: 'product', vendor: 'microsoft', product: '.net framework' },
-    { type: 'product', vendor: 'microsoft', product: '.net' },
+    { type: 'product', vendor: 'microsoft', product: '.net', exclude: ['framework'] },
     { type: 'repo', value: 'dotnet/core' },
   ],
   'keycloak': [

@@ -617,6 +617,9 @@
     "packageName": "Název balíčku",
     "versions": "Verze, které provozujete",
     "versionsPlaceholder": "Nepovinné: 4.17.20, 4.17.21",
+    "exclude": "Kromě produktů se slovem",
+    "excludePlaceholder": "Kromě názvů se slovem, např. framework",
+    "excludeShort": "kromě {terms}",
     "remove": "Odebrat pravidlo"
   },
   "filter": {
@@ -1460,7 +1463,7 @@
       },
       "rule": {
         "term": "Pravidlo",
-        "body": "Jeden řádek sledování: klíčové slovo, produkt (případně s výrobcem), balíček nebo GitHub repozitář. CVE odpovídá, když sedí kterékoli pravidlo. Klíčová slova a produkty se hledají jako celá slova, takže „iis“ najde „Microsoft IIS“, ale ne „iiscrypt“. U pravidla produktu nebo balíčku lze uvést verze, které provozujete, a pak se CVE přeskočí, jen když z jeho údajů jasně vyplývá, že se vás žádná z nich netýká."
+        "body": "Jeden řádek sledování: klíčové slovo, produkt (případně s výrobcem), balíček nebo GitHub repozitář. CVE odpovídá, když sedí kterékoli pravidlo. Klíčová slova a produkty se hledají jako celá slova, takže „iis“ najde „Microsoft IIS“, ale ne „iiscrypt“. U pravidla produktu nebo balíčku lze uvést verze, které provozujete, a pak se CVE přeskočí, jen když z jeho údajů jasně vyplývá, že se vás žádná z nich netýká. Pravidlo produktu může také vynechat produkty, jejichž název obsahuje určité slovo, takže „.net“ kromě „framework“ hlídá .NET runtime všech verzí bez .NET Frameworku."
       },
       "filter": {
         "term": "Filtr",

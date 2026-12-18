@@ -33,19 +33,25 @@ export function buildHaystack(input: {
   return normalizeText(parts.filter(Boolean).join(' \n '))
 }
 
-function nameMatches(c: { vendor: string, product: string }, vendor: string | undefined, product: string): boolean {
-  return containsTerm(c.product, product) && (!vendor || containsTerm(c.vendor, vendor))
+type ProductRule = Extract<WatchRule, { type: 'product' }>
+
+// The rule's product and vendor as whole terms, and none of its exclude terms in the
+// product name, so ".net" without "framework" leaves "Microsoft .NET Framework 4.8" out.
+function nameMatches(c: { vendor: string, product: string }, rule: ProductRule): boolean {
+  return containsTerm(c.product, rule.product)
+    && (!rule.vendor || containsTerm(c.vendor, rule.vendor))
+    && !(rule.exclude ?? []).some(term => containsTerm(c.product, term))
 }
 
-function affectedEntriesFor(cve: MatchableCve, vendor: string | undefined, product: string): AffectedEntry[] {
-  return cve.affected.filter(a => nameMatches({ vendor: normalizeText(a.vendor), product: normalizeText(a.product) }, vendor, product))
+function affectedEntriesFor(cve: MatchableCve, rule: ProductRule): AffectedEntry[] {
+  return cve.affected.filter(a => nameMatches({ vendor: normalizeText(a.vendor), product: normalizeText(a.product) }, rule))
 }
 
-function matchProduct(cve: MatchableCve, vendor: string | undefined, product: string): boolean {
-  if (affectedEntriesFor(cve, vendor, product).length) return true
+function matchProduct(cve: MatchableCve, rule: ProductRule): boolean {
+  if (affectedEntriesFor(cve, rule).length) return true
   return cve.cpes.some((cpe) => {
     const parsed = parseCpe(cpe)
-    return parsed !== null && nameMatches(parsed, vendor, product)
+    return parsed !== null && nameMatches(parsed, rule)
   })
 }
 
@@ -65,8 +71,8 @@ function versionsRuledOut(versions: string[] | undefined, sourcesFor: (version: 
 
 // Only entries that match the rule by name count. A product that matched through a CPE
 // alone has no version data we can read, so it stays "unknown" and alerts.
-function productRuledOut(cve: MatchableCve, rule: Extract<WatchRule, { type: 'product' }>): boolean {
-  const entries = affectedEntriesFor(cve, rule.vendor, rule.product)
+function productRuledOut(cve: MatchableCve, rule: ProductRule): boolean {
+  const entries = affectedEntriesFor(cve, rule)
   return versionsRuledOut(rule.versions, version => entries.map(e => entryContains(e, version)))
 }
 
@@ -98,7 +104,10 @@ function matchRepo(cve: MatchableCve, repo: string): boolean {
 export function describeRule(rule: WatchRule): string {
   switch (rule.type) {
     case 'keyword': return `keyword "${rule.value}"`
-    case 'product': return rule.vendor ? `product ${rule.vendor} / ${rule.product}` : `product ${rule.product}`
+    case 'product': {
+      const name = rule.vendor ? `product ${rule.vendor} / ${rule.product}` : `product ${rule.product}`
+      return rule.exclude?.length ? `${name} (not ${rule.exclude.join(', ')})` : name
+    }
     case 'package': return `package ${rule.ecosystem}:${rule.name}`
     case 'repo': return `repo ${rule.value}`
   }
@@ -107,7 +116,7 @@ export function describeRule(rule: WatchRule): string {
 export function ruleMatchesCve(rule: WatchRule, cve: MatchableCve): boolean {
   switch (rule.type) {
     case 'keyword': return containsTerm(cve.haystack, rule.value)
-    case 'product': return matchProduct(cve, rule.vendor, rule.product) && !productRuledOut(cve, rule)
+    case 'product': return matchProduct(cve, rule) && !productRuledOut(cve, rule)
     case 'package': return matchPackage(cve, rule.ecosystem, rule.name) && !packageRuledOut(cve, rule)
     case 'repo': return matchRepo(cve, rule.value)
   }

@@ -65,6 +65,21 @@ describe('matchCve', () => {
     expect(matchCve([{ type: 'product', vendor: 'microsoft', product: 'windows server' }], defaultFilters, nemesiis).matched).toBe(true)
   })
 
+  it('leaves out product names with an exclude term, but keeps the CVE through its other entries', () => {
+    const net = (rule: WatchRule) => [rule]
+    const runtimeOnly: WatchRule = { type: 'product', vendor: 'microsoft', product: '.net', exclude: ['framework'] }
+    expect(matchCve(net({ type: 'product', vendor: 'microsoft', product: '.net' }), defaultFilters, nemesiis).matched).toBe(true)
+    expect(matchCve(net(runtimeOnly), defaultFilters, nemesiis).matched).toBe(false)
+    const both = cve({ affected: [
+      { vendor: 'Microsoft', product: 'Microsoft .NET Framework 4.8', versions: [] },
+      { vendor: 'Microsoft', product: '.NET 10.0 installed on Linux', versions: [] },
+    ] })
+    expect(matchCve(net(runtimeOnly), defaultFilters, both)).toEqual({ matched: true, by: 'product microsoft / .net (not framework)' })
+    // A CPE counts the same way.
+    expect(matchCve(net(runtimeOnly), defaultFilters, cve({ cpes: ['cpe:2.3:a:microsoft:.net_framework:4.8:*:*:*:*:*:*:*'] })).matched).toBe(false)
+    expect(matchCve(net(runtimeOnly), defaultFilters, cve({ cpes: ['cpe:2.3:a:microsoft:.net:10.0.0:*:*:*:*:*:*:*'] })).matched).toBe(true)
+  })
+
   it('catches the Red Hat filed Keycloak CVE by keyword and by repo reference', () => {
     expect(matchCve([{ type: 'keyword', value: 'keycloak' }], defaultFilters, keycloak)).toEqual({ matched: true, by: 'keyword "keycloak"' })
     expect(matchCve([{ type: 'repo', value: 'keycloak/keycloak' }], defaultFilters, keycloak).matched).toBe(true)

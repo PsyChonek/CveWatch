@@ -25,7 +25,7 @@ const runningVersions = z.array(runningVersion).max(20).optional()
 
 export const ruleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('keyword'), value: term }),
-  z.object({ type: z.literal('product'), vendor: term.optional().or(z.literal('').transform(() => undefined)), product: term, versions: runningVersions }),
+  z.object({ type: z.literal('product'), vendor: term.optional().or(z.literal('').transform(() => undefined)), product: term, versions: runningVersions, exclude: z.array(term).max(10).optional() }),
   z.object({ type: z.literal('package'), ecosystem: z.enum(ecosystems), name: z.string().trim().min(1).max(214), versions: runningVersions }),
   z.object({ type: z.literal('repo'), value: z.string().trim().toLowerCase().regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name, for example keycloak/keycloak') }),
 ])
