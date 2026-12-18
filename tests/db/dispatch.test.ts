@@ -19,6 +19,8 @@ const oldCveId = `CVE-2098-${Date.now() % 100000}`
 const riseCveId = `CVE-2097-${Date.now() % 100000}`
 const firstCveId = `CVE-2096-${Date.now() % 100000}`
 const groupCveId = `CVE-2095-${Date.now() % 100000}`
+// Published five days ago: inside the new-CVE window, past the two days that read as new.
+const updatedCveId = `CVE-2094-${Date.now() % 100000}`
 
 const critical: Condition = { field: 'severity', op: 'gte', value: 'critical' }
 const localOnly: Condition = { field: 'attackVector', op: 'eq', value: 'local' }
@@ -68,7 +70,7 @@ run('channel routes and digests', () => {
     if (userId) await db.delete(schema.teams).where(eq(schema.teams.id, userId))
     if (userId) await db.delete(schema.users).where(eq(schema.users.id, userId))
     await db.delete(schema.cves).where(eq(schema.cves.id, cveId))
-    await db.delete(schema.cves).where(inArray(schema.cves.id, [oldCveId, riseCveId, firstCveId, groupCveId]))
+    await db.delete(schema.cves).where(inArray(schema.cves.id, [oldCveId, riseCveId, firstCveId, groupCveId, updatedCveId]))
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
@@ -109,13 +111,25 @@ run('channel routes and digests', () => {
     expect(await deliveredChannels(watchId)).toEqual([channelIds.a, channelIds.c].sort())
     const alerts = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
     expect(alerts).toHaveLength(1)
+    expect(alerts[0]!.event).toBe('new')
   })
 
   it('still records the alert when no route accepts it', async () => {
     const watchId = await makeWatch('instant', 7, [{ key: 'b', conditions: [localOnly] }])
     await createCveAlerts([cveId], 'kev')
     expect(await deliveredChannels(watchId)).toEqual([])
-    expect(await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))).toHaveLength(1)
+    const alerts = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]!.event).toBe('kev')
+  })
+
+  it('calls an older CVE in the window that alerts on a record change updated', async () => {
+    const updatedTag = `${tag}upd`
+    await db.insert(schema.cves).values({ id: updatedCveId, state: 'PUBLISHED', title: `Updated ${updatedTag}`, description: updatedTag, publishedAt: new Date(Date.now() - 5 * 24 * 3600 * 1000), haystack: updatedTag })
+    const watchId = await makeWatch('instant', 7, [{ key: 'c' }], { type: 'keyword', value: updatedTag })
+    await createCveAlerts([updatedCveId], 'cve')
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert!.event).toBe('updated')
   })
 
   it('alerts a watch whose minimum EPSS an old CVE rose past, once', async () => {
@@ -138,7 +152,7 @@ run('channel routes and digests', () => {
 
     await createEpssAlerts([{ id: oldCveId, from: 0.05, to: 0.99 }])
     const [alert] = await alertsOf(crossed)
-    expect(alert).toMatchObject({ kind: 'cve', cveId: oldCveId })
+    expect(alert).toMatchObject({ kind: 'cve', cveId: oldCveId, event: 'epss' })
     expect(alert!.matchedBy).toContain('EPSS 5.0% to 99.0%')
     expect(await deliveredChannels(crossed)).toEqual([channelIds.c])
     expect(await alertsOf(noMinimum)).toHaveLength(0)
@@ -166,6 +180,10 @@ run('channel routes and digests', () => {
     expect(alerts).toHaveLength(1)
     // The original reason stays; the rise is added to it.
     expect(alerts[0]!.matchedBy).toBe(`keyword "${riseTag}"; then EPSS 5.0% to 20.0%`)
+    // The alert stays new; only the delivery the rise opened says EPSS rise.
+    expect(alerts[0]!.event).toBe('new')
+    const events = await db.select({ channelId: schema.deliveries.channelId, event: schema.deliveries.event }).from(schema.deliveries).where(eq(schema.deliveries.alertId, alerts[0]!.id))
+    expect(Object.fromEntries(events.map(e => [e.channelId, e.event]))).toEqual({ [channelIds.a]: 'epss', [channelIds.c]: null })
 
     // Moving again changes nothing: each channel has its delivery.
     await createEpssAlerts([{ id: riseCveId, from: 0.08, to: 0.3 }])

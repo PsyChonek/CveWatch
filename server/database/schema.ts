@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core'
+import type { AlertEvent } from '../../shared/alert-event'
 import type { InventoryKind } from '../../shared/catalog'
 import type { ConditionMatch, ConditionNode, VerdictValue } from '../../shared/conditions'
 import { cveChangeFields } from '../../shared/cve-changes'
@@ -96,6 +97,9 @@ export const channels = pgTable('channels', {
   // Default message text with {{placeholders}} (shared/template.ts) for every watch that
   // links the channel without a template of its own. Null keeps the built-in text.
   template: text('template'),
+  // When several watches alert the same CVE to this channel in one send, one message
+  // carries them all. Webhooks always get one item per alert.
+  groupAlerts: boolean('group_alerts').notNull().default(true),
   consecutiveFailures: integer('consecutive_failures').notNull().default(0),
   lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
   lastErrorAt: timestamp('last_error_at', { withTimezone: true }),
@@ -304,6 +308,8 @@ export const alerts = pgTable('alerts', {
   cveId: text('cve_id'),
   releaseId: uuid('release_id').references(() => releases.id, { onDelete: 'cascade' }),
   matchedBy: text('matched_by').notNull(),
+  // Why the alert came (shared/alert-event.ts). Null on alerts from before it was stored.
+  event: text('event').$type<AlertEvent>(),
   digest: boolean('digest').notNull().default(false),
   digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
   // The relevance check (shared/triage.ts). `none` means the watch has it off or the alert
@@ -336,6 +342,9 @@ export const deliveries = pgTable('deliveries', {
   alertId: uuid('alert_id').notNull().references(() => alerts.id, { onDelete: 'cascade' }),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   status: deliveryStatus('status').notNull().default('pending'),
+  // Set when this delivery comes later than its alert for a reason of its own (an EPSS rise
+  // that opened the channel); the message then says that instead of the alert's event.
+  event: text('event').$type<AlertEvent>(),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
   lastError: text('last_error'),

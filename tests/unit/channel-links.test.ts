@@ -8,6 +8,7 @@ import type { AlertItem } from '../../server/utils/channels'
 function release(over: Partial<AlertItem> = {}): AlertItem {
   return {
     kind: 'release',
+    event: 'release',
     id: 'owner/repo v1](https://evil.example)',
     title: 'v1](https://evil.example)',
     url: 'https://github.com/owner/repo/releases/tag/v1',

@@ -2,8 +2,19 @@
 
 Every alert that reaches a chat channel has two parts:
 
-1. **The headline.** CveWatch always writes it: the kind of alert (`New CVE`, `Actively exploited (CISA KEV)` or `New release`), the CVE id and the CVSS score with its severity, bold and linked to the CVE page. A template cannot change it.
-2. **The body.** Without a template this is the title or summary, then a list of facts: affected products, the KEV dates, EPSS, the relevance verdict when the watch has the check on, and which watch matched and how. A template replaces this body and nothing else.
+1. **The headline.** CveWatch always writes it: why the alert arrives now, the CVE id and the CVSS score with its severity, bold and linked to the CVE page. A template cannot change it. The start says what happened:
+   - `New CVE`: a CVE published in the last 48 hours.
+   - `Updated CVE`: an older CVE (up to 30 days) that alerts now because its record changed, for example a new score or more affected products, and the watch had not alerted it before.
+   - `Actively exploited (CISA KEV)`: CISA just added the CVE to its catalog of exploited vulnerabilities.
+   - `EPSS rise`: the CVE's EPSS crossed a minimum of the watch or of the channel's route.
+   - `New release`: a release of a watched repository.
+2. **The body.** Without a template this is the title or summary, then a list of facts: affected products, the publish date (when the alert is not about a new CVE), the KEV dates, EPSS, the relevance verdict when the watch has the check on, and which watch matched and how. A template replaces this body and nothing else.
+
+## Several watches, one CVE
+
+When several watches alert the same CVE for the same reason to one channel at the same time, the channel gets one message for it, with a `Watches` line that names each watch and how it matched. The message carries the strongest verdict of the watches; when they disagree, each watch in the list shows its own. Switch it off per channel on the Channels page ("One message per CVE") to get one message per watch again. Webhooks always get one item per watch.
+
+A combined message uses a template only when every one of those watches uses the same template for the channel. When they differ (each watch has its own text), the channel's default text applies, or the built-in body when the channel has none. In a combined message `{{watch}}` lists every watch and `{{matchedBy}}` reads `Watch: how; Other watch: how`. The daily digest is per watch and is never combined.
 
 Webhooks always get the full JSON payload ([webhooks.md](webhooks.md)). A template only adds a `text` field to each item.
 
@@ -21,7 +32,7 @@ The daily digest uses the same template per channel as instant alerts.
 
 A template is up to 1000 characters of text with placeholders in double braces. No code runs: a template can only choose which facts appear, in what order, and which lines apply to which alerts.
 
-Placeholders: `{{id}}`, `{{kind}}`, `{{title}}`, `{{description}}`, `{{url}}`, `{{link}}`, `{{score}}`, `{{severity}}`, `{{kev}}`, `{{epss}}`, `{{watch}}`, `{{matchedBy}}`, `{{products}}`, `{{verdict}}`, `{{verdict.reason}}`, `{{insight.summary}}`. Missing data reads as `n/a` or `unknown`. The verdict and the AI summary are empty for a watch with the relevance check off.
+Placeholders: `{{id}}`, `{{kind}}`, `{{event}}` (`new`, `updated`, `exploited`, `epss rise` or `release`), `{{published}}` (the publish date, `2026-12-08`), `{{title}}`, `{{description}}`, `{{url}}`, `{{link}}`, `{{score}}`, `{{severity}}`, `{{kev}}`, `{{epss}}`, `{{watch}}`, `{{matchedBy}}`, `{{products}}`, `{{verdict}}`, `{{verdict.reason}}`, `{{insight.summary}}`. Missing data reads as `n/a` or `unknown`. The verdict and the AI summary are empty for a watch with the relevance check off.
 
 Sections keep a part of the text only for some alerts:
 
@@ -30,7 +41,7 @@ Sections keep a part of the text only for some alerts:
 {{#critical}}Page the on-call engineer.{{/critical}}
 ```
 
-`{{#flag}}...{{/flag}}` keeps its text when the flag holds, `{{^flag}}...{{/flag}}` when it does not. Flags: `kev`, `critical`, `high`, `medium`, `low` (the CVSS severity), `scored` (has a CVSS score), `release`, `relevant` (the verdict). Sections of different flags can nest; a section inside one of the same flag (`{{#kev}}...{{^kev}}...{{/kev}}...{{/kev}}`) cannot, so put them side by side instead. An unknown placeholder or flag, a section that is not closed or one nested inside the same flag is refused when you save.
+`{{#flag}}...{{/flag}}` keeps its text when the flag holds, `{{^flag}}...{{/flag}}` when it does not. Flags: `kev`, `critical`, `high`, `medium`, `low` (the CVSS severity), `scored` (has a CVSS score), `release`, `relevant` (the verdict), `new` and `updated` (the event, see the headline above). Sections of different flags can nest; a section inside one of the same flag (`{{#kev}}...{{^kev}}...{{/kev}}...{{/kev}}`) cannot, so put them side by side instead. An unknown placeholder or flag, a section that is not closed or one nested inside the same flag is refused when you save.
 
 ## Formatting per channel
 

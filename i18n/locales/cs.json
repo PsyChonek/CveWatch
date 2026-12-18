@@ -675,6 +675,8 @@
     "lastSuccess": "Naposledy doručeno {when}",
     "heartbeat": "Týdenní kontrola",
     "heartbeatHelp": "Krátká zpráva každé pondělí, abyste věděli, že upozornění pořád fungují.",
+    "groupAlerts": "Jedna zpráva na CVE",
+    "groupAlertsHelp": "Když stejné CVE zachytí víc sledování najednou, přijde sem jedna zpráva, ve které jsou všechna.",
     "templateTitle": "Výchozí text zprávy",
     "templateSet": "Vlastní text pro všechna sledování",
     "templateNone": "Vestavěný text",
@@ -708,6 +710,13 @@
   "alertKind": {
     "cve": "Nové CVE",
     "kev": "Zneužívaná",
+    "release": "Release"
+  },
+  "alertEvent": {
+    "new": "Nové CVE",
+    "updated": "Aktualizované CVE",
+    "kev": "Zneužívaná",
+    "epss": "Vzestup EPSS",
     "release": "Release"
   },
   "account": {

@@ -675,6 +675,8 @@
     "lastSuccess": "Last delivered {when}",
     "heartbeat": "Weekly check-in",
     "heartbeatHelp": "A short message every Monday so you know alerts still work.",
+    "groupAlerts": "One message per CVE",
+    "groupAlertsHelp": "When several watches alert the same CVE here at once, send one message that lists them all.",
     "templateTitle": "Default message text",
     "templateSet": "Custom text for every watch",
     "templateNone": "Built-in text",
@@ -708,6 +710,13 @@
   "alertKind": {
     "cve": "New CVE",
     "kev": "Exploited",
+    "release": "Release"
+  },
+  "alertEvent": {
+    "new": "New CVE",
+    "updated": "Updated CVE",
+    "kev": "Exploited",
+    "epss": "EPSS rise",
     "release": "Release"
   },
   "account": {

@@ -70,7 +70,7 @@ useSeoMeta({ title: () => watch.value?.name ?? t('app.watches'), robots: 'noinde
             >{{ a.subjectKey }}</a>
           </span>
           <span class="text-(--ui-text-muted)">
-            {{ t(`alertKind.${a.kind}`) }}<template v-if="a.cvssScore !== null">, CVSS {{ score(a.cvssScore) }}</template>
+            {{ t(`alertEvent.${a.event}`) }}<template v-if="a.cvssScore !== null">, CVSS {{ score(a.cvssScore) }}</template>
             - {{ a.cveTitle ?? a.matchedBy }}
           </span>
           <span class="text-(--ui-text-dimmed)">{{ dateTime(a.createdAt) }}</span>

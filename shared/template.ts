@@ -21,11 +21,16 @@
 // (templateProblems). A placeholder removed later renders as nothing, so a stale template
 // never leaks `{{name}}` into a message.
 
+import { eventWords } from './alert-event'
+import type { AlertEvent } from './alert-event'
+
 export const maxTemplateLength = 1000
 
 // What a template can read. `AlertItem` in server/utils/channels.ts satisfies it.
 export interface TemplateItem {
   kind: string
+  // Why the alert arrives now (shared/alert-event.ts).
+  event: AlertEvent
   id: string
   title: string
   url: string
@@ -34,6 +39,7 @@ export interface TemplateItem {
   score: number | null
   epss: number | null
   kevAddedAt: string | null
+  publishedAt: string | null
   products: string[]
   watchName: string
   matchedBy: string
@@ -53,6 +59,7 @@ const verdictWords: Record<string, string> = { relevant: 'relevant', unsure: 'un
 export const templateVariables = {
   'id': item => item.id,
   'kind': item => item.kind,
+  'event': item => eventWords[item.event],
   'title': item => item.title || clip(item.summary, 200),
   'description': item => clip(item.summary, 500),
   'url': item => item.url,
@@ -60,6 +67,7 @@ export const templateVariables = {
   'severity': item => item.severity?.toLowerCase() ?? 'unknown',
   'kev': item => (item.kevAddedAt ? 'yes' : 'no'),
   'epss': item => (item.epss === null ? 'n/a' : `${(item.epss * 100).toFixed(1)}%`),
+  'published': item => item.publishedAt?.slice(0, 10) || 'n/a',
   'watch': item => item.watchName,
   'matchedBy': item => item.matchedBy,
   'products': item => item.products.slice(0, 4).join(', '),
@@ -81,6 +89,8 @@ export const templateSections = {
   low: item => item.severity?.toLowerCase() === 'low',
   scored: item => item.score !== null,
   release: item => item.kind === 'release',
+  new: item => item.event === 'new',
+  updated: item => item.event === 'updated',
   relevant: item => item.verdict?.value === 'relevant',
 } as const satisfies Record<string, (item: TemplateItem) => boolean>
 
@@ -195,14 +205,15 @@ export function renderTemplate(template: string, item: TemplateItem, escaping: T
 
 // Fixed alerts for the live preview in the editor and the test message, one per kind of
 // alert, so every section of a template can be seen switched on and off: `kev` is a
-// critical KEV entry judged relevant, `cve` a plain high-severity CVE judged unsure and
-// `release` a release, which has no score, severity or verdict.
+// critical CVE CISA just added to KEV, judged relevant, `cve` a new high-severity CVE judged
+// unsure and `release` a release, which has no score, severity or verdict.
 export const templateSampleIds = ['kev', 'cve', 'release'] as const
 export type TemplateSampleId = typeof templateSampleIds[number]
 
 export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'kev' | 'cve' | 'release' }> = {
   kev: {
     kind: 'kev',
+    event: 'kev',
     id: 'CVE-2026-12345',
     title: 'Remote code execution in Example Server',
     url: 'https://cve.vazac.dev/cve/CVE-2026-12345',
@@ -211,6 +222,7 @@ export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'k
     score: 9.8,
     epss: 0.42,
     kevAddedAt: '2026-12-16',
+    publishedAt: '2026-12-02T09:15:00.000Z',
     products: ['Example vendor Example Server'],
     watchName: 'Production stack',
     matchedBy: 'product example server',
@@ -219,6 +231,7 @@ export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'k
   },
   cve: {
     kind: 'cve',
+    event: 'new',
     id: 'CVE-2026-23456',
     title: 'Path traversal in Example Library file upload',
     url: 'https://cve.vazac.dev/cve/CVE-2026-23456',
@@ -227,6 +240,7 @@ export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'k
     score: 8.1,
     epss: 0.004,
     kevAddedAt: null,
+    publishedAt: '2026-12-16T14:40:00.000Z',
     products: ['npm example-library'],
     watchName: 'Production stack',
     matchedBy: 'package npm example-library',
@@ -235,6 +249,7 @@ export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'k
   },
   release: {
     kind: 'release',
+    event: 'release',
     id: 'example/server v2.4.1',
     title: 'Example Server 2.4.1',
     url: 'https://github.com/example/server/releases/tag/v2.4.1',
@@ -243,6 +258,7 @@ export const templateSamples: Record<TemplateSampleId, TemplateItem & { kind: 'k
     score: null,
     epss: null,
     kevAddedAt: null,
+    publishedAt: '2026-12-16T18:00:00.000Z',
     products: [],
     watchName: 'Production stack',
     matchedBy: 'repo example/server',

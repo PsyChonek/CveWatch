@@ -165,6 +165,14 @@ async function remove(id: string) {
           :disabled="!canWrite"
           @update:model-value="(v) => patch(c.id, { heartbeat: v })"
         />
+        <USwitch
+          v-if="c.type !== 'webhook'"
+          :model-value="c.groupAlerts"
+          :label="t('channel.groupAlerts')"
+          :title="t('channel.groupAlertsHelp')"
+          :disabled="!canWrite"
+          @update:model-value="(v) => patch(c.id, { groupAlerts: v })"
+        />
         <div
           v-if="canWrite"
           class="flex gap-2"

@@ -1,4 +1,6 @@
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { cveEvent, storedEvent } from '../../shared/alert-event'
+import type { AlertEvent } from '../../shared/alert-event'
 import { epssMoveRouter } from '../../shared/cve-changes'
 import type { EpssMove, EpssMoveRouter } from '../../shared/cve-changes'
 import { insightView } from '../../shared/insight'
@@ -11,7 +13,7 @@ import { computeVerdict } from '../../shared/verdict'
 import type { VerdictResult } from '../../shared/verdict'
 import { insertDeliveries, loadRoutes } from './alert-delivery'
 import type { AlertItem, ChannelSecret } from './channels'
-import { sendToChannel } from './channels'
+import { groupAlertItems, sendToChannel } from './channels'
 import { decryptJson } from './crypto'
 import { useDb, schema } from './db'
 import { getInsights, insightEnabled, storedInsightOf } from './insight'
@@ -78,6 +80,7 @@ function newAlertTriage(watch: WatchRow, cve: ReturnType<typeof toMatchable>, in
 // deliveries unless the mode is label), be moved to the digest or be recorded only.
 async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: RouteSubject, values: {
   kind: 'cve' | 'kev' | 'release'
+  event: AlertEvent
   subjectKey: string
   cveId?: string
   releaseId?: string
@@ -104,7 +107,7 @@ async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: Rou
 // for its verdict (triage delivers it with the CVE as it is then), a digest alert (the
 // digest routes it when it is sent) and one the relevance check suppressed. `note` (why it
 // is sent now) is added to how it matched, so the history keeps the original reason.
-async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Extract<RouteSubject, { kind: 'cve' | 'kev' }>, values: { kind: 'cve' | 'kev', subjectKey: string }, note: string | undefined): Promise<boolean> {
+async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Extract<RouteSubject, { kind: 'cve' | 'kev' }>, values: { kind: 'cve' | 'kev', event: AlertEvent, subjectKey: string }, note: string | undefined): Promise<boolean> {
   const db = useDb()
   const [alert] = await db.select().from(schema.alerts).where(and(
     eq(schema.alerts.watchId, watch.id),
@@ -117,7 +120,8 @@ async function rerouteAlert(watch: WatchRow, routes: ChannelRoute[], subject: Ex
     .where(eq(schema.deliveries.alertId, alert.id))).map(d => d.channelId))
   const open = routes.filter(r => !have.has(r.channelId))
   const verdict = watch.aiTriage === 'off' ? null : alert.verdict
-  if (!open.length || !(await insertDeliveries(db, alert.id, open, { ...subject, verdict }))) return false
+  // The new deliveries carry the event that opened them, so the message says why it comes now.
+  if (!open.length || !(await insertDeliveries(db, alert.id, open, { ...subject, verdict }, values.event))) return false
   // The message says why it arrives now. Capped, since each threshold crossed adds a note.
   if (note && !alert.matchedBy.includes(note)) {
     const matchedBy = `${alert.matchedBy}; then ${note}`
@@ -138,6 +142,9 @@ interface CveAlertScope {
   // When the watch has an alert for the CVE already, add the deliveries its routes allow
   // now (rerouteAlert) instead of doing nothing.
   reroute?: boolean
+  // Why the alerts come. Left out: `kev` for KEV additions, else new or updated by the
+  // CVE's age (cveEvent).
+  event?: AlertEvent
 }
 
 // Records alerts and their deliveries without sending anything.
@@ -159,6 +166,7 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev', sco
       if (kind === 'cve' && !scope.anyAge && row.publishedAt && row.publishedAt.getTime() < newCutoff) continue
       // One object per CVE, shared by every watch, so its condition facts are built once.
       const cve = toMatchable(row)
+      const event = scope.event ?? (kind === 'kev' ? 'kev' : cveEvent(row.publishedAt))
       for (const target of watches) {
         const { watch } = target
         if (kind === 'kev' && !watch.filters.notifyKev) continue
@@ -169,7 +177,7 @@ export async function createCveAlerts(cveIds: string[], kind: 'cve' | 'kev', sco
         const note = scope.note?.(row.id)
         const matchedBy = note ? `${result.by}, ${note}` : result.by
         const triage = watch.aiTriage === 'off' ? undefined : newAlertTriage(watch, cve, insights.get(row.id) ?? null, aiAvailable)
-        const values = { kind, subjectKey: row.id, cveId: row.id, matchedBy }
+        const values = { kind, event, subjectKey: row.id, cveId: row.id, matchedBy }
         if (await createAlert(watch, routes, { kind, cve }, values, triage)) created++
         else if (scope.reroute && await rerouteAlert(watch, routes, { kind, cve }, values, note)) created++
       }
@@ -224,8 +232,8 @@ export async function createEpssAlerts(moves: EpssMove[]) {
     return move.from === null ? `first EPSS score ${percentText(move.to)}` : `EPSS ${percentText(move.from)} to ${percentText(move.to)}`
   }
   const ids = (first: boolean) => [...byId.values()].filter(m => (m.from === null) === first).map(m => m.id)
-  return await createCveAlerts(ids(false), 'cve', { anyAge: true, routes, note, reroute: true })
-    + await createCveAlerts(ids(true), 'cve', { routes, note, reroute: true })
+  return await createCveAlerts(ids(false), 'cve', { anyAge: true, routes, note, reroute: true, event: 'epss' })
+    + await createCveAlerts(ids(true), 'cve', { routes, note, reroute: true, event: 'epss' })
 }
 
 export async function dispatchEpssAlerts(moves: EpssMove[]) {
@@ -256,7 +264,7 @@ export async function createReleaseAlerts(releaseIds: string[]) {
     for (const { watch, routes } of watches) {
       const result = matchRelease(watch.rules, watch.filters, row)
       if (!result.matched) continue
-      if (await createAlert(watch, routes, { kind: 'release' }, { kind: 'release', subjectKey: `${row.repo}@${row.tag}`, releaseId: row.id, matchedBy: result.by })) created++
+      if (await createAlert(watch, routes, { kind: 'release' }, { kind: 'release', event: 'release', subjectKey: `${row.repo}@${row.tag}`, releaseId: row.id, matchedBy: result.by })) created++
     }
   }
   return created
@@ -276,9 +284,10 @@ function productsOf(row: CveRow): string[] {
   return [...new Set(names)]
 }
 
-export function cveAlertItem(row: CveRow, kind: 'cve' | 'kev', watchName: string, matchedBy: string): AlertItem {
+export function cveAlertItem(row: CveRow, kind: 'cve' | 'kev', event: AlertEvent, watchName: string, matchedBy: string): AlertItem {
   return {
     kind,
+    event,
     id: row.id,
     title: row.title ?? '',
     url: `${siteUrl()}/cve/${row.id}`,
@@ -300,6 +309,7 @@ export function cveAlertItem(row: CveRow, kind: 'cve' | 'kev', watchName: string
 function releaseAlertItem(row: typeof schema.releases.$inferSelect, watchName: string, matchedBy: string): AlertItem {
   return {
     kind: 'release',
+    event: 'release',
     id: `${row.repo} ${row.tag}`,
     title: row.title,
     url: row.url,
@@ -351,7 +361,7 @@ export async function loadAlerts(alertIds: string[]): Promise<Map<string, Loaded
   for (const r of rows) {
     const watchId = r.alert.watchId
     if (r.cve && r.alert.kind !== 'release') {
-      const item = { ...cveAlertItem(r.cve, r.alert.kind, r.watchName, r.alert.matchedBy), ...triageParts(r.alert, r.aiTriage, r.cve, r.insight) }
+      const item = { ...cveAlertItem(r.cve, r.alert.kind, storedEvent(r.alert.event, r.alert.kind), r.watchName, r.alert.matchedBy), ...triageParts(r.alert, r.aiTriage, r.cve, r.insight) }
       out.set(r.alert.id, { watchId, item, subject: { kind: r.alert.kind, cve: toMatchable(r.cve), verdict: r.aiTriage === 'off' ? null : r.alert.verdict } })
     }
     else if (r.release) {
@@ -421,20 +431,32 @@ export async function processDeliveries() {
   let sent = 0
   for (const group of byChannel.values()) {
     const channel = group[0]!.channel
+    const attemptsById = new Map(group.map(g => [g.delivery.id, g.delivery.attempts]))
     if (channel.disabledAt || group[0]!.suspendedAt) {
       await db.update(schema.deliveries).set({ status: 'failed', lastError: channel.disabledAt ? 'channel disabled' : 'account suspended' })
         .where(inArray(schema.deliveries.id, group.map(g => g.delivery.id)))
       continue
     }
-    for (let i = 0; i < group.length; i += 10) {
-      const chunk = group.slice(i, i + 10)
-      // The template belongs to the watch and channel pair, and a chunk can mix watches.
-      const chunkItems = chunk.flatMap((c) => {
-        const alert = alerts.get(c.delivery.alertId)
-        return alert ? [{ ...alert.item, template: templates.get(`${alert.watchId}:${c.channel.id}`) ?? null }] : []
-      })
-      if (!chunkItems.length) continue
-      const intro = chunkItems.length > 1 ? `${chunkItems.length} new alerts` : undefined
+    // The template belongs to the watch and channel pair, and a send can mix watches. A
+    // delivery with an event of its own (an EPSS rise) says that instead of the alert's.
+    const entries = group.flatMap((c) => {
+      const alert = alerts.get(c.delivery.alertId)
+      if (!alert) return []
+      const event = c.delivery.event ? storedEvent(c.delivery.event, alert.item.kind) : alert.item.event
+      return [{ item: { ...alert.item, event, template: templates.get(`${alert.watchId}:${c.channel.id}`) ?? null }, ref: c.delivery.id }]
+    })
+    // A delivery whose CVE or release row is gone has nothing to send; failing it keeps it
+    // from sitting at the head of the queue (oldest first) on every run.
+    const orphans = group.filter(c => !alerts.has(c.delivery.alertId)).map(c => c.delivery.id)
+    if (orphans.length) await db.update(schema.deliveries).set({ status: 'failed', lastError: 'alert data missing' }).where(inArray(schema.deliveries.id, orphans))
+    // Webhook receivers get one item per alert, as documented.
+    const messages = channel.groupAlerts && channel.type !== 'webhook'
+      ? groupAlertItems(entries, channel.template)
+      : entries.map(e => ({ item: e.item, refs: [e.ref] }))
+    for (let i = 0; i < messages.length; i += 10) {
+      const chunk = messages.slice(i, i + 10)
+      const chunkItems = chunk.map(m => m.item)
+      const intro = chunkItems.length > 1 ? `${chunkItems.length} alerts` : undefined
       let result
       try {
         result = await sendToChannelRow(channel, chunkItems, intro)
@@ -442,14 +464,14 @@ export async function processDeliveries() {
       catch (err) {
         result = { ok: false, permanent: false, error: errorMessage(err) }
       }
-      const ids = chunk.map(c => c.delivery.id)
+      const ids = chunk.flatMap(m => m.refs)
       if (result.ok) {
         sent += ids.length
         await db.update(schema.deliveries).set({ status: 'sent', sentAt: new Date(), attempts: sql`${schema.deliveries.attempts} + 1` })
           .where(inArray(schema.deliveries.id, ids))
       }
       else {
-        const attempts = chunk[0]!.delivery.attempts + 1
+        const attempts = (attemptsById.get(ids[0]!) ?? 0) + 1
         const delay = retryDelaysMinutes[attempts - 1]
         await db.update(schema.deliveries).set({
           attempts,

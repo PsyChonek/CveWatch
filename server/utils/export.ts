@@ -17,7 +17,7 @@ export async function exportUserData(userId: string) {
   const channels = owned.length
     ? await db.select({
         id: schema.channels.id, teamId: schema.channels.teamId, type: schema.channels.type, name: schema.channels.name, hint: schema.channels.hint,
-        heartbeat: schema.channels.heartbeat, createdAt: schema.channels.createdAt,
+        heartbeat: schema.channels.heartbeat, groupAlerts: schema.channels.groupAlerts, createdAt: schema.channels.createdAt,
       }).from(schema.channels).where(inArray(schema.channels.teamId, owned))
     : []
   const inventory = owned.length ? await db.select().from(schema.inventoryItems).where(inArray(schema.inventoryItems.teamId, owned)) : []

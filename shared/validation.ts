@@ -228,6 +228,8 @@ export const channelInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   url: z.string().trim().url().max(2000),
   heartbeat: z.boolean().default(false),
+  // One message per CVE when several watches alert it here at once. Ignored by webhooks.
+  groupAlerts: z.boolean().default(true),
   // Default message text for watches that link the channel without one of their own.
   template: templateSchema,
 })
@@ -235,6 +237,7 @@ export const channelInputSchema = z.object({
 export const channelPatchSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   heartbeat: z.boolean().optional(),
+  groupAlerts: z.boolean().optional(),
   // Null or blank removes the default text.
   template: templateSchema.optional(),
   enable: z.literal(true).optional(),

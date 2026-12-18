@@ -69,6 +69,7 @@ const handlers: Handlers = {
         name: c.name,
         hint: c.hint,
         heartbeat: c.heartbeat,
+        groupAlerts: c.groupAlerts,
         template: c.template,
         disabled: c.disabledAt !== null,
         lastSuccessAt: c.lastSuccessAt,

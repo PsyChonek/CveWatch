@@ -18,6 +18,7 @@ const insightOf = (summary: string): NonNullable<AlertItem['insight']> => ({
 
 const alert = (over: Partial<AlertItem> = {}): AlertItem => ({
   kind: 'kev',
+  event: 'kev',
   id: 'CVE-2026-0001',
   title: 'Bad <b>bug</b> & [click](https://evil.example) *bold*',
   url: 'https://cve.vazac.dev/cve/CVE-2026-0001',
@@ -336,5 +337,20 @@ describe('channel formats with a template', () => {
     expect(first).not.toHaveProperty('template')
     expect(second).not.toHaveProperty('text')
     expect(second).not.toHaveProperty('template')
+  })
+})
+
+describe('event placeholders and sections', () => {
+  const text = '{{event}} {{published}}{{#new}} fresh{{/new}}{{#updated}} changed{{/updated}}'
+
+  it('reads the event and the publish date', () => {
+    expect(renderTemplate(text, templateSamples.cve)).toBe('new 2026-12-16 fresh')
+    expect(renderTemplate(text, { ...templateSamples.cve, event: 'updated' })).toBe('updated 2026-12-16 changed')
+    expect(renderTemplate(text, templateSamples.kev)).toBe('exploited 2026-12-02')
+    expect(renderTemplate('{{published}}', { ...templateSamples.cve, publishedAt: null })).toBe('n/a')
+  })
+
+  it('accepts them at save time', () => {
+    expect(templateProblems(text)).toEqual([])
   })
 })

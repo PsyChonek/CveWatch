@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { z } from 'zod'
+import { storedEvent } from '../../shared/alert-event'
 import { routeAllows } from '../../shared/routes'
 import type { ChannelRoute } from '../../shared/routes'
 import { mergeProfile } from '../../shared/profile'
@@ -155,6 +156,7 @@ export async function watchAlerts(teamId: string, id: string) {
     .select({
       id: schema.alerts.id,
       kind: schema.alerts.kind,
+      event: schema.alerts.event,
       subjectKey: schema.alerts.subjectKey,
       matchedBy: schema.alerts.matchedBy,
       createdAt: schema.alerts.createdAt,
@@ -183,6 +185,7 @@ export async function watchAlerts(teamId: string, id: string) {
     .limit(100)
   return rows.map(({ digest, digestSentAt, deliveries, verdict, verdictRule, verdictFacts, verdictReason, verdictReasonKey, verdictReasonParams, ...row }) => ({
     ...row,
+    event: storedEvent(row.event, row.kind),
     outcome: alertOutcome({ triageStatus: row.triageStatus, digest, digestSentAt, deliveries }),
     verdict: verdict && verdictRule
       ? { value: verdict, rule: verdictRule, facts: verdictFacts, reason: verdictReason ?? '', reasonKey: verdictReasonKey, reasonParams: verdictReasonParams ?? {} }
@@ -215,6 +218,7 @@ export async function listChannels(teamId: string) {
     name: schema.channels.name,
     hint: schema.channels.hint,
     heartbeat: schema.channels.heartbeat,
+    groupAlerts: schema.channels.groupAlerts,
     template: schema.channels.template,
     lastSuccessAt: schema.channels.lastSuccessAt,
     lastErrorAt: schema.channels.lastErrorAt,

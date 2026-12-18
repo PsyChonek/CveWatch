@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
   await useDb().update(schema.channels).set({
     ...(input.name !== undefined && { name: input.name }),
     ...(input.heartbeat !== undefined && { heartbeat: input.heartbeat }),
+    ...(input.groupAlerts !== undefined && { groupAlerts: input.groupAlerts }),
     ...(input.template !== undefined && { template: input.template }),
     ...(input.enable && { disabledAt: null, consecutiveFailures: 0 }),
   }).where(eq(schema.channels.id, channel.id))

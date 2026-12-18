@@ -8,6 +8,7 @@ import { templateSchema } from '../../shared/validation'
 
 const alert = (template: string): AlertItem => ({
   kind: 'cve',
+  event: 'new',
   id: 'CVE-2026-0001',
   title: 'Acme Server *bold* <b>x</b>',
   url: 'https://cve.vazac.dev/cve/CVE-2026-0001',

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { alertEvents } from './alert-event'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
@@ -325,6 +326,7 @@ function schemas(): Record<string, unknown> {
         name: { type: 'string' },
         hint: { type: 'string' },
         heartbeat: { type: 'boolean' },
+        groupAlerts: { type: 'boolean', description: 'When several watches alert the same CVE to this channel at once, one message carries them all. Not used by webhooks, which get one item per alert. Set in the web app.' },
         template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own. Set in the web app.' }),
         lastSuccessAt: nullable(dateTime),
         lastErrorAt: nullable(dateTime),
@@ -338,6 +340,7 @@ function schemas(): Record<string, unknown> {
       properties: {
         id: { type: 'string', format: 'uuid' },
         kind: { type: 'string', enum: ['cve', 'kev', 'release'] },
+        event: { type: 'string', enum: [...alertEvents], description: 'Why the alert came: new (a CVE published in the last 48 hours), updated (an older CVE whose record changed), kev (just added to CISA KEV), epss (its EPSS crossed a minimum), release.' },
         subjectKey: { type: 'string' },
         matchedBy: { type: 'string' },
         createdAt: dateTime,

@@ -254,7 +254,7 @@ export const mcpTools = {
       'On update, fields you leave out keep their value (`name` and `rules` are always required). On create, leave-outs default to: enabled, no filters, mode instant, no channels.',
       '`channels` replaces all channel links when given: each entry is a channel id from list_channels, with optional route `conditions` and a message `template`.',
       `${conditionHelp} The template is text with placeholders (${templateVariableNames.map(n => `{{${n}}}`).join(', ')}) and on/off sections ({{#kev}}...{{/kev}} keeps text only for a KEV entry, {{^kev}}...{{/kev}} only for others; flags: ${templateSectionNames.join(', ')}); no code runs.`,
-      'How a chat message is built: CveWatch writes its own bold headline (kind, CVE id, CVSS) linked to the CVE page, and the template replaces only the body under it. Write the body in the channel\'s own format: Slack mrkdwn (*bold*, _italic_), Discord and Teams markdown (**bold**), Telegram plain text. Link markup typed into a template is escaped, so use {{link}}, which becomes the CVE id linked in the channel\'s syntax. A webhook gets the rendered text as `text` next to the full payload. The daily digest uses the same template per channel. A channel can have a default text (set in the web app, shown as `template` by list_channels) that applies when the watch sets none. Check a template with send_test_message before saving.',
+      'How a chat message is built: CveWatch writes its own bold headline (why it arrives now: New CVE, Updated CVE, Actively exploited, EPSS rise or New release; then the CVE id and CVSS) linked to the CVE page, and the template replaces only the body under it; {{event}} and the {{#new}}/{{#updated}} sections read the same reason. Write the body in the channel\'s own format: Slack mrkdwn (*bold*, _italic_), Discord and Teams markdown (**bold**), Telegram plain text. Link markup typed into a template is escaped, so use {{link}}, which becomes the CVE id linked in the channel\'s syntax. A webhook gets the rendered text as `text` next to the full payload. The daily digest uses the same template per channel. A channel can have a default text (set in the web app, shown as `template` by list_channels) that applies when the watch sets none. When several watches alert the same CVE to a chat channel with `groupAlerts` on (the default), one message carries them all, and it uses a template only when all those watches have the same one for the channel, else the channel\'s default text; so for watches that share a channel, prefer the channel default over a copy per watch. Check a template with send_test_message before saving.',
       '`profile` and `aiTriage` set the relevance check: facts about the stack (see profile_schema) and what happens to an alert judged not relevant. Known exploited and critical remote CVEs are always sent.',
       'An enabled watch starts alerting its channels right away, so run preview_watch first and confirm with the user before saving.',
       'Needs the write scope (100 writes a day on the free plan).',
@@ -514,6 +514,7 @@ export function watchView(watch: WatchLike) {
 interface AlertLike {
   id: string
   kind: string
+  event?: string
   subjectKey: string
   matchedBy: string
   createdAt: Date | string
@@ -531,6 +532,7 @@ export function alertView(alert: AlertLike) {
   return compact({
     id: alert.id,
     kind: alert.kind,
+    event: alert.event,
     subject: alert.subjectKey,
     matchedBy: alert.matchedBy,
     createdAt: alert.createdAt,

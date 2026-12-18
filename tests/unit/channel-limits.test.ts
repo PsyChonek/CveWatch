@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDiscord, formatSlack, formatTeams, formatTelegram } from '../../server/utils/channels'
+import { formatDiscord, formatSlack, formatTeams, formatTelegram, groupAlertItems } from '../../server/utils/channels'
 import type { AlertItem } from '../../server/utils/channels'
 import { maxTemplateLength } from '../../shared/template'
 
@@ -12,6 +12,7 @@ const huge = (char: string, n: number) => char.repeat(n)
 function worst(over: Partial<AlertItem> = {}): AlertItem {
   return {
     kind: 'kev',
+    event: 'kev',
     id: `CVE-2026-${huge('9', 400)}`,
     title: huge('&', 300),
     url: `https://cve.vazac.dev/cve/${huge('a', 3000)}`,
@@ -49,7 +50,17 @@ const verdictHeavy = () => worst({
   },
 })
 const verdictTemplate = () => ({ ...verdictHeavy(), template: '{{verdict}} {{verdict.reason}} {{insight.summary}} '.repeat(30).slice(0, maxTemplateLength) })
-const cases: [string, () => AlertItem][] = [['entity heavy', () => worst()], ['quotes', quotes], ['max length template', longTemplate], ['release with long names', release], ['verdict and insight', verdictHeavy], ['verdict and insight in a template', verdictTemplate]]
+// Twenty watches with the longest names, each judging the CVE differently, in one message.
+const grouped = () => groupAlertItems(Array.from({ length: 20 }, (_, i) => ({
+  item: worst({
+    watchName: huge('&', 80),
+    matchedBy: huge('<', 500),
+    verdict: { value: i % 2 ? 'relevant' : 'not_relevant', rule: 'local_only', reason: huge('<&', 300), facts: [] },
+    template: i % 2 ? null : '{{watch}} {{matchedBy}}',
+  }),
+  ref: i,
+})), null)[0]!.item
+const cases: [string, () => AlertItem][] = [['entity heavy', () => worst()], ['quotes', quotes], ['max length template', longTemplate], ['release with long names', release], ['verdict and insight', verdictHeavy], ['verdict and insight in a template', verdictTemplate], ['grouped watches', grouped]]
 const intro = `Daily digest for "${huge('&', 80)}": 10 alerts`
 
 describe('Telegram', () => {
@@ -66,7 +77,7 @@ describe('Telegram', () => {
     const text = formatTelegram(Array.from({ length: 10 }, make), intro)
     expect(text.length).toBeLessThanOrEqual(4096)
     // Either every alert is there (as a headline when too big for more) or the rest is counted.
-    const shown = (text.match(/<b>(New release|Actively exploited|New CVE)/g) ?? []).length
+    const shown = (text.match(/<b>(New release|Actively exploited|New CVE|Updated CVE|EPSS rise)/g) ?? []).length
     expect(shown === 10 || /and \d+ more$/.test(text)).toBe(true)
     expect(text).not.toMatch(/&(?!(amp|lt|gt);)/)
     expect((text.match(/<b>/g) ?? []).length).toBe((text.match(/<\/b>/g) ?? []).length)

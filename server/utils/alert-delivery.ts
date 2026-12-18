@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import type { AlertEvent } from '../../shared/alert-event'
 import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { ChannelRoute, RouteSubject } from '../../shared/routes'
 import { useDb, schema } from './db'
@@ -26,12 +27,13 @@ type Executor = Pick<ReturnType<typeof useDb>, 'insert'>
 
 // One delivery per channel whose route lets the alert through. Safe to repeat: a delivery
 // that exists is left alone. An alert that no route accepts is still recorded, so the
-// watch history shows it.
-export async function insertDeliveries(db: Executor, alertId: string, routes: ChannelRoute[], subject: RouteSubject): Promise<number> {
+// watch history shows it. `event` is set only when the delivery comes later than the alert
+// for a reason of its own (an EPSS rise).
+export async function insertDeliveries(db: Executor, alertId: string, routes: ChannelRoute[], subject: RouteSubject, event?: AlertEvent): Promise<number> {
   const channelIds = routes.filter(r => routeAllows(r.conditions, subject, r.match)).map(r => r.channelId)
   if (!channelIds.length) return 0
   await db.insert(schema.deliveries)
-    .values(channelIds.map(channelId => ({ alertId, channelId })))
+    .values(channelIds.map(channelId => ({ alertId, channelId, event: event ?? null })))
     .onConflictDoNothing()
   return channelIds.length
 }

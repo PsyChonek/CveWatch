@@ -1,3 +1,5 @@
+import { eventHeadlines } from '../../shared/alert-event'
+import type { AlertEvent } from '../../shared/alert-event'
 import type { VerdictValue } from '../../shared/conditions'
 import type { InsightView } from '../../shared/insight'
 import { renderTemplate } from '../../shared/template'
@@ -17,8 +19,17 @@ export interface ChannelSecret {
 // present for a watch whose relevance check is on.
 export type AlertVerdict = VerdictView
 
+// One watch of an alert that several watches raised (groupAlertItems).
+export interface GroupedWatch {
+  name: string
+  matchedBy: string
+  verdict: AlertVerdict | null
+}
+
 export interface AlertItem {
   kind: 'cve' | 'kev' | 'release'
+  // Why it arrives now; the headline starts with it.
+  event: AlertEvent
   id: string
   title: string
   url: string
@@ -40,6 +51,8 @@ export interface AlertItem {
   // The route's message template for this channel (shared/template.ts), set when the
   // delivery is built. Each channel type renders and escapes it itself.
   template?: string | null
+  // Set when the item stands for the alerts of several watches (groupAlertItems).
+  watches?: GroupedWatch[]
 }
 
 export interface SendResult {
@@ -101,23 +114,78 @@ function linkUrl(url: string): string | null {
 
 function headline(item: AlertItem): string {
   const id = truncate(item.id, 100)
-  if (item.kind === 'release') return `New release ${id}`
-  const prefix = item.kind === 'kev' ? 'Actively exploited (CISA KEV)' : 'New CVE'
+  if (item.kind === 'release') return `${eventHeadlines.release} ${id}`
   const score = item.score !== null ? ` - CVSS ${item.score.toFixed(1)}${item.severity ? ` ${item.severity.toLowerCase()}` : ''}` : ' - not scored yet'
-  return `${prefix}: ${id}${score}`
+  return `${eventHeadlines[item.event]}: ${id}${score}`
 }
 
 const verdictWords: Record<VerdictValue, string> = { relevant: 'Relevant', unsure: 'Unsure', not_relevant: 'Not relevant' }
 
+const sameVerdict = (a: AlertVerdict | null | undefined, b: AlertVerdict | null | undefined) => (a?.value ?? null) === (b?.value ?? null) && (a?.reason ?? '') === (b?.reason ?? '')
+
 function facts(item: AlertItem): [string, string][] {
   const out: [string, string][] = []
   if (item.products.length) out.push(['Affects', item.products.slice(0, 4).map(p => truncate(p, 100)).join(', ')])
+  // Anything but a new CVE may be days or weeks old; the date says so.
+  if (item.kind !== 'release' && item.event !== 'new' && item.publishedAt) out.push(['Published', item.publishedAt.slice(0, 10)])
   if (item.kevAddedAt) out.push(['CISA KEV', `added ${item.kevAddedAt}${item.kevDueDate ? `, due ${item.kevDueDate}` : ''}${item.ransomware ? ', used in ransomware' : ''}`])
   if (item.epss !== null) out.push(['EPSS', `${(item.epss * 100).toFixed(1)}%`])
   if (item.cveIds.length) out.push(['CVEs', item.cveIds.slice(0, 10).map(id => truncate(id, 40)).join(', ')])
-  if (item.verdict) out.push(['Relevance', truncate(`${verdictWords[item.verdict.value]}${item.verdict.reason ? `: ${item.verdict.reason}` : ''}`, 300)])
-  out.push(['Watch', truncate(`${item.watchName} (${item.matchedBy})`, 300)])
+  const watches = item.watches && item.watches.length > 1 ? item.watches : null
+  // Watches can judge one CVE differently; then each says its own word.
+  const oneVerdict = !watches || watches.every(w => sameVerdict(w.verdict, item.verdict))
+  if (item.verdict && oneVerdict) out.push(['Relevance', truncate(`${verdictWords[item.verdict.value]}${item.verdict.reason ? `: ${item.verdict.reason}` : ''}`, 300)])
+  if (watches) {
+    const shown = watches.slice(0, groupedWatchesShown).map(w => truncate(`${w.name} (${w.matchedBy}${!oneVerdict && w.verdict ? `, ${verdictWords[w.verdict.value].toLowerCase()}` : ''})`, 120))
+    const more = watches.length > groupedWatchesShown ? `; and ${watches.length - groupedWatchesShown} more` : ''
+    out.push(['Watches', `${shown.join('; ')}${more}`])
+  }
+  else {
+    out.push(['Watch', truncate(`${item.watchName} (${item.matchedBy})`, 300)])
+  }
   return out
+}
+
+const groupedWatchesShown = 4
+const verdictRank: Record<VerdictValue, number> = { relevant: 2, unsure: 1, not_relevant: 0 }
+
+// Alerts of several watches about the same CVE (or release) and the same event become one
+// item, so a channel that several watches share gets one message per CVE instead of one
+// per watch. Each entry keeps its `ref` (the delivery ids), in the order the items came.
+//
+// The item carries the strongest verdict (a CVE that is relevant to one watch is relevant
+// here), `{{watch}}` and `{{matchedBy}}` list every watch, and `watches` keeps each one for
+// the built-in body. A template applies when all the watches use the same one for this
+// channel; when they differ, none of them speaks for the others, so `fallback` (the
+// channel's default text, else the built-in body) is used.
+export function groupAlertItems<T>(entries: { item: AlertItem, ref: T }[], fallback: string | null): { item: AlertItem, refs: T[] }[] {
+  const groups = new Map<string, { item: AlertItem, ref: T }[]>()
+  for (const entry of entries) {
+    const key = `${entry.item.kind}|${entry.item.event}|${entry.item.id}`
+    const list = groups.get(key) ?? []
+    list.push(entry)
+    groups.set(key, list)
+  }
+  return [...groups.values()].map((list) => {
+    const refs = list.map(e => e.ref)
+    if (list.length === 1) return { item: list[0]!.item, refs }
+    const items = list.map(e => e.item)
+    const watches: GroupedWatch[] = items.map(i => ({ name: i.watchName, matchedBy: i.matchedBy, verdict: i.verdict ?? null }))
+    const strongest = items.reduce<AlertVerdict | null>((best, i) => (i.verdict && (!best || verdictRank[i.verdict.value] > verdictRank[best.value]) ? i.verdict : best), null)
+    const template = items.every(i => (i.template ?? null) === (items[0]!.template ?? null)) ? items[0]!.template ?? null : fallback
+    return {
+      refs,
+      item: {
+        ...items[0]!,
+        watchName: truncate(watches.map(w => w.name).join(', '), 300),
+        matchedBy: truncate(watches.map(w => `${w.name}: ${w.matchedBy}`).join('; '), 500),
+        verdict: strongest,
+        insight: items.find(i => i.insight)?.insight ?? null,
+        template,
+        watches,
+      },
+    }
+  })
 }
 
 function escapeHtml(text: string): string {
@@ -316,7 +384,8 @@ export function formatTelegram(items: AlertItem[], intro?: string): string {
 // `verdict` and `insight` are always there, null when the watch has the relevance check
 // off or nothing is known yet, so a receiver can rely on the keys.
 export function formatWebhook(items: AlertItem[], intro?: string) {
-  const payloadItems = items.map(({ template, verdict, insight, ...item }) => {
+  // Webhooks are never grouped; `watches` only exists on a grouped chat item.
+  const payloadItems = items.map(({ template, verdict, insight, watches: _watches, ...item }) => {
     const text = template ? renderTemplate(template, { ...item, verdict, insight }, undefined, bodyLimit.webhook).trim() : ''
     const base = { ...item, verdict: verdict ?? null, insight: insight ?? null }
     return text ? { ...base, text } : base

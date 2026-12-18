@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
     type: input.type,
     name: input.name,
     heartbeat: input.heartbeat,
+    groupAlerts: input.groupAlerts,
     template: input.template,
     secret: encryptJson(secret),
     hint: channelHint(input.type, secret),

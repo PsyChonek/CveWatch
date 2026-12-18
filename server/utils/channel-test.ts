@@ -36,7 +36,6 @@ function sampleAlert(sample: TemplateSampleId, watchName: string, template: stri
     ransomware: null,
     cveIds: sample === 'release' ? ['CVE-2026-12345'] : [],
     watchName,
-    publishedAt: new Date().toISOString(),
     // The verdict view of a real alert carries its rule and facts too.
     verdict: item.verdict ? { value: item.verdict.value as VerdictValue, rule: sampleRules[sample], reason: item.verdict.reason, facts: [] } : null,
     insight: null,
