@@ -40,8 +40,8 @@ const now = useState('admin-now', () => Date.now())
 const statusOptions = computed(() => (['all', 'enabled', 'paused'] as WatchState[]).map(value => ({ value, label: t(`admin.watches.status.${value}`) })))
 
 // The stored value as it is, so an admin debugging a match sees exactly what the matcher sees.
-function fullValue(w: { rules: WatchRule[], filters: WatchFilters, mode: string, digestHour: number }) {
-  return JSON.stringify({ rules: w.rules, filters: w.filters, mode: w.mode, digestHour: w.digestHour }, null, 2)
+function fullValue(w: { rules: WatchRule[], filters: WatchFilters, mode: string, digestHour: number, digestDay: number, digestTimeZone: string }) {
+  return JSON.stringify({ rules: w.rules, filters: w.filters, mode: w.mode, digestHour: w.digestHour, digestDay: w.digestDay, digestTimeZone: w.digestTimeZone }, null, 2)
 }
 </script>
 

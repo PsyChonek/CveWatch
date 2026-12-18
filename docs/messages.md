@@ -14,7 +14,7 @@ Every alert that reaches a chat channel has two parts:
 
 When several watches alert the same CVE for the same reason to one channel at the same time, the channel gets one message for it, with a `Watches` line that names each watch and how it matched. The message carries the strongest verdict of the watches; when they disagree, each watch in the list shows its own. Switch it off per channel on the Channels page ("One message per CVE") to get one message per watch again. Webhooks always get one item per watch.
 
-A combined message uses a template only when every one of those watches uses the same template for the channel. When they differ (each watch has its own text), the channel's default text applies, or the built-in body when the channel has none. In a combined message `{{watch}}` lists every watch and `{{matchedBy}}` reads `Watch: how; Other watch: how`. The daily digest is per watch and is never combined.
+A combined message uses a template only when every one of those watches uses the same template for the channel. When they differ (each watch has its own text), the channel's default text applies, or the built-in body when the channel has none. In a combined message `{{watch}}` lists every watch and `{{matchedBy}}` reads `Watch: how; Other watch: how`. A daily or weekly digest is per watch and is never combined.
 
 Webhooks always get the full JSON payload ([webhooks.md](webhooks.md)). A template only adds a `text` field to each item.
 
@@ -26,7 +26,7 @@ For one watch and one channel, the first of these that is set:
 2. The channel's default text (Channels page, "Default message text"; `template` in `list_channels`). Use it when several watches should share one text.
 3. The built-in body.
 
-The daily digest uses the same template per channel as instant alerts.
+Daily and weekly digests use the same template per channel as instant alerts.
 
 ## Writing a template
 

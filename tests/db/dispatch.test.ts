@@ -2,7 +2,9 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Condition } from '../../shared/conditions'
 import { defaultFilters } from '../../shared/types'
-import { createCveAlerts, createEpssAlerts, createReleaseAlerts, processDigests } from '../../server/utils/dispatch'
+import { localParts } from '../../shared/schedule'
+import type { WatchMode } from '../../shared/schedule'
+import { createCveAlerts, createEpssAlerts, createReleaseAlerts, processDigests, processHeartbeats } from '../../server/utils/dispatch'
 import type { AlertItem, SendResult } from '../../server/utils/channels'
 import { schema, useDb } from '../../server/utils/db'
 
@@ -74,8 +76,8 @@ run('channel routes and digests', () => {
     if (releaseId) await db.delete(schema.releases).where(eq(schema.releases.id, releaseId))
   })
 
-  async function makeWatch(mode: 'instant' | 'daily', digestHour: number, links: { key: 'a' | 'b' | 'c', conditions?: Condition[], template?: string }[], rule: { type: 'keyword', value: string } | { type: 'repo', value: string } = { type: 'keyword', value: tag }) {
-    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: `${tag}-${mode}`, rules: [rule], filters: defaultFilters, mode, digestHour }).returning()
+  async function makeWatch(mode: WatchMode, digestHour: number, links: { key: 'a' | 'b' | 'c', conditions?: Condition[], template?: string }[], rule: { type: 'keyword', value: string } | { type: 'repo', value: string } = { type: 'keyword', value: tag }, schedule: { digestDay?: number, digestTimeZone?: string } = {}) {
+    const [watch] = await db.insert(schema.watches).values({ teamId: userId, userId, name: `${tag}-${mode}`, rules: [rule], filters: defaultFilters, mode, digestHour, ...schedule }).returning()
     watchIds.push(watch!.id)
     await db.insert(schema.watchChannels).values(links.map(l => ({ watchId: watch!.id, channelId: channelIds[l.key], conditions: l.conditions ?? [], template: l.template ?? null })))
     return watch!.id
@@ -90,13 +92,29 @@ run('channel routes and digests', () => {
 
   // Hours no other watch in this database uses, and not the current one, so the app's own
   // digest task never touches what this test creates and this test never takes someone
-  // else's digest for the stand-in sender.
-  async function quietHours(count: number): Promise<number[]> {
-    const used = new Set((await db.selectDistinct({ hour: schema.watches.digestHour }).from(schema.watches)).map(r => r.hour))
+  // else's digest for the stand-in sender. UTC hours, counted from each watch's own time
+  // zone in January 2031, when the tests run.
+  async function freeHours(): Promise<number[]> {
+    const zones = await db.selectDistinct({ hour: schema.watches.digestHour, zone: schema.watches.digestTimeZone }).from(schema.watches)
+    const used = new Set(Array.from({ length: 24 }, (_, h) => h)
+      .filter(h => zones.some(z => localParts(new Date(Date.UTC(2031, 0, 6, h, 30)), z.zone).hour === z.hour)))
     const now = new Date().getUTCHours()
-    const free = Array.from({ length: 24 }, (_, h) => h).filter(h => !used.has(h) && Math.abs(h - now) > 1 && Math.abs(h - now) < 23)
+    return Array.from({ length: 24 }, (_, h) => h).filter(h => !used.has(h) && Math.abs(h - now) > 1 && Math.abs(h - now) < 23)
+  }
+
+  async function quietHours(count: number): Promise<number[]> {
+    const free = await freeHours()
     if (free.length < count) throw new Error('no free digest hour in this database')
     return free.slice(0, count)
+  }
+
+  // A free UTC hour whose next hour is free too, for a watch in Prague (UTC+1 in January):
+  // the test also runs the digest at the next hour, which must not touch another watch.
+  async function quietPragueHour(): Promise<{ utcHour: number, local: number }> {
+    const free = await freeHours()
+    const utcHour = free.find(h => free.includes((h + 1) % 24))
+    if (utcHour === undefined) throw new Error('no two free digest hours in a row in this database')
+    return { utcHour, local: (utcHour + 1) % 24 }
   }
 
   const sender = () => vi.fn(async (_channel: typeof schema.channels.$inferSelect, _items: AlertItem[], _intro?: string): Promise<SendResult> => ({ ok: true, permanent: false }))
@@ -333,6 +351,64 @@ run('channel routes and digests', () => {
     expect(half).toHaveBeenCalledTimes(2)
     const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
     expect(alert!.digestSentAt).not.toBeNull()
+  })
+
+  it('sends a daily digest at the hour of the watch\'s time zone', async () => {
+    const { utcHour, local } = await quietPragueHour()
+    const watchId = await makeWatch('daily', local, [{ key: 'a' }], undefined, { digestTimeZone: 'Europe/Prague' })
+    await createCveAlerts([cveId], 'cve')
+
+    const send = sender()
+    // The local hour read as UTC is an hour late in Prague: not now.
+    await processDigests(new Date(Date.UTC(2031, 0, 13, local, 5)), send)
+    expect(send).not.toHaveBeenCalled()
+    await processDigests(new Date(Date.UTC(2031, 0, 13, utcHour, 5)), send)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]![2]).toContain('Daily digest')
+    const [alert] = await db.select().from(schema.alerts).where(eq(schema.alerts.watchId, watchId))
+    expect(alert!.digestSentAt).not.toBeNull()
+  })
+
+  it('sends a weekly digest only on its weekday, once', async () => {
+    const { utcHour, local } = await quietPragueHour()
+    const onDay = new Date(Date.UTC(2031, 0, 15, utcHour, 5))
+    const { weekday } = localParts(onDay, 'Europe/Prague')
+    const watchId = await makeWatch('weekly', local, [{ key: 'a' }], undefined, { digestDay: weekday, digestTimeZone: 'Europe/Prague' })
+    await createCveAlerts([cveId], 'cve')
+    expect(await deliveredChannels(watchId)).toEqual([])
+
+    const send = sender()
+    // The same hour a day earlier is the wrong weekday.
+    await processDigests(new Date(onDay.getTime() - 24 * 3600_000), send)
+    expect(send).not.toHaveBeenCalled()
+    await processDigests(onDay, send)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]![2]).toContain('Weekly digest')
+    // A later run in the same hour finds it done.
+    await processDigests(new Date(onDay.getTime() + 15 * 60_000), send)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the weekly check-in on the channel\'s weekday and hour in its zone', async () => {
+    // Sunday 2031-01-12 13:20 UTC is 03:05 on Monday in Chatham (UTC+13:45 in its summer),
+    // an hour hardly any other channel uses; the checks only count this channel anyway.
+    const at = new Date(Date.UTC(2031, 0, 12, 13, 20))
+    await db.update(schema.channels).set({ heartbeat: true, heartbeatDay: 1, heartbeatHour: 3, heartbeatTimeZone: 'Pacific/Chatham', lastHeartbeatAt: null })
+      .where(eq(schema.channels.id, channelIds.b))
+    const send = sender()
+    try {
+      await processHeartbeats(new Date(at.getTime() - 3600_000), send)
+      expect(send.mock.calls.filter(([c]) => c.id === channelIds.b)).toHaveLength(0)
+      await processHeartbeats(at, send)
+      const ours = send.mock.calls.filter(([c]) => c.id === channelIds.b)
+      expect(ours).toHaveLength(1)
+      expect(ours[0]![2]).toContain('weekly check-in')
+      await processHeartbeats(new Date(at.getTime() + 15 * 60_000), send)
+      expect(send.mock.calls.filter(([c]) => c.id === channelIds.b)).toHaveLength(1)
+    }
+    finally {
+      await db.update(schema.channels).set({ heartbeat: false, lastHeartbeatAt: null }).where(eq(schema.channels.id, channelIds.b))
+    }
   })
 
   it('leaves an instant watch without pending digest alerts alone', async () => {

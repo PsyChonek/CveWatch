@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { hourLabel, localTimeZone, weekdayName } from '~~/shared/schedule'
 import { templateProblems } from '~~/shared/template'
 
 definePageMeta({ middleware: 'auth' })
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const config = useRuntimeConfig()
 const { dateTime } = useFormat()
@@ -33,7 +34,8 @@ async function add() {
   adding.value = true
   createdSecret.value = null
   try {
-    const res = await $fetch<{ signingSecret: string | null }>('/api/channels', { method: 'POST', body: { ...form, name: form.name || t(`channel.types.${form.type}`) } })
+    // The check-in starts on Monday 08:00 in the browser's zone; the list below changes it.
+    const res = await $fetch<{ signingSecret: string | null }>('/api/channels', { method: 'POST', body: { ...form, name: form.name || t(`channel.types.${form.type}`), heartbeatTimeZone: localTimeZone() } })
     createdSecret.value = res.signingSecret
     form.url = ''
     form.name = ''
@@ -73,6 +75,20 @@ async function test(id: string) {
 async function patch(id: string, body: Record<string, unknown>) {
   await $fetch(`/api/channels/${id}`, { method: 'PATCH', body })
   await refresh()
+}
+
+// Each field of the check-in schedule saves on its own, like the switches.
+async function patchSchedule(id: string, body: Record<string, unknown>) {
+  try {
+    await patch(id, body)
+  }
+  catch (err) {
+    toast.add({ title: t('channel.scheduleFailed'), description: errorText(err), color: 'error' })
+  }
+}
+
+function scheduleText(c: { heartbeatDay: number, heartbeatHour: number, heartbeatTimeZone: string }) {
+  return t('channel.scheduleAt', { day: weekdayName(c.heartbeatDay, locale.value), time: hourLabel(c.heartbeatHour), zone: c.heartbeatTimeZone })
 }
 
 // The default message text of each channel, edited in place and saved on its own.
@@ -204,6 +220,29 @@ async function remove(id: string) {
             {{ t('channel.remove') }}
           </UButton>
         </div>
+        <details
+          v-if="c.heartbeat"
+          class="w-full rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)"
+        >
+          <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+            <span class="font-medium">{{ t('channel.scheduleTitle') }}</span>
+            <span class="text-(--ui-text-muted)">{{ scheduleText(c) }}</span>
+          </summary>
+          <div class="border-t border-(--ui-border) p-3">
+            <ScheduleFields
+              :day="c.heartbeatDay"
+              :hour="c.heartbeatHour"
+              :time-zone="c.heartbeatTimeZone"
+              with-day
+              :disabled="!canWrite"
+              :id-prefix="`heartbeat-${c.id}`"
+              class="sm:max-w-2xl"
+              @update:day="(v) => patchSchedule(c.id, { heartbeatDay: v })"
+              @update:hour="(v) => patchSchedule(c.id, { heartbeatHour: v })"
+              @update:time-zone="(v) => patchSchedule(c.id, { heartbeatTimeZone: v })"
+            />
+          </div>
+        </details>
         <details
           v-if="canWrite || c.template"
           class="w-full rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)"

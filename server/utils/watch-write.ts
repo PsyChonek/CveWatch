@@ -54,6 +54,9 @@ export function watchValues(input: WatchInput) {
     // new watch gets the column defaults (no facts, label).
     ...(input.profile !== undefined ? { profile: input.profile } : {}),
     ...(input.aiTriage !== undefined ? { aiTriage: input.aiTriage } : {}),
+    // And for the digest's weekday and time zone (a new watch: Monday, UTC).
+    ...(input.digestDay !== undefined ? { digestDay: input.digestDay } : {}),
+    ...(input.digestTimeZone !== undefined ? { digestTimeZone: input.digestTimeZone } : {}),
     name: input.name,
     enabled: input.enabled,
     rules: input.rules,

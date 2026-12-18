@@ -8,6 +8,7 @@ import type { ConditionMatch, ConditionNode, VerdictValue } from '../../shared/c
 import { cveChangeFields } from '../../shared/cve-changes'
 import type { InsightFields } from '../../shared/insight'
 import type { WatchProfile } from '../../shared/profile'
+import { watchModes } from '../../shared/schedule'
 import { triageStatuses } from '../../shared/triage'
 import type { Feedback } from '../../shared/triage'
 import { teamRoles } from '../../shared/teams'
@@ -94,6 +95,12 @@ export const channels = pgTable('channels', {
   // Non-secret hint shown in the UI, e.g. "hooks.slack.com/...a1b2".
   hint: text('hint').notNull(),
   heartbeat: boolean('heartbeat').notNull().default(false),
+  // When the weekly check-in goes out: ISO weekday (1 is Monday), hour and IANA time zone
+  // (shared/schedule.ts). The defaults keep the old fixed Monday 08:00 UTC.
+  heartbeatDay: integer('heartbeat_day').notNull().default(1),
+  heartbeatHour: integer('heartbeat_hour').notNull().default(8),
+  heartbeatTimeZone: text('heartbeat_time_zone').notNull().default('UTC'),
+  lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
   // Default message text with {{placeholders}} (shared/template.ts) for every watch that
   // links the channel without a template of its own. Null keeps the built-in text.
   template: text('template'),
@@ -108,7 +115,7 @@ export const channels = pgTable('channels', {
   createdAt: createdAt(),
 }, t => [index('channels_user_idx').on(t.userId), index('channels_team_idx').on(t.teamId)])
 
-export const watchMode = pgEnum('watch_mode', ['instant', 'daily'])
+export const watchMode = pgEnum('watch_mode', watchModes)
 export const aiTriage = pgEnum('ai_triage', aiTriageModes)
 
 export const watches = pgTable('watches', {
@@ -129,8 +136,12 @@ export const watches = pgTable('watches', {
   // What happens to alerts the verdict calls not relevant (shared/types.ts, aiTriageModes).
   aiTriage: aiTriage('ai_triage').notNull().default('label'),
   mode: watchMode('mode').notNull().default('instant'),
-  // UTC hour for the daily digest.
+  // When the digest goes out (shared/schedule.ts): the hour in `digestTimeZone`, and for a
+  // weekly watch also the ISO weekday (1 is Monday). An instant watch uses the hour for the
+  // alerts the relevance check moves to its digest.
   digestHour: integer('digest_hour').notNull().default(7),
+  digestDay: integer('digest_day').notNull().default(1),
+  digestTimeZone: text('digest_time_zone').notNull().default('UTC'),
   lastDigestAt: timestamp('last_digest_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -69,6 +69,8 @@ const handlers: Handlers = {
         name: c.name,
         hint: c.hint,
         heartbeat: c.heartbeat,
+        // When the weekly check-in goes out: ISO weekday (1 is Monday), hour, time zone.
+        ...(c.heartbeat ? { heartbeatDay: c.heartbeatDay, heartbeatHour: c.heartbeatHour, heartbeatTimeZone: c.heartbeatTimeZone } : {}),
         groupAlerts: c.groupAlerts,
         template: c.template,
         disabled: c.disabledAt !== null,

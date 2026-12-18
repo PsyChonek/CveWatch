@@ -9,6 +9,7 @@ import { cveSorts } from './cve-filters'
 import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
+import { isValidTimeZone, watchModes } from './schedule'
 import { maxTemplateLength, templateProblems, templateProblemText, templateSampleIds } from './template'
 import { feedbackValues } from './triage'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
@@ -91,13 +92,13 @@ export const watchConditionsSchema = treeSchema(watchConditionLimits)
 
 // Blank means no template. A placeholder or section we do not know is a typo, and an
 // unclosed section would swallow text, so say so on save.
-export const templateSchema = z.string().trim().max(maxTemplateLength)
+const templateText = z.string().trim().max(maxTemplateLength)
   .nullable()
   .transform(text => text || null)
   .superRefine((text, ctx) => {
     for (const problem of text ? templateProblems(text) : []) ctx.addIssue({ code: 'custom', message: templateProblemText(problem) })
   })
-  .default(null)
+export const templateSchema = templateText.default(null)
 
 // Which of a watch's alerts one linked channel gets, and how its message reads.
 export const channelRouteSchema = z.object({
@@ -171,6 +172,13 @@ export const aiTriageSchema = z.enum(aiTriageModes)
 export const watchKeyPattern = /^[a-z0-9][a-z0-9:._-]{0,63}$/
 export const watchKeySchema = z.string().regex(watchKeyPattern, 'Use 1 to 64 characters: lowercase letters, digits and : . _ - (starting with a letter or digit), for example stack:api-prod')
 
+// An IANA time zone name such as Europe/Prague, or UTC.
+export const timeZoneSchema = z.string().trim().min(1).max(64)
+  .refine(isValidTimeZone, 'Use an IANA time zone name such as Europe/Prague or UTC')
+export const hourSchema = z.number().int().min(0).max(23)
+// ISO weekday: 1 is Monday, 7 is Sunday.
+export const weekdaySchema = z.number().int().min(1).max(7)
+
 export const watchInputSchema = z.object({
   // Left out keeps the watch's current key (the web form never sends one), null removes it.
   key: watchKeySchema.nullable().optional(),
@@ -178,8 +186,13 @@ export const watchInputSchema = z.object({
   enabled: z.boolean().default(true),
   rules: z.array(ruleSchema).min(1).max(100),
   filters: filtersSchema,
-  mode: z.enum(['instant', 'daily']),
-  digestHour: z.number().int().min(0).max(23),
+  mode: z.enum(watchModes),
+  // The hour of the digest in `digestTimeZone`, and the weekday of a weekly one. Day and
+  // zone left out keep what the watch has (a new one: Monday, UTC), so an older client
+  // that sends only `digestHour` cannot move the digest to another zone.
+  digestHour: hourSchema,
+  digestDay: weekdaySchema.optional(),
+  digestTimeZone: timeZoneSchema.optional(),
   channelIds: z.array(z.uuid()).max(20),
   // Optional per-channel route; a linked channel without an entry gets everything in the default text.
   routes: z.array(channelRouteSchema).max(20).default([]),
@@ -228,6 +241,10 @@ export const channelInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   url: z.string().trim().url().max(2000),
   heartbeat: z.boolean().default(false),
+  // When the weekly check-in goes out.
+  heartbeatDay: weekdaySchema.default(1),
+  heartbeatHour: hourSchema.default(8),
+  heartbeatTimeZone: timeZoneSchema.default('UTC'),
   // One message per CVE when several watches alert it here at once. Ignored by webhooks.
   groupAlerts: z.boolean().default(true),
   // Default message text for watches that link the channel without one of their own.
@@ -237,9 +254,13 @@ export const channelInputSchema = z.object({
 export const channelPatchSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   heartbeat: z.boolean().optional(),
+  heartbeatDay: weekdaySchema.optional(),
+  heartbeatHour: hourSchema.optional(),
+  heartbeatTimeZone: timeZoneSchema.optional(),
   groupAlerts: z.boolean().optional(),
-  // Null or blank removes the default text.
-  template: templateSchema.optional(),
+  // Null or blank removes the default text. No default here: a patch that leaves it out
+  // (the switches, the check-in time) must keep the stored text.
+  template: templateText.optional(),
   enable: z.literal(true).optional(),
 })
 

@@ -1,4 +1,4 @@
-import { and, eq, exists, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { cveEvent, storedEvent } from '../../shared/alert-event'
 import type { AlertEvent } from '../../shared/alert-event'
 import { epssMoveRouter } from '../../shared/cve-changes'
@@ -6,6 +6,8 @@ import type { EpssMove, EpssMoveRouter } from '../../shared/cve-changes'
 import { insightView } from '../../shared/insight'
 import { routeAllows, storedConditions, storedMatch } from '../../shared/routes'
 import type { ChannelRoute, RouteSubject } from '../../shared/routes'
+import { digestSchedule, heartbeatSchedule, scheduleDue } from '../../shared/schedule'
+import type { Schedule } from '../../shared/schedule'
 import { planNewAlert } from '../../shared/triage'
 import type { NewAlertPlan } from '../../shared/triage'
 import type { ChannelType } from '../../shared/types'
@@ -88,8 +90,8 @@ async function createAlert(watch: WatchRow, routes: ChannelRoute[], subject: Rou
 }, triage?: NewTriage): Promise<boolean> {
   const db = useDb()
   const plan: NewAlertPlan = triage?.plan ?? { status: 'none', action: 'deliver' }
-  // A daily watch collects alerts into its digest, which filters per channel when it is sent.
-  const digest = plan.action === 'digest' || (plan.action !== 'record' && watch.mode === 'daily')
+  // A daily or weekly watch collects alerts into its digest, which filters per channel when it is sent.
+  const digest = plan.action === 'digest' || (plan.action !== 'record' && watch.mode !== 'instant')
   const [alert] = await db.insert(schema.alerts)
     .values({ watchId: watch.id, digest, triageStatus: plan.status, ...verdictColumns(triage?.verdict ?? null), ...values })
     .onConflictDoNothing()
@@ -485,10 +487,23 @@ export async function processDeliveries() {
   return sent
 }
 
-// Digests go out at each watch's chosen UTC hour. Every alert with `digest = true` is
-// sent here, whatever the watch's mode is now: a daily watch collects them, and an
-// instant watch has them when its mode was switched or when triage downgrades an alert
-// to the digest. `send` is a seam for tests.
+// Whether a schedule is due now. A stored time zone the runtime does not know (it was
+// valid when saved) skips that one row with a warning instead of stopping the whole run.
+function due(schedule: Schedule, now: Date, lastSentAt: Date | null, what: Record<string, string>): boolean {
+  try {
+    return scheduleDue(schedule, now, lastSentAt)
+  }
+  catch (err) {
+    logger.warn('schedule check failed', { ...what, timeZone: schedule.timeZone, error: errorMessage(err) })
+    return false
+  }
+}
+
+// Digests go out at each watch's chosen hour in its own time zone: every day, or on its
+// weekday for a weekly watch (shared/schedule.ts). Every alert with `digest = true` is
+// sent here, whatever the watch's mode is now: a daily or weekly watch collects them, and
+// an instant watch has them when its mode was switched or when triage downgrades an
+// alert to the digest (those go out daily). `send` is a seam for tests.
 //
 // Triage runs first, so alerts still waiting for their verdict are decided before the
 // digest is built (the ones it cannot decide go out unchecked), and each item carries
@@ -496,27 +511,26 @@ export async function processDeliveries() {
 //
 // A digest counts as sent when at least one channel took it, or when no channel was left
 // to send to. If every send failed the alerts stay unsent and the watch is tried again
-// at the next run (every 15 minutes) for as long as its digest hour lasts, and again the
-// next day if that was not enough. When only some channels failed the digest is still
+// at the next run (every 15 minutes) for as long as its digest hour lasts, and again at
+// the next scheduled time (the next day, or the next week for a weekly watch) if that was
+// not enough. When only some channels failed the digest is still
 // marked sent: the alerts have no per-channel record, resending would repeat the digest
 // on the channels that got it, and a failing channel is already counted, shown in the
 // app and disabled after repeated failures (sendToChannelRow).
 export async function processDigests(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow, triage: { client?: InsightClient } = {}) {
   const db = useDb()
-  const hour = now.getUTCHours()
-  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const pendingDigest = db.select({ one: sql`1` }).from(schema.alerts).where(and(
     eq(schema.alerts.watchId, schema.watches.id),
     eq(schema.alerts.digest, true),
     isNull(schema.alerts.digestSentAt),
   ))
-  const watches = await db.select().from(schema.watches).where(and(
-    eq(schema.watches.digestHour, hour),
+  // The hour depends on each watch's time zone, so the database narrows to the watches
+  // that have a digest at all and the schedule is checked here.
+  const candidates = await db.select().from(schema.watches).where(and(
     notSuspended(schema.watches.teamId),
-    // Typed operators, not a raw sql template: postgres.js cannot send a bare Date.
-    or(isNull(schema.watches.lastDigestAt), lt(schema.watches.lastDigestAt, dayStart)),
-    or(eq(schema.watches.mode, 'daily'), exists(pendingDigest)),
+    or(inArray(schema.watches.mode, ['daily', 'weekly']), exists(pendingDigest)),
   ))
+  const watches = candidates.filter(w => due(digestSchedule(w), now, w.lastDigestAt, { watch: w.id }))
   for (const watch of watches) {
     try {
       await runAlertTriage({ watchIds: [watch.id], force: true, client: triage.client })
@@ -550,7 +564,7 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
       attempted++
       let ok = false
       try {
-        ok = (await send(channel, items, `Daily digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)).ok
+        ok = (await send(channel, items, `${watch.mode === 'weekly' ? 'Weekly' : 'Daily'} digest for "${watch.name}": ${items.length} alert${items.length === 1 ? '' : 's'}`)).ok
       }
       catch (err) {
         logger.warn('digest send threw', { watch: watch.id, channel: channel.id, error: errorMessage(err) })
@@ -567,18 +581,29 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
   }
 }
 
-export async function processHeartbeats() {
+// The weekly check-in, on each channel's weekday and hour in its time zone. Runs every 15
+// minutes with the digests. It is sent once per week whether or not the channel took it:
+// a failing channel already shows its error in the app, and a retry every 15 minutes
+// would only add to its failure count. `send` is a seam for tests.
+export async function processHeartbeats(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow) {
   const db = useDb()
-  const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000)
-  const channels = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.teamId)))
+  const candidates = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.teamId)))
+  const channels = candidates.filter(c => due(heartbeatSchedule(c), now, c.lastHeartbeatAt, { channel: c.id }))
   if (!channels.length) return
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000)
   const [ingested] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.ingestedAt, weekAgo))
-  const stale = await staleSources()
+  const stale = await staleSources(now.getTime())
   for (const channel of channels) {
     const [alerts] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.deliveries)
       .where(and(eq(schema.deliveries.channelId, channel.id), gte(schema.deliveries.createdAt, weekAgo)))
     const health = stale.length ? `Stale sources: ${stale.join(', ')}.` : 'All sources healthy.'
-    await sendToChannelRow(channel, [], `CVEWatch weekly check-in: ${ingested?.n ?? 0} vulnerability records processed and ${alerts?.n ?? 0} alerts sent to this channel in the last 7 days. ${health}`)
+    await db.update(schema.channels).set({ lastHeartbeatAt: now }).where(eq(schema.channels.id, channel.id))
+    try {
+      await send(channel, [], `CVEWatch weekly check-in: ${ingested?.n ?? 0} vulnerability records processed and ${alerts?.n ?? 0} alerts sent to this channel in the last 7 days. ${health}`)
+    }
+    catch (err) {
+      logger.warn('check-in send threw', { channel: channel.id, error: errorMessage(err) })
+    }
   }
 }
 

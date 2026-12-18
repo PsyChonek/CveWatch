@@ -127,6 +127,13 @@
       "when": 1797578915756,
       "tag": "0017_alert_event",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797580533977,
+      "tag": "0018_digest_schedule",
+      "breakpoints": true
     }
   ]
 }

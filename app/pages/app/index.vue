@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { modeKey } from '~~/shared/schedule'
+
 definePageMeta({ middleware: 'auth' })
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -100,7 +102,7 @@ function ruleSummary(rules: { type: string, value?: string, product?: string, na
           </p>
         </div>
         <p class="text-sm text-(--ui-text-muted)">
-          {{ w.enabled ? (w.mode === 'daily' ? t('watch.modeDaily') : t('watch.modeInstant')) : t('watch.paused') }}
+          {{ w.enabled ? t(modeKey(w.mode)) : t('watch.paused') }}
           <span aria-hidden="true"> / </span>
           {{ t('app.channelCount', { count: w.channelIds.length }) }}
           <span aria-hidden="true"> / </span>

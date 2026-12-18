@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modeKey } from '~~/shared/schedule'
 import { alertSeriesKeys, statsPeriods } from '~~/shared/stats'
 import type { StatsPeriod } from '~~/shared/stats'
 import type { ChartItem, ChartSeries } from '~/components/ColumnChart.vue'
@@ -268,7 +269,7 @@ function channelState(c: { disabledAt: string | null, consecutiveFailures: numbe
                     class="link"
                   >{{ w.name }}</NuxtLink>
                   <span class="block text-xs font-normal text-(--ui-text-muted)">
-                    {{ w.enabled ? (w.mode === 'daily' ? t('watch.modeDaily') : t('watch.modeInstant')) : t('watch.paused') }}
+                    {{ w.enabled ? t(modeKey(w.mode)) : t('watch.paused') }}
                   </span>
                 </th>
                 <td class="text-right">

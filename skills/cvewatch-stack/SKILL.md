@@ -107,7 +107,7 @@ A good watch alerts a few times a week, while dozens a day is noise. Tune in thi
 2. Add exact `versions` where you have them.
 3. Drop low-value rules.
 4. Add filters: `minCvss` (4 or 7), `networkOnly` for internet-facing services, `minEpss`, `exclude` terms for collisions. A noisy keyword that cannot become a product rule can be narrowed with a `text` condition in `filters.conditions` (for example `keycloak` plus text contains `admin console`).
-5. Move library-heavy watches to `mode: daily`.
+5. Move library-heavy watches to `mode: daily` (or `weekly` with a `digestDay`). Ask the user for their time zone and set `digestTimeZone` (IANA, for example `Europe/Prague`), else the digest hour is in UTC.
 
 ## Step 7: diff and approval
 

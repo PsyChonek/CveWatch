@@ -113,8 +113,8 @@ export default defineNuxtConfig({
       '15 * * * *': ['ingest:kev'],
       '25 * * * *': ['ingest:names'],
       '40 7 * * *': ['ingest:epss'],
-      '*/15 * * * *': ['dispatch:digest', 'health:check'],
-      '0 8 * * 1': ['dispatch:heartbeat'],
+      // Digests and check-ins go out at each watch's and channel's own hour and time zone.
+      '*/15 * * * *': ['dispatch:digest', 'dispatch:heartbeat', 'health:check'],
       '35 */3 * * *': ['maintenance:catalog'],
       '20 3 * * *': ['maintenance:prune'],
       '50 3 * * *': ['maintenance:inactive-users'],

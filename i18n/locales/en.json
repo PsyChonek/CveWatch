@@ -396,10 +396,17 @@
     "tokens": "API tokens",
     "team": "Team"
   },
+  "schedule": {
+    "day": "Day",
+    "hour": "Time",
+    "timeZone": "Time zone",
+    "timeZoneSearch": "Search, e.g. Prague"
+  },
   "watch": {
     "matchedBy": "Matched by",
     "modeInstant": "Instant",
     "modeDaily": "Daily digest",
+    "modeWeekly": "Weekly digest",
     "paused": "Paused",
     "needRule": "Add at least one rule.",
     "saved": "Watch saved",
@@ -431,7 +438,6 @@
     "filtersTitle": "Filters",
     "deliveryTitle": "Delivery",
     "mode": "When to send",
-    "digestHour": "Digest time",
     "channels": "Send to",
     "noChannels": "You have no channels yet.",
     "save": "Save watch",
@@ -447,11 +453,11 @@
     "triageMode": "Alerts judged not relevant",
     "triageOff": "Off",
     "triageLabel": "Send with a label",
-    "triageDowngrade": "Move to the daily digest",
+    "triageDowngrade": "Move to the digest",
     "triageSuppress": "Do not send",
     "triageHintOff": "No check. Every alert is sent as before.",
     "triageHintLabel": "Every alert is sent at once. The verdict is added to the history and to webhooks.",
-    "triageHintDowngrade": "They wait for the daily digest, with the reason. Every alert is held up to 10 minutes while the CVE text is analyzed.",
+    "triageHintDowngrade": "They wait for the digest (the daily one, or the weekly one of a weekly watch), with the reason. Every alert is held up to 10 minutes while the CVE text is analyzed.",
     "triageHintSuppress": "They are not sent. They stay in the watch history. Every alert is held up to 10 minutes while the CVE text is analyzed."
   },
   "route": {
@@ -677,7 +683,10 @@
     "disabledBecause": "Disabled after repeated errors: {error}",
     "lastSuccess": "Last delivered {when}",
     "heartbeat": "Weekly check-in",
-    "heartbeatHelp": "A short message every Monday so you know alerts still work.",
+    "heartbeatHelp": "A short message once a week so you know alerts still work. It starts on Monday 08:00 in your time zone; change the day and time in the list.",
+    "scheduleTitle": "Weekly check-in time",
+    "scheduleAt": "{day} {time}, {zone}",
+    "scheduleFailed": "Could not change the check-in time",
     "groupAlerts": "One message per CVE",
     "groupAlertsHelp": "When several watches alert the same CVE here at once, send one message that lists them all.",
     "templateTitle": "Default message text",
@@ -1215,7 +1224,8 @@
       "mode": "Delivery",
       "modes": {
         "instant": "Instant",
-        "daily": "Daily digest"
+        "daily": "Daily digest",
+        "weekly": "Weekly digest"
       },
       "rules": "Rules",
       "lastAlert": "Last alert",
@@ -1474,12 +1484,12 @@
         "body": "Where alerts go: Slack, Discord, Microsoft Teams, Telegram or your own webhook. Webhook addresses are stored encrypted. A channel that keeps failing is turned off, and the Channels page says why."
       },
       "delivery": {
-        "term": "Instant or daily digest",
-        "body": "Instant sends each match as soon as it is found. A daily digest collects the day's matches into one message at the hour you pick (in UTC)."
+        "term": "Instant, daily or weekly digest",
+        "body": "Instant sends each match as soon as it is found. A daily digest collects the day's matches into one message at the hour you pick, and a weekly digest collects the week's on the day you pick. You choose the time zone too."
       },
       "heartbeat": {
         "term": "Weekly check-in",
-        "body": "An optional short message every Monday. If it stops arriving, check the channel. Without it, a quiet week could mean a broken channel as easily as no new CVEs."
+        "body": "An optional short message once a week, on the day and at the hour you set for the channel. If it stops arriving, check the channel. Without it, a quiet week could mean a broken channel as easily as no new CVEs."
       },
       "release": {
         "term": "Release alert",

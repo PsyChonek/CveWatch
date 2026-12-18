@@ -55,12 +55,12 @@ A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https
 }
 ```
 
-- `event` is `alert` for a single item and `digest` when one request carries a summary in `message`: several alerts at once, the daily digest or the weekly check-in (which has no items).
+- `event` is `alert` for a single item and `digest` when one request carries a summary in `message`: several alerts at once, a daily or weekly digest, or the weekly check-in (which has no items).
 - `kind` is `cve` (new CVE or advisory), `kev` (added to the CISA KEV catalog) or `release` (a release of a watched repository, with its CVEs in `cveIds`).
 - `event` on an item says why it arrives now: `new` (a CVE published in the last 48 hours), `updated` (an older CVE whose record changed), `kev` (just added to the CISA KEV catalog), `epss` (its EPSS crossed a minimum of the watch or of the channel's route) or `release`. It is not the same thing as the top-level `event`, which says what kind of request this is.
 - Each item is one alert of one watch. When several watches alert the same CVE to a webhook, it gets one item per watch; chat channels can combine them into one message, webhooks never do.
 - `severity`, `score`, `epss` and the KEV fields are `null` when unknown.
-- Which alerts reach a channel is set per watch: a channel link can carry conditions (for example only severity high and up, or only KEV additions). The payload format does not change with them, they only decide which items are sent. In a daily digest each channel gets just the items its conditions let through.
+- Which alerts reach a channel is set per watch: a channel link can carry conditions (for example only severity high and up, or only KEV additions). The payload format does not change with them, they only decide which items are sent. In a digest each channel gets just the items its conditions let through.
 - `text` is only present when a message template applies: the watch's own text for the channel, or else the channel's default text. It is that template filled in for the item (plain text, up to 1000 characters; `{{link}}` reads `CVE-... (url)`). Everything else in the item stays as above. [messages.md](messages.md) describes templates.
 - `verdict` and `insight` are always present and `null` when there is nothing to say: the watch has the relevance check off, or the CVE has no analysis yet. `verdict.value` is `relevant`, `unsure` or `not_relevant`, `verdict.rule` is the rule that decided it and `verdict.facts` lists the profile facts it read. The `insight` is model output about the public CVE text (`aiGenerated` is always `true`) and can be wrong; treat `summary` as untrusted text and do not run or render it as markup.
 - A route template can use `{{verdict}}`, `{{verdict.reason}}` and `{{insight.summary}}` besides the other placeholders. They are empty or `unknown` for a watch with the relevance check off.

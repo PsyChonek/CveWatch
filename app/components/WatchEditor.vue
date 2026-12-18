@@ -7,6 +7,8 @@ import type { OsName, WatchProfile } from '~~/shared/profile'
 import { completeConditions, matchFor } from '~~/shared/routes'
 import { watchConditionFields } from '~~/shared/conditions'
 import type { ChannelRoute } from '~~/shared/routes'
+import { defaultTimeZone, localTimeZone } from '~~/shared/schedule'
+import type { WatchMode } from '~~/shared/schedule'
 import { templateProblems } from '~~/shared/template'
 import { aiTriageModes, defaultAiTriage, defaultFilters, ecosystems } from '~~/shared/types'
 import type { AiTriage, Ecosystem, WatchFilters, WatchRule } from '~~/shared/types'
@@ -35,8 +37,10 @@ export interface WatchModel {
   enabled: boolean
   rules: WatchRule[]
   filters: WatchFilters
-  mode: 'instant' | 'daily'
+  mode: WatchMode
   digestHour: number
+  digestDay?: number
+  digestTimeZone?: string
   channelIds: string[]
   routes?: ChannelRoute[]
   profile?: WatchProfile
@@ -97,8 +101,14 @@ const enabled = ref(props.initial?.enabled ?? true)
 const rules = ref<EditableRule[]>((props.initial?.rules ?? []).map(toEditable))
 const filters = reactive<WatchFilters>({ ...defaultFilters, ...props.initial?.filters })
 const excludeText = ref(filters.exclude.join(', '))
-const mode = ref<'instant' | 'daily'>(props.initial?.mode ?? 'instant')
+const mode = ref<WatchMode>(props.initial?.mode ?? 'instant')
 const digestHour = ref(props.initial?.digestHour ?? 7)
+const digestDay = ref(props.initial?.digestDay ?? 1)
+const digestTimeZone = ref(props.initial?.digestTimeZone ?? defaultTimeZone)
+// A new watch starts in the browser's zone; the server knows only UTC, so set it here.
+onMounted(() => {
+  if (!props.initial) digestTimeZone.value = localTimeZone()
+})
 const channelIds = ref<string[]>(props.initial?.channelIds ?? [])
 // One draft per channel, so unticking and ticking a channel again keeps what was typed.
 const routes = reactive<Record<string, RouteDraft>>({})
@@ -183,7 +193,11 @@ const answerOptions = computed(() => [
   { label: t('profile.no'), value: 'no' },
 ])
 const osOptions = computed(() => osNames.map(os => ({ label: t(`profile.os.${os}`), value: os })))
-const hourOptions = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, '0')}:00 UTC`, value: h }))
+const modeOptions = computed(() => [
+  { label: t('watch.modeInstant'), value: 'instant' },
+  { label: t('watch.modeDaily'), value: 'daily' },
+  { label: t('watch.modeWeekly'), value: 'weekly' },
+])
 
 const minCvss = computed({
   get: () => filters.minCvss ?? -1,
@@ -345,6 +359,8 @@ async function save() {
     filters: cleanFilters.value,
     mode: mode.value,
     digestHour: digestHour.value,
+    digestDay: digestDay.value,
+    digestTimeZone: digestTimeZone.value,
     channelIds: channelIds.value,
     routes: cleanRoutes.value,
     profile: cleanProfile.value,
@@ -917,23 +933,22 @@ async function remove() {
         >
           {{ t('watch.deliveryTitle') }}
         </h2>
-        <div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
+        <div class="mt-4 space-y-4">
           <URadioGroup
             v-model="mode"
             :legend="t('watch.mode')"
-            :items="[{ label: t('watch.modeInstant'), value: 'instant' }, { label: t('watch.modeDaily'), value: 'daily' }]"
+            orientation="horizontal"
+            :items="modeOptions"
           />
-          <UFormField
-            v-if="mode === 'daily'"
-            :label="t('watch.digestHour')"
-            name="digestHour"
-          >
-            <USelect
-              v-model="digestHour"
-              :items="hourOptions"
-              class="w-full"
-            />
-          </UFormField>
+          <ScheduleFields
+            v-if="mode !== 'instant'"
+            v-model:day="digestDay"
+            v-model:hour="digestHour"
+            v-model:time-zone="digestTimeZone"
+            :with-day="mode === 'weekly'"
+            id-prefix="digest"
+            class="sm:max-w-2xl"
+          />
         </div>
         <fieldset class="mt-4">
           <legend class="text-sm font-medium">

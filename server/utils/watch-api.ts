@@ -90,6 +90,8 @@ export interface WatchPatch {
   filters?: Partial<WatchFilters>
   mode?: WatchInput['mode']
   digestHour?: number
+  digestDay?: number
+  digestTimeZone?: string
   // Facts to set; null or an empty list forgets one, the rest keep their value.
   profile?: ProfilePatch
   aiTriage?: WatchInput['aiTriage']
@@ -107,6 +109,8 @@ function mergeInput(key: string, patch: WatchPatch, current?: StoredWatch): Watc
     filters: { ...defaultFilters, ...current?.filters, ...patch.filters },
     mode: patch.mode ?? current?.mode ?? 'instant',
     digestHour: patch.digestHour ?? current?.digestHour ?? 7,
+    digestDay: patch.digestDay ?? current?.digestDay,
+    digestTimeZone: patch.digestTimeZone ?? current?.digestTimeZone,
     profile: mergeProfile(current?.profile, patch.profile),
     aiTriage: patch.aiTriage ?? current?.aiTriage ?? defaultAiTriage,
     channelIds: patch.links?.channelIds ?? current?.channelIds ?? [],
@@ -218,6 +222,9 @@ export async function listChannels(teamId: string) {
     name: schema.channels.name,
     hint: schema.channels.hint,
     heartbeat: schema.channels.heartbeat,
+    heartbeatDay: schema.channels.heartbeatDay,
+    heartbeatHour: schema.channels.heartbeatHour,
+    heartbeatTimeZone: schema.channels.heartbeatTimeZone,
     groupAlerts: schema.channels.groupAlerts,
     template: schema.channels.template,
     lastSuccessAt: schema.channels.lastSuccessAt,

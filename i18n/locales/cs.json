@@ -396,10 +396,17 @@
     "tokens": "API tokeny",
     "team": "Tým"
   },
+  "schedule": {
+    "day": "Den",
+    "hour": "Čas",
+    "timeZone": "Časové pásmo",
+    "timeZoneSearch": "Hledat, např. Prague"
+  },
   "watch": {
     "matchedBy": "Shoda podle",
     "modeInstant": "Hned",
     "modeDaily": "Denní souhrn",
+    "modeWeekly": "Týdenní souhrn",
     "paused": "Pozastaveno",
     "needRule": "Přidejte aspoň jedno pravidlo.",
     "saved": "Sledování uloženo",
@@ -431,7 +438,6 @@
     "filtersTitle": "Filtry",
     "deliveryTitle": "Doručení",
     "mode": "Kdy posílat",
-    "digestHour": "Čas souhrnu",
     "channels": "Kam posílat",
     "noChannels": "Zatím nemáte žádný kanál.",
     "save": "Uložit sledování",
@@ -447,11 +453,11 @@
     "triageMode": "Upozornění označená jako nerelevantní",
     "triageOff": "Vypnuto",
     "triageLabel": "Poslat s označením",
-    "triageDowngrade": "Přesunout do denního souhrnu",
+    "triageDowngrade": "Přesunout do souhrnu",
     "triageSuppress": "Neposílat",
     "triageHintOff": "Bez kontroly. Každé upozornění přijde jako dřív.",
     "triageHintLabel": "Každé upozornění přijde hned. Verdikt se přidá do historie a k webhookům.",
-    "triageHintDowngrade": "Počkají na denní souhrn, včetně důvodu. Každé upozornění se drží až 10 minut, než se text CVE zanalyzuje.",
+    "triageHintDowngrade": "Počkají na souhrn (denní, u týdenního sledování týdenní), včetně důvodu. Každé upozornění se drží až 10 minut, než se text CVE zanalyzuje.",
     "triageHintSuppress": "Nepošlou se. Zůstanou v historii sledování. Každé upozornění se drží až 10 minut, než se text CVE zanalyzuje."
   },
   "route": {
@@ -677,7 +683,10 @@
     "disabledBecause": "Vypnuto po opakovaných chybách: {error}",
     "lastSuccess": "Naposledy doručeno {when}",
     "heartbeat": "Týdenní kontrola",
-    "heartbeatHelp": "Krátká zpráva každé pondělí, abyste věděli, že upozornění pořád fungují.",
+    "heartbeatHelp": "Krátká zpráva jednou týdně, abyste věděli, že upozornění pořád fungují. Začíná v pondělí v 8:00 ve vašem časovém pásmu, den a čas změníte v seznamu.",
+    "scheduleTitle": "Čas týdenní kontroly",
+    "scheduleAt": "{day} {time}, {zone}",
+    "scheduleFailed": "Čas kontroly se nepodařilo změnit",
     "groupAlerts": "Jedna zpráva na CVE",
     "groupAlertsHelp": "Když stejné CVE zachytí víc sledování najednou, přijde sem jedna zpráva, ve které jsou všechna.",
     "templateTitle": "Výchozí text zprávy",
@@ -1215,7 +1224,8 @@
       "mode": "Doručení",
       "modes": {
         "instant": "Hned",
-        "daily": "Denní souhrn"
+        "daily": "Denní souhrn",
+        "weekly": "Týdenní souhrn"
       },
       "rules": "Pravidla",
       "lastAlert": "Poslední upozornění",
@@ -1474,12 +1484,12 @@
         "body": "Kam upozornění chodí: Slack, Discord, Microsoft Teams, Telegram nebo vlastní webhook. Adresy webhooků ukládáme šifrovaně. Kanál, který opakovaně selhává, se vypne a stránka Kanály ukáže proč."
       },
       "delivery": {
-        "term": "Hned, nebo denní souhrn",
-        "body": "Hned pošle každou shodu, jakmile ji najdeme. Denní souhrn posbírá shody za den do jedné zprávy v hodinu, kterou si vyberete (v UTC)."
+        "term": "Hned, denní, nebo týdenní souhrn",
+        "body": "Hned pošle každou shodu, jakmile ji najdeme. Denní souhrn posbírá shody za den do jedné zprávy v hodinu, kterou si vyberete, týdenní souhrn shody za týden ve vybraný den. Časové pásmo si zvolíte taky."
       },
       "heartbeat": {
         "term": "Týdenní kontrola",
-        "body": "Volitelná krátká zpráva každé pondělí. Když přestane chodit, zkontrolujte kanál. Bez ní by tichý týden mohl znamenat rozbitý kanál stejně dobře jako žádná nová CVE."
+        "body": "Volitelná krátká zpráva jednou týdně, v den a hodinu, které kanálu nastavíte. Když přestane chodit, zkontrolujte kanál. Bez ní by tichý týden mohl znamenat rozbitý kanál stejně dobře jako žádná nová CVE."
       },
       "release": {
         "term": "Upozornění na release",

@@ -268,8 +268,10 @@ export const mcpTools = {
       rules: rulesInput,
       enabled: z.boolean().optional().describe('Set false to pause the watch. Default true.'),
       filters: filtersInput,
-      mode: watchInputSchema.shape.mode.optional().describe('"instant" sends each alert at once, "daily" sends one digest. Default instant.'),
-      digestHour: watchInputSchema.shape.digestHour.optional().describe('UTC hour (0 to 23) of the daily digest. Default 7.'),
+      mode: watchInputSchema.shape.mode.optional().describe('"instant" sends each alert at once, "daily" collects them into one digest a day, "weekly" into one a week. Default instant.'),
+      digestHour: watchInputSchema.shape.digestHour.optional().describe('Hour (0 to 23) of the digest in `digestTimeZone`. Default 7.'),
+      digestDay: watchInputSchema.shape.digestDay.describe('Weekday of a weekly digest, 1 (Monday) to 7 (Sunday). Default 1.'),
+      digestTimeZone: watchInputSchema.shape.digestTimeZone.describe('IANA time zone of the digest hour, for example Europe/Prague. Default UTC. Ask the user rather than guess.'),
       channels: z.array(channelRouteSchema).max(20).optional().describe('The channels this watch alerts, with an optional route per channel: `conditions` (with groups), `match` ("all" by default, "any" or "none") and a `template`. Leave out to keep the current ones; an empty list unlinks all.'),
       profile: profileInput,
       aiTriage: aiTriageSchema.optional().describe(`What happens to an alert judged not relevant: ${aiTriageModes.map(mode => `"${mode}" (${aiTriageInfo[mode]})`).join(' ')} Default "label" on a new watch; left out keeps the current mode.`),
@@ -480,6 +482,8 @@ interface WatchLike {
   enabled: boolean
   mode: string
   digestHour: number
+  digestDay?: number
+  digestTimeZone?: string
   rules: unknown[]
   filters: Parameters<typeof normalizeFilters>[0]
   routes: { channelId: string, conditions: unknown[], match: string, template: string | null }[]
@@ -499,7 +503,11 @@ export function watchView(watch: WatchLike) {
     name: watch.name,
     enabled: watch.enabled,
     mode: watch.mode,
+    // An instant watch keeps a digest time too, for alerts that "downgrade" moves there.
+    // The weekday only matters for a weekly one.
     digestHour: watch.digestHour,
+    digestDay: watch.mode === 'weekly' ? watch.digestDay : undefined,
+    digestTimeZone: watch.digestTimeZone,
     rules: watch.rules,
     filters: normalizeFilters(watch.filters),
     aiTriage: watch.aiTriage,

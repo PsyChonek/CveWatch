@@ -5,6 +5,7 @@ import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
 import { alertFeedbackSchema, profileSchema, watchInputSchema, watchKeyPattern, watchPreviewInputSchema } from './validation'
 import { aiTriageModes } from './types'
+import { watchModes } from './schedule'
 import { feedbackValues, triageStatuses } from './triage'
 import { conditionMatches, verdicts } from './conditions'
 
@@ -249,8 +250,10 @@ function schemas(): Record<string, unknown> {
         enabled: { type: 'boolean' },
         rules: { type: 'array', items: { type: 'object' } },
         filters: { type: 'object' },
-        mode: { type: 'string', enum: ['instant', 'daily'] },
-        digestHour: { type: 'integer' },
+        mode: { type: 'string', enum: [...watchModes], description: 'instant sends each alert at once; daily and weekly collect them into one digest.' },
+        digestHour: { type: 'integer', minimum: 0, maximum: 23, description: 'Hour of the digest in digestTimeZone. Also used by an instant watch for alerts that downgrade moves to the digest.' },
+        digestDay: { type: 'integer', minimum: 1, maximum: 7, description: 'Weekday of a weekly digest, 1 (Monday) to 7 (Sunday).' },
+        digestTimeZone: { type: 'string', description: 'IANA time zone of the digest, for example Europe/Prague.' },
         profile: { ...jsonSchema(profileSchema), description: 'The exposure profile: facts about your stack that the relevance check reads. An empty object means nothing is known.' },
         aiTriage: { type: 'string', enum: [...aiTriageModes], description: 'What happens to alerts judged not relevant: off, label (send at once, attach the verdict), downgrade (daily digest) or suppress (not sent).' },
         channelIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
@@ -325,7 +328,10 @@ function schemas(): Record<string, unknown> {
         type: { type: 'string', enum: ['slack', 'discord', 'teams', 'telegram', 'webhook'] },
         name: { type: 'string' },
         hint: { type: 'string' },
-        heartbeat: { type: 'boolean' },
+        heartbeat: { type: 'boolean', description: 'Whether the channel gets the weekly check-in message. Set in the web app.' },
+        heartbeatDay: { type: 'integer', minimum: 1, maximum: 7, description: 'Weekday of the check-in, 1 (Monday) to 7 (Sunday).' },
+        heartbeatHour: { type: 'integer', minimum: 0, maximum: 23, description: 'Hour of the check-in in heartbeatTimeZone.' },
+        heartbeatTimeZone: { type: 'string', description: 'IANA time zone of the check-in, for example Europe/Prague.' },
         groupAlerts: { type: 'boolean', description: 'When several watches alert the same CVE to this channel at once, one message carries them all. Not used by webhooks, which get one item per alert. Set in the web app.' },
         template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own. Set in the web app.' }),
         lastSuccessAt: nullable(dateTime),

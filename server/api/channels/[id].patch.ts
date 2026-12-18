@@ -10,6 +10,9 @@ export default defineEventHandler(async (event) => {
   await useDb().update(schema.channels).set({
     ...(input.name !== undefined && { name: input.name }),
     ...(input.heartbeat !== undefined && { heartbeat: input.heartbeat }),
+    ...(input.heartbeatDay !== undefined && { heartbeatDay: input.heartbeatDay }),
+    ...(input.heartbeatHour !== undefined && { heartbeatHour: input.heartbeatHour }),
+    ...(input.heartbeatTimeZone !== undefined && { heartbeatTimeZone: input.heartbeatTimeZone }),
     ...(input.groupAlerts !== undefined && { groupAlerts: input.groupAlerts }),
     ...(input.template !== undefined && { template: input.template }),
     ...(input.enable && { disabledAt: null, consecutiveFailures: 0 }),

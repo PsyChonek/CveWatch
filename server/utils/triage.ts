@@ -116,7 +116,7 @@ async function settle(w: Waiting, routes: ChannelRoute[], r: Resolution): Promis
       .where(and(eq(schema.alerts.id, w.alert.id), eq(schema.alerts.triageStatus, 'pending')))
       .returning({ digest: schema.alerts.digest })
     if (!claimed) return false
-    // A daily watch's alert stays in its digest; a suspended account gets nothing.
+    // A daily or weekly watch's alert stays in its digest; a suspended account gets nothing.
     if (r.action === 'deliver' && !claimed.digest && !w.suspended && w.cve && w.alert.kind !== 'release') {
       await insertDeliveries(tx, w.alert.id, routes, { kind: w.alert.kind, cve: toMatchable(w.cve), verdict: r.verdict?.verdict ?? null })
     }

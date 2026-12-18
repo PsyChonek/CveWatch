@@ -70,6 +70,8 @@ Full body:
   },
   "mode": "instant",
   "digestHour": 7,
+  "digestDay": 1,
+  "digestTimeZone": "UTC",
   "channelIds": [],
   "routes": [],
   "profile": { "internet_facing": true },
@@ -80,7 +82,8 @@ Full body:
 What PUT does with each field:
 
 - `name`, `enabled`, `rules`, `filters`, `mode`, `digestHour`, `channelIds`, `routes`: replaced. Copy `filters`, `mode`, `digestHour`, `channelIds` and `routes` from the listed watch unless the proposal changes them. Dropping `channelIds` unlinks every channel.
-- `key`, `profile`, `aiTriage`: kept when left out. When `profile` is sent it replaces the whole profile (`{}` forgets everything), so merge the new facts into the listed `profile` yourself and send the result. Leave `aiTriage` out on an existing watch. A new watch gets `label`.
+- `mode` is `instant`, `daily` or `weekly`. A digest goes out at `digestHour` in `digestTimeZone` (an IANA name such as `Europe/Prague`), a weekly one on `digestDay` (1 is Monday, 7 is Sunday).
+- `key`, `profile`, `aiTriage`, `digestDay`, `digestTimeZone`: kept when left out (a new watch gets Monday and UTC). When `profile` is sent it replaces the whole profile (`{}` forgets everything), so merge the new facts into the listed `profile` yourself and send the result. Leave `aiTriage` out on an existing watch. A new watch gets `label`.
 - `routes` entries have the shape `{ "channelId": "...", "conditions": [], "match": "all", "template": null }`; `conditions` can hold `{ "match": "any", "conditions": [...] }` groups. Send back exactly what the list returned for channels that stay linked.
 
 ## Errors

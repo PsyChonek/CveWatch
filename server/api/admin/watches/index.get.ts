@@ -50,6 +50,8 @@ export default defineEventHandler(async (event) => {
       enabled: watches.enabled,
       mode: watches.mode,
       digestHour: watches.digestHour,
+      digestDay: watches.digestDay,
+      digestTimeZone: watches.digestTimeZone,
       rules: watches.rules,
       filters: watches.filters,
       channels: channelCount,
