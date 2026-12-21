@@ -4,6 +4,7 @@ import type { Condition } from '../../shared/conditions'
 import { defaultFilters } from '../../shared/types'
 import { localParts } from '../../shared/schedule'
 import type { WatchMode } from '../../shared/schedule'
+import type { CheckinData } from '../../shared/checkin'
 import { createCveAlerts, createEpssAlerts, createReleaseAlerts, processDigests, processHeartbeats } from '../../server/utils/dispatch'
 import type { AlertItem, SendResult } from '../../server/utils/channels'
 import { schema, useDb } from '../../server/utils/db'
@@ -395,14 +396,15 @@ run('channel routes and digests', () => {
     const at = new Date(Date.UTC(2031, 0, 12, 13, 20))
     await db.update(schema.channels).set({ heartbeat: true, heartbeatDay: 1, heartbeatHour: 3, heartbeatTimeZone: 'Pacific/Chatham', lastHeartbeatAt: null })
       .where(eq(schema.channels.id, channelIds.b))
-    const send = sender()
+    const send = vi.fn(async (_channel: typeof schema.channels.$inferSelect, _data: CheckinData): Promise<SendResult> => ({ ok: true, permanent: false }))
     try {
       await processHeartbeats(new Date(at.getTime() - 3600_000), send)
       expect(send.mock.calls.filter(([c]) => c.id === channelIds.b)).toHaveLength(0)
       await processHeartbeats(at, send)
       const ours = send.mock.calls.filter(([c]) => c.id === channelIds.b)
       expect(ours).toHaveLength(1)
-      expect(ours[0]![2]).toContain('weekly check-in')
+      // The week before the check-in, with this channel's own numbers.
+      expect(ours[0]![1]).toMatchObject({ from: '2031-01-05', to: '2031-01-12', alerts: expect.any(Number), watches: expect.any(Number) })
       await processHeartbeats(new Date(at.getTime() + 15 * 60_000), send)
       expect(send.mock.calls.filter(([c]) => c.id === channelIds.b)).toHaveLength(1)
     }

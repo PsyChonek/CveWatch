@@ -10,6 +10,7 @@ import { assignableRoles, teamNameMax } from './teams'
 import { maxModuleLength, maxModules, normalizeModules, osNames, profileFact, uniqueOs } from './profile'
 import type { ProfileFactId } from './profile'
 import { isValidTimeZone, watchModes } from './schedule'
+import { checkinProblems, checkinProblemText, checkinSampleIds } from './checkin'
 import { maxTemplateLength, templateProblems, templateProblemText, templateSampleIds } from './template'
 import { feedbackValues } from './triage'
 import { aiTriageModes, channelTypes, ecosystems } from './types'
@@ -99,6 +100,14 @@ const templateText = z.string().trim().max(maxTemplateLength)
     for (const problem of text ? templateProblems(text) : []) ctx.addIssue({ code: 'custom', message: templateProblemText(problem) })
   })
 export const templateSchema = templateText.default(null)
+
+// The weekly check-in text of a channel: the same engine with its own placeholders.
+const checkinTemplateText = z.string().trim().max(maxTemplateLength)
+  .nullable()
+  .transform(text => text || null)
+  .superRefine((text, ctx) => {
+    for (const problem of text ? checkinProblems(text) : []) ctx.addIssue({ code: 'custom', message: checkinProblemText(problem) })
+  })
 
 // Which of a watch's alerts one linked channel gets, and how its message reads.
 export const channelRouteSchema = z.object({
@@ -249,6 +258,8 @@ export const channelInputSchema = z.object({
   groupAlerts: z.boolean().default(true),
   // Default message text for watches that link the channel without one of their own.
   template: templateSchema,
+  // Text of the weekly check-in; null is the built-in style.
+  checkinTemplate: checkinTemplateText.default(null),
 })
 
 export const channelPatchSchema = z.object({
@@ -261,6 +272,7 @@ export const channelPatchSchema = z.object({
   // Null or blank removes the default text. No default here: a patch that leaves it out
   // (the switches, the check-in time) must keep the stored text.
   template: templateText.optional(),
+  checkinTemplate: checkinTemplateText.optional(),
   enable: z.literal(true).optional(),
 })
 
@@ -270,6 +282,13 @@ export const channelTestSchema = z.object({
   template: templateSchema.optional(),
   watchId: z.uuid().optional(),
   sample: z.enum(templateSampleIds).optional(),
+})
+
+// A test check-in: an unsaved text to check (the stored one when left out) on one of the
+// sample weeks, or the channel's real numbers when `sample` is left out.
+export const checkinTestSchema = z.object({
+  template: checkinTemplateText.optional(),
+  sample: z.enum(checkinSampleIds).optional(),
 })
 
 export const telegramLinkSchema = z.object({

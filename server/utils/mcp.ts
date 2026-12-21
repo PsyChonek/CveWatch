@@ -73,6 +73,8 @@ const handlers: Handlers = {
         ...(c.heartbeat ? { heartbeatDay: c.heartbeatDay, heartbeatHour: c.heartbeatHour, heartbeatTimeZone: c.heartbeatTimeZone } : {}),
         groupAlerts: c.groupAlerts,
         template: c.template,
+        // The weekly check-in text; null is the built-in style. Set in the web app.
+        checkinTemplate: c.checkinTemplate,
         disabled: c.disabledAt !== null,
         lastSuccessAt: c.lastSuccessAt,
         lastErrorAt: c.lastErrorAt,

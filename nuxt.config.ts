@@ -85,6 +85,7 @@ export default defineNuxtConfig({
     '/api/watches/preview': { security: { rateLimiter: { tokensPerInterval: 30, interval: 300000 } } },
     '/api/stats': { security: { rateLimiter: { tokensPerInterval: 60, interval: 300000 } } },
     '/api/channels/*/test': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
+    '/api/channels/*/test-checkin': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },
     // Minting a credential: a person makes a handful of tokens, not dozens.
     '/api/tokens': { security: { rateLimiter: { tokensPerInterval: 20, interval: 300000 } } },
     '/api/telegram/link': { security: { rateLimiter: { tokensPerInterval: 10, interval: 300000 } } },

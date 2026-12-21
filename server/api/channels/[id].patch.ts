@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     ...(input.heartbeatTimeZone !== undefined && { heartbeatTimeZone: input.heartbeatTimeZone }),
     ...(input.groupAlerts !== undefined && { groupAlerts: input.groupAlerts }),
     ...(input.template !== undefined && { template: input.template }),
+    ...(input.checkinTemplate !== undefined && { checkinTemplate: input.checkinTemplate }),
     ...(input.enable && { disabledAt: null, consecutiveFailures: 0 }),
   }).where(eq(schema.channels.id, channel.id))
   return { ok: true }

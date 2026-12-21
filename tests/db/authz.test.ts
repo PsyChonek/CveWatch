@@ -91,6 +91,8 @@ run('two-account authorization', () => {
     expect((await api(bob, `/api/channels/${channelId}/test`, { method: 'POST' })).status).toBe(404)
     // A body that would not validate still gets the 404: ownership is checked first.
     expect((await api(bob, `/api/channels/${channelId}/test`, { method: 'POST', body: JSON.stringify({ template: '{{nope}}' }) })).status).toBe(404)
+    expect((await api(bob, `/api/channels/${channelId}/test-checkin`, { method: 'POST', body: JSON.stringify({ sample: 'busy' }) })).status).toBe(404)
+    expect((await api(bob, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ checkinTemplate: 'mine {{alerts}}' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: 'mine {{id}}' }) })).status).toBe(404)
     expect((await api(bob, `/api/channels/${channelId}`, { method: 'DELETE' })).status).toBe(404)
   })
@@ -111,6 +113,10 @@ run('two-account authorization', () => {
     const mine = await (await api(alice, '/api/channels')).json() as { id: string, template: string | null }[]
     expect(mine.find(c => c.id === channelId)?.template).toBe('<b>{{link}}</b> {{title}}')
     expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ template: null }) })).status).toBe(200)
+    // The check-in text has its own placeholders: an alert one is a typo there.
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ checkinTemplate: '{{title}}' }) })).status).toBe(400)
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ checkinTemplate: '{{alertsText}}{{#quiet}} quiet{{/quiet}}' }) })).status).toBe(200)
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify({ checkinTemplate: null }) })).status).toBe(200)
   })
 
   it('keeps inventory items with their team', async () => {

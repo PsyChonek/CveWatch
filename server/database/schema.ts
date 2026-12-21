@@ -101,6 +101,8 @@ export const channels = pgTable('channels', {
   heartbeatHour: integer('heartbeat_hour').notNull().default(8),
   heartbeatTimeZone: text('heartbeat_time_zone').notNull().default('UTC'),
   lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+  // Text of the weekly check-in (shared/checkin.ts). Null is the plain built-in style.
+  checkinTemplate: text('checkin_template'),
   // Default message text with {{placeholders}} (shared/template.ts) for every watch that
   // links the channel without a template of its own. Null keeps the built-in text.
   template: text('template'),

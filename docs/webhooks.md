@@ -56,6 +56,7 @@ A webhook channel gets a JSON `POST` for every alert, from `CVEWatch/1.0 (+https
 ```
 
 - `event` is `alert` for a single item and `digest` when one request carries a summary in `message`: several alerts at once, a daily or weekly digest, or the weekly check-in (which has no items).
+- The weekly check-in also carries `checkin`: `channel`, `from` and `to` (the week as `YYYY-MM-DD`), `records` (vulnerability records processed), `newKev` (entries added to CISA KEV), `alerts`, `critical` and `high` (alerts sent to this channel), `watches` (enabled watches sending to it), `stale` (sources that are behind) and `url`. `message` is the channel's check-in text filled in as plain text.
 - `kind` is `cve` (new CVE or advisory), `kev` (added to the CISA KEV catalog) or `release` (a release of a watched repository, with its CVEs in `cveIds`).
 - `event` on an item says why it arrives now: `new` (a CVE published in the last 48 hours), `updated` (an older CVE whose record changed), `kev` (just added to the CISA KEV catalog), `epss` (its EPSS crossed a minimum of the watch or of the channel's route) or `release`. It is not the same thing as the top-level `event`, which says what kind of request this is.
 - Each item is one alert of one watch. When several watches alert the same CVE to a webhook, it gets one item per watch; chat channels can combine them into one message, webhooks never do.

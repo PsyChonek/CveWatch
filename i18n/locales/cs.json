@@ -1960,5 +1960,49 @@
     "addFromCatalog": "Přidat do inventáře",
     "addedFromCatalog": "Přidáno do inventáře vašeho týmu.",
     "open": "Otevřít inventář"
+  },
+  "checkin": {
+    "title": "Zpráva týdenní kontroly",
+    "custom": "Vlastní text",
+    "builtIn": "Vestavěný styl",
+    "help": "Jak bude týdenní kontrola v tomto kanálu vypadat. Vyberte styl jako základ a upravte, co chcete. Prázdné pole použije vestavěný styl.",
+    "styleLabel": "Začít ze stylu",
+    "styleHelp": "Vyplní text níže. Před uložením ho můžete libovolně upravit.",
+    "stylePlaceholder": "Vyberte styl",
+    "style": {
+      "plain": {
+        "name": "Prostý",
+        "description": "Krátký přehled, na každém řádku jeden údaj"
+      },
+      "emoji": {
+        "name": "S emoji",
+        "description": "Stejné údaje s emoji na každém řádku"
+      },
+      "compact": {
+        "name": "Stručný",
+        "description": "Všechno na jednom řádku"
+      },
+      "report": {
+        "name": "Report",
+        "description": "Oddíly pro tento kanál, širší přehled a stav zdrojů"
+      }
+    },
+    "text": "Text kontroly",
+    "textHelp": "Formátování podle kanálu: Slack *tučně*, Discord a Teams **tučně**, Telegram prostý text. Odkaz na CVEWatch vložíte přes {link}.",
+    "textHelpWebhook": "Posílá se jako pole message v obsahu, prostým textem. Čísla přijdou vedle v objektu checkin.",
+    "sectionsHelp": "Text mezi {open} a {close} se ukáže jen v týdnu bez upozornění; {inverse} jen v týdnu, kdy nějaká přišla. Příznaky: {names}.",
+    "sample": {
+      "label": "Ukázkový týden pro náhled",
+      "busy": "rušný týden se zastaralým zdrojem",
+      "quiet": "klidný týden, vše v pořádku"
+    },
+    "preview": "Náhled pro {channel} na ukázce:",
+    "previewBuiltIn": "Náhled pro {channel}, vestavěný styl na ukázce:",
+    "sendNow": "Poslat kontrolu hned",
+    "sendNowHelp": "Pošle text tak, jak je v editoru, se skutečnými čísly tohoto kanálu za posledních sedm dní.",
+    "sent": "Kontrola odeslána",
+    "save": "Uložit text kontroly",
+    "saved": "Text kontroly je uložený",
+    "failed": "Text kontroly se nepodařilo uložit"
   }
 }

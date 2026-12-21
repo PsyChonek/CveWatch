@@ -1,4 +1,6 @@
 import { eventHeadlines } from '../../shared/alert-event'
+import { renderCheckin, tidyCheckin } from '../../shared/checkin'
+import type { CheckinData } from '../../shared/checkin'
 import type { AlertEvent } from '../../shared/alert-event'
 import type { VerdictValue } from '../../shared/conditions'
 import type { InsightView } from '../../shared/insight'
@@ -405,11 +407,11 @@ export function webhookHeaders(signingSecret: string | undefined, body: string, 
   }
 }
 
-function classify(status: number, body: string, permanentStatuses: number[]): SendResult {
+function classify(status: number, body: string, permanent: readonly number[]): SendResult {
   if (status >= 200 && status < 300) return { ok: true, permanent: false }
   return {
     ok: false,
-    permanent: permanentStatuses.includes(status),
+    permanent: permanent.includes(status),
     error: `HTTP ${status}: ${body.slice(0, 200)}`,
   }
 }
@@ -425,6 +427,64 @@ async function sendTelegram(token: string, chatId: string, text: string): Promis
   return classify(res.status, body, [400, 403])
 }
 
+// The weekly check-in, rendered with the channel's own escaping. Limits: Slack 3000 per
+// section, Discord 2000 per message, Telegram 4096; the text is cut at whole pieces before
+// that (renderTemplate), so an escape never breaks.
+const checkinLimit = { slack: 2900, discord: 1900, teams: 4000, telegram: 3900, webhook: 4000 } as const
+
+const checkinEscaping: Record<ChannelType, TemplateEscaping | undefined> = {
+  slack: slackEscaping,
+  discord: markdownEscaping,
+  teams: markdownEscaping,
+  telegram: telegramEscaping,
+  webhook: undefined,
+}
+
+export function formatCheckin(type: ChannelType, template: string, data: CheckinData) {
+  const text = tidyCheckin(renderCheckin(template, data, checkinEscaping[type], checkinLimit[type])) || 'CVEWatch weekly check-in'
+  switch (type) {
+    // Notifications show `text`: the first line, which the styles keep short.
+    case 'slack': return { text: text.split('\n')[0]!, blocks: [{ type: 'section', text: { type: 'mrkdwn', text } }] }
+    case 'discord': return { content: text, allowed_mentions: { parse: [] } }
+    case 'teams': return {
+      type: 'message',
+      attachments: [{
+        contentType: 'application/vnd.microsoft.card.adaptive',
+        // Teams treats a single newline as a space, a blank line as a break.
+        content: { $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', type: 'AdaptiveCard', version: '1.4', body: [{ type: 'TextBlock', text: text.replace(/\r?\n/g, '\n\n'), wrap: true }] },
+      }],
+    }
+    case 'telegram': return text
+    // Same shape as before templates (docs/webhooks.md), with the numbers alongside.
+    case 'webhook': return { event: 'digest', message: text, items: [], checkin: data, sentAt: new Date().toISOString() }
+  }
+}
+
+export async function sendCheckinToChannel(type: ChannelType, secret: ChannelSecret, template: string, data: CheckinData, telegramToken?: string): Promise<SendResult> {
+  try {
+    const payload = formatCheckin(type, template, data)
+    switch (type) {
+      case 'telegram':
+        if (!telegramToken) return { ok: false, permanent: false, error: 'Telegram bot is not configured' }
+        return await sendTelegram(telegramToken, secret.chatId!, payload as string)
+      case 'webhook': {
+        const body = JSON.stringify(payload)
+        const res = await safePostJson(secret.url!, body, webhookHeaders(secret.signingSecret, body))
+        return classify(res.status, res.body, permanentStatuses.webhook)
+      }
+      default: {
+        const res = await safePostJson(secret.url!, payload)
+        return classify(res.status, res.body, permanentStatuses[type])
+      }
+    }
+  }
+  catch (err) {
+    return { ok: false, permanent: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+const permanentStatuses = { slack: [403, 404, 410], discord: [401, 403, 404], teams: [404, 410], webhook: [404, 410] } as const
+
 export async function sendToChannel(
   type: ChannelType,
   secret: ChannelSecret,
@@ -435,20 +495,20 @@ export async function sendToChannel(
     switch (type) {
       case 'slack': {
         const res = await safePostJson(secret.url!, formatSlack(items, options.intro))
-        return classify(res.status, res.body, [403, 404, 410])
+        return classify(res.status, res.body, permanentStatuses.slack)
       }
       case 'discord': {
         const res = await safePostJson(secret.url!, formatDiscord(items, options.intro))
-        return classify(res.status, res.body, [401, 403, 404])
+        return classify(res.status, res.body, permanentStatuses.discord)
       }
       case 'teams': {
         const res = await safePostJson(secret.url!, formatTeams(items, options.intro))
-        return classify(res.status, res.body, [404, 410])
+        return classify(res.status, res.body, permanentStatuses.teams)
       }
       case 'webhook': {
         const body = JSON.stringify(formatWebhook(items, options.intro))
         const res = await safePostJson(secret.url!, body, webhookHeaders(secret.signingSecret, body))
-        return classify(res.status, res.body, [404, 410])
+        return classify(res.status, res.body, permanentStatuses.webhook)
       }
       case 'telegram': {
         if (!options.telegramToken) return { ok: false, permanent: false, error: 'Telegram bot is not configured' }

@@ -134,6 +134,13 @@
       "when": 1797580533977,
       "tag": "0018_digest_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797848727166,
+      "tag": "0019_checkin_template",
+      "breakpoints": true
     }
   ]
 }

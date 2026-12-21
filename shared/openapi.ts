@@ -334,6 +334,7 @@ function schemas(): Record<string, unknown> {
         heartbeatTimeZone: { type: 'string', description: 'IANA time zone of the check-in, for example Europe/Prague.' },
         groupAlerts: { type: 'boolean', description: 'When several watches alert the same CVE to this channel at once, one message carries them all. Not used by webhooks, which get one item per alert. Set in the web app.' },
         template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own. Set in the web app.' }),
+        checkinTemplate: nullable({ type: 'string', description: 'Text of the weekly check-in, null for the built-in style. Set in the web app.' }),
         lastSuccessAt: nullable(dateTime),
         lastErrorAt: nullable(dateTime),
         lastError: nullable({ type: 'string' }),

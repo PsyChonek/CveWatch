@@ -1,11 +1,13 @@
 import { and, eq } from 'drizzle-orm'
+import { checkinSamples } from '../../shared/checkin'
+import type { CheckinSampleId } from '../../shared/checkin'
 import { templateSamples } from '../../shared/template'
 import type { TemplateSampleId } from '../../shared/template'
 import type { VerdictValue } from '../../shared/verdict'
 import { ownedChannel, ownedWatch } from './auth'
 import type { AlertItem } from './channels'
 import { useDb, schema } from './db'
-import { sendToChannelRow } from './dispatch'
+import { checkinData, sendCheckinToChannelRow, sendToChannelRow } from './dispatch'
 
 // A test message to one of the team's channels: a fixed sample alert, rendered with the
 // text the caller is checking. Nothing here reads a real CVE or creates an alert, and the
@@ -65,4 +67,13 @@ export async function sendTestMessage(teamId: string, input: TestMessage) {
   const template = input.template?.trim() || stored
   const result = await sendToChannelRow(channel, [sampleAlert(input.sample ?? 'kev', watchName, template)])
   return { ok: result.ok, error: result.ok ? null : (result.error ?? 'unknown error'), usedTemplate: template !== null }
+}
+
+// A test check-in: the given text (the channel's stored one when blank) on a sample week,
+// or on the channel's real last seven days when no sample is named.
+export async function sendTestCheckin(teamId: string, input: { channelId: string, template?: string | null, sample?: CheckinSampleId }) {
+  const channel = await ownedChannel(teamId, input.channelId)
+  const data = input.sample ? { ...checkinSamples[input.sample], channel: channel.name, url: `${siteUrl()}/app` } : await checkinData(channel)
+  const result = await sendCheckinToChannelRow(channel, data, input.template?.trim() || null)
+  return { ok: result.ok, error: result.ok ? null : (result.error ?? 'unknown error') }
 }

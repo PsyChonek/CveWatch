@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
     heartbeatTimeZone: input.heartbeatTimeZone,
     groupAlerts: input.groupAlerts,
     template: input.template,
+    checkinTemplate: input.checkinTemplate,
     secret: encryptJson(secret),
     hint: channelHint(input.type, secret),
   })

@@ -59,3 +59,19 @@ Write the body in the channel's own format. Everything a placeholder inserts is 
 ## Checking a template
 
 The editor shows a preview as the channel would format it, on one of three sample alerts: a critical KEV entry, a high-severity CVE that is not on KEV, or a release. Switch the sample to see the sections that are off for the first one, such as `{{^kev}}` or `{{#high}}`. To see the real thing, press "Send a test with this text": it posts the chosen sample to the channel with the text as it is in the editor, saved or not. Agents can do the same with the MCP tool `send_test_message` and its `sample` argument (`kev`, `cve` or `release`). Both post a real message the channel's members will see.
+
+## The weekly check-in
+
+A channel with the weekly check-in on gets one message a week about the seven days before it. Its text is set per channel on the Channels page ("Check-in message") and uses the same template engine with its own placeholders. Pick a style to start from (Plain, Emoji, Compact or Report) and edit it; an empty text uses the Plain style. "Send a check-in now" posts the text in the editor with the channel's real numbers.
+
+Placeholders: `{{channel}}`, `{{from}}` and `{{to}}` (the week, `2026-12-14`), `{{alerts}}` and `{{alertsText}}` (`9` and `9 alerts`), `{{critical}}` and `{{high}}` (alerts of that CVSS severity sent to the channel), `{{records}}` (vulnerability records processed, all sources), `{{newKev}}` (entries CISA added to KEV), `{{watches}}` and `{{watchesText}}` (enabled watches that send to the channel), `{{stale}}` (sources that are behind, or `none`), `{{health}}` (`All sources healthy` or `Stale sources: ...`), `{{url}}` and `{{link}}` (a link to CVEWatch in the channel's syntax).
+
+Flags: `quiet` (no alerts), `alerts` (some alerts), `critical`, `high` (at least one alert of that severity), `kev` (something was added to KEV), `healthy` and `stale` (the sources). A line that ends up empty because its section was off is dropped.
+
+```
+:shield: *Weekly check-in* {{from}} to {{to}}
+{{#quiet}}:zzz: Nothing for us this week.{{/quiet}}{{#alerts}}:incoming_envelope: {{alertsText}}{{#critical}}, :rotating_light: {{critical}} critical{{/critical}}{{/alerts}}
+{{#stale}}:warning: Stale sources: {{stale}}{{/stale}}
+```
+
+Slack shortcodes such as `:shield:` and the workspace's own emoji work in Slack only; the built-in styles use Unicode emoji, which every service shows.

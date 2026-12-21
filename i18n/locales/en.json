@@ -1960,5 +1960,49 @@
     "addFromCatalog": "Add to inventory",
     "addedFromCatalog": "Added to your team's inventory.",
     "open": "Open inventory"
+  },
+  "checkin": {
+    "title": "Check-in message",
+    "custom": "Custom text",
+    "builtIn": "Built-in style",
+    "help": "How the weekly check-in reads in this channel. Pick a style to start from, then change anything. Empty uses the built-in style.",
+    "styleLabel": "Start from a style",
+    "styleHelp": "Fills the text below. Edit it as you like before saving.",
+    "stylePlaceholder": "Choose a style",
+    "style": {
+      "plain": {
+        "name": "Plain",
+        "description": "A short report, one fact per line"
+      },
+      "emoji": {
+        "name": "Emoji",
+        "description": "The same facts with an emoji on every line"
+      },
+      "compact": {
+        "name": "Compact",
+        "description": "Everything on one line"
+      },
+      "report": {
+        "name": "Report",
+        "description": "Sections for this channel, the wider picture and health"
+      }
+    },
+    "text": "Check-in text",
+    "textHelp": "Formatting as in the channel: Slack *bold*, Discord and Teams **bold**, Telegram plain text. Use {link} for a link to CVEWatch.",
+    "textHelpWebhook": "Sent as the message field of the payload, as plain text. The numbers come alongside in a checkin object.",
+    "sectionsHelp": "Text between {open} and {close} shows only in a week without alerts; {inverse} shows it only in a week with some. Flags: {names}.",
+    "sample": {
+      "label": "Sample week for the preview",
+      "busy": "a busy week with a stale source",
+      "quiet": "a quiet week, all healthy"
+    },
+    "preview": "Preview for {channel} on",
+    "previewBuiltIn": "Preview for {channel}, the built-in style on",
+    "sendNow": "Send a check-in now",
+    "sendNowHelp": "Posts the text as it is in the editor with this channel's real numbers from the last seven days.",
+    "sent": "Check-in sent",
+    "save": "Save check-in text",
+    "saved": "Check-in text saved",
+    "failed": "Could not save the check-in text"
   }
 }

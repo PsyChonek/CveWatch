@@ -96,6 +96,25 @@ export const templateSections = {
 
 export const templateSectionNames = Object.keys(templateSections)
 
+// The variables and flags one kind of message can use. Alerts use `alertTemplateSpec`; the
+// weekly check-in has its own (shared/checkin.ts) and runs through the same engine, so the
+// checks, the escaping and the cut at the length limit are the same for both.
+// `link` gives the target and label of `{{link}}`, which each channel renders itself.
+export interface TemplateSpec<T> {
+  variables: Record<string, (item: T) => string>
+  sections: Record<string, (item: T) => boolean>
+  link: (item: T) => { url: string, text: string }
+}
+
+// What the checks need: only the names.
+export type TemplateNames = Pick<TemplateSpec<never>, 'variables' | 'sections'>
+
+export const alertTemplateSpec: TemplateSpec<TemplateItem> = {
+  variables: templateVariables,
+  sections: templateSections,
+  link: item => ({ url: item.url, text: item.id }),
+}
+
 const placeholder = /\{\{\s*([A-Za-z][\w.]*)\s*\}\}/g
 const sectionTag = /\{\{\s*([#^/])\s*([A-Za-z][\w.]*)\s*\}\}/g
 // An opening tag and the text up to the next closing tag of the same name. Outer sections
@@ -104,8 +123,8 @@ const sectionTag = /\{\{\s*([#^/])\s*([A-Za-z][\w.]*)\s*\}\}/g
 const sectionBlock = /\{\{\s*([#^])\s*([A-Za-z][\w.]*)\s*\}\}([\s\S]*?)\{\{\s*\/\s*\2\s*\}\}/g
 
 // Placeholder names in a template that are not in the variable list.
-export function unknownPlaceholders(template: string): string[] {
-  const known = new Set(templateVariableNames)
+export function unknownPlaceholders(template: string, spec: TemplateNames = alertTemplateSpec): string[] {
+  const known = new Set(Object.keys(spec.variables))
   return [...new Set([...template.matchAll(placeholder)].map(m => m[1]!))].filter(name => !known.has(name))
 }
 
@@ -117,11 +136,11 @@ export type TemplateProblem
     | { code: 'strayClose', names: [string] }
     | { code: 'nestedSection', names: [string] }
 
-export function templateProblems(template: string): TemplateProblem[] {
+export function templateProblems(template: string, spec: TemplateNames = alertTemplateSpec): TemplateProblem[] {
   const problems: TemplateProblem[] = []
-  const unknown = unknownPlaceholders(template)
+  const unknown = unknownPlaceholders(template, spec)
   if (unknown.length) problems.push({ code: 'unknownPlaceholder', names: unknown })
-  const sections = new Set(templateSectionNames)
+  const sections = new Set(Object.keys(spec.sections))
   const badSections = new Set<string>()
   const open: string[] = []
   for (const [, sign, name] of template.matchAll(sectionTag)) {
@@ -139,11 +158,12 @@ export function templateProblems(template: string): TemplateProblem[] {
 }
 
 // The English sentence for a problem, for API and MCP errors.
-export function templateProblemText(problem: TemplateProblem): string {
+export function templateProblemText(problem: TemplateProblem, spec: TemplateNames = alertTemplateSpec): string {
   const [first] = problem.names
+  const flags = Object.keys(spec.sections)
   switch (problem.code) {
-    case 'unknownPlaceholder': return `Unknown placeholder: ${problem.names.map(n => `{{${n}}}`).join(', ')}. Use one of ${templateVariableNames.map(n => `{{${n}}}`).join(', ')}`
-    case 'unknownSection': return `Unknown section: ${problem.names.join(', ')}. Use one of ${templateSectionNames.join(', ')}, as {{#kev}}...{{/kev}} or {{^kev}}...{{/kev}}`
+    case 'unknownPlaceholder': return `Unknown placeholder: ${problem.names.map(n => `{{${n}}}`).join(', ')}. Use one of ${Object.keys(spec.variables).map(n => `{{${n}}}`).join(', ')}`
+    case 'unknownSection': return `Unknown section: ${problem.names.join(', ')}. Use one of ${flags.join(', ')}, as {{#${flags[0]}}}...{{/${flags[0]}}} or {{^${flags[0]}}}...{{/${flags[0]}}}`
     case 'unclosedSection': return `Section {{#${first}}} is not closed with {{/${first}}}`
     case 'strayClose': return `{{/${first}}} closes a section that is not open`
     case 'nestedSection': return `A ${first} section cannot open inside another ${first} section. Close it with {{/${first}}} first`
@@ -152,11 +172,11 @@ export function templateProblemText(problem: TemplateProblem): string {
 
 // Keeps or drops each section's text by its flag, outermost first, so nested sections of
 // different flags work; an unknown flag counts as off.
-function expandSections(template: string, item: TemplateItem): string {
+function expandSections<T>(template: string, item: T, sections: TemplateSpec<T>['sections']): string {
   let text = template
   for (let pass = 0; pass < 50; pass++) {
     const next = text.replace(sectionBlock, (_all, sign: string, name: string, body: string) => {
-      const on = Object.hasOwn(templateSections, name) && templateSections[name as keyof typeof templateSections](item)
+      const on = Object.hasOwn(sections, name) && sections[name]!(item)
       return (sign === '#') === on ? body : ''
     })
     if (next === text) break
@@ -181,15 +201,22 @@ export const identityEscaping: TemplateEscaping = { value: text => text, literal
 
 // Whole pieces only, so a cut never lands inside an escape sequence like `&amp;`.
 export function renderTemplate(template: string, item: TemplateItem, escaping: TemplateEscaping = identityEscaping, maxLength = maxTemplateLength): string {
-  const text = expandSections(template, item)
+  return renderWithSpec(alertTemplateSpec, template, item, escaping, maxLength)
+}
+
+export function renderWithSpec<T>(spec: TemplateSpec<T>, template: string, item: T, escaping: TemplateEscaping = identityEscaping, maxLength = maxTemplateLength): string {
+  const text = expandSections(template, item, spec.sections)
   const pieces: string[] = []
   let last = 0
   for (const match of text.matchAll(placeholder)) {
     pieces.push(escaping.literal(text.slice(last, match.index)))
     // Own keys only: `{{constructor}}` must not reach Object.prototype.
     const name = match[1]!
-    if (name === 'link' && escaping.link) pieces.push(escaping.link(item.url, item.id))
-    else pieces.push(Object.hasOwn(templateVariables, name) ? escaping.value(templateVariables[name as keyof typeof templateVariables](item)) : '')
+    if (name === 'link' && escaping.link) {
+      const link = spec.link(item)
+      pieces.push(escaping.link(link.url, link.text))
+    }
+    else pieces.push(Object.hasOwn(spec.variables, name) ? escaping.value(spec.variables[name]!(item)) : '')
     last = match.index + match[0].length
   }
   pieces.push(escaping.literal(text.slice(last)))

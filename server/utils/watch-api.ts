@@ -227,6 +227,7 @@ export async function listChannels(teamId: string) {
     heartbeatTimeZone: schema.channels.heartbeatTimeZone,
     groupAlerts: schema.channels.groupAlerts,
     template: schema.channels.template,
+    checkinTemplate: schema.channels.checkinTemplate,
     lastSuccessAt: schema.channels.lastSuccessAt,
     lastErrorAt: schema.channels.lastErrorAt,
     lastError: schema.channels.lastError,

@@ -1,5 +1,7 @@
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { cveEvent, storedEvent } from '../../shared/alert-event'
+import { checkinTemplateFor } from '../../shared/checkin'
+import type { CheckinData } from '../../shared/checkin'
 import type { AlertEvent } from '../../shared/alert-event'
 import { epssMoveRouter } from '../../shared/cve-changes'
 import type { EpssMove, EpssMoveRouter } from '../../shared/cve-changes'
@@ -14,8 +16,8 @@ import type { ChannelType } from '../../shared/types'
 import { computeVerdict } from '../../shared/verdict'
 import type { VerdictResult } from '../../shared/verdict'
 import { insertDeliveries, loadRoutes } from './alert-delivery'
-import type { AlertItem, ChannelSecret } from './channels'
-import { groupAlertItems, sendToChannel } from './channels'
+import type { AlertItem, ChannelSecret, SendResult } from './channels'
+import { groupAlertItems, sendCheckinToChannel, sendToChannel } from './channels'
 import { decryptJson } from './crypto'
 import { useDb, schema } from './db'
 import { getInsights, insightEnabled, storedInsightOf } from './insight'
@@ -374,12 +376,27 @@ export async function loadAlerts(alertIds: string[]): Promise<Map<string, Loaded
 }
 
 export async function sendToChannelRow(channel: ChannelRow, items: AlertItem[], intro?: string) {
-  const db = useDb()
   const secret = decryptJson<ChannelSecret>(channel.secret)
   const result = await sendToChannel(channel.type as ChannelType, secret, items, {
     intro,
     telegramToken: process.env.NUXT_TELEGRAM_BOT_TOKEN,
   })
+  return await recordSend(channel, result)
+}
+
+// The weekly check-in with the channel's own text, or `template` when given (a test of an
+// unsaved draft).
+export async function sendCheckinToChannelRow(channel: ChannelRow, data: CheckinData, template?: string | null) {
+  const secret = decryptJson<ChannelSecret>(channel.secret)
+  const type = channel.type as ChannelType
+  const text = checkinTemplateFor(template ?? channel.checkinTemplate, type)
+  return await recordSend(channel, await sendCheckinToChannel(type, secret, text, data, process.env.NUXT_TELEGRAM_BOT_TOKEN))
+}
+
+// Every send counts toward the channel's health: a success resets the failure count, a
+// permanent failure or too many in a row disable the channel.
+async function recordSend(channel: ChannelRow, result: SendResult) {
+  const db = useDb()
   if (result.ok) {
     await db.update(schema.channels).set({ consecutiveFailures: 0, lastSuccessAt: new Date() }).where(eq(schema.channels.id, channel.id))
   }
@@ -585,27 +602,55 @@ export async function processDigests(now = new Date(), send: typeof sendToChanne
 // minutes with the digests. It is sent once per week whether or not the channel took it:
 // a failing channel already shows its error in the app, and a retry every 15 minutes
 // would only add to its failure count. `send` is a seam for tests.
-export async function processHeartbeats(now = new Date(), send: typeof sendToChannelRow = sendToChannelRow) {
+export async function processHeartbeats(now = new Date(), send: typeof sendCheckinToChannelRow = sendCheckinToChannelRow) {
   const db = useDb()
   const candidates = await db.select().from(schema.channels).where(and(eq(schema.channels.heartbeat, true), isNull(schema.channels.disabledAt), notSuspended(schema.channels.teamId)))
   const channels = candidates.filter(c => due(heartbeatSchedule(c), now, c.lastHeartbeatAt, { channel: c.id }))
-  if (!channels.length) return
-  const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000)
-  const [ingested] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.ingestedAt, weekAgo))
-  const stale = await staleSources(now.getTime())
   for (const channel of channels) {
-    const [alerts] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.deliveries)
-      .where(and(eq(schema.deliveries.channelId, channel.id), gte(schema.deliveries.createdAt, weekAgo)))
-    const health = stale.length ? `Stale sources: ${stale.join(', ')}.` : 'All sources healthy.'
+    const data = await checkinData(channel, now)
     await db.update(schema.channels).set({ lastHeartbeatAt: now }).where(eq(schema.channels.id, channel.id))
     try {
-      await send(channel, [], `CVEWatch weekly check-in: ${ingested?.n ?? 0} vulnerability records processed and ${alerts?.n ?? 0} alerts sent to this channel in the last 7 days. ${health}`)
+      await send(channel, data)
     }
     catch (err) {
       logger.warn('check-in send threw', { channel: channel.id, error: errorMessage(err) })
     }
   }
 }
+
+// The numbers of one channel's check-in: the seven days before `now`.
+export async function checkinData(channel: Pick<ChannelRow, 'id' | 'name'>, now = new Date()): Promise<CheckinData> {
+  const db = useDb()
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000)
+  const [ingested] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.ingestedAt, weekAgo))
+  const [kev] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.cves).where(gte(schema.cves.kevAddedAt, isoDay(weekAgo)))
+  const [alerts] = await db.select({
+    n: sql<number>`count(*)::int`,
+    critical: sql<number>`(count(*) filter (where ${schema.cves.cvssSeverity} = 'CRITICAL'))::int`,
+    high: sql<number>`(count(*) filter (where ${schema.cves.cvssSeverity} = 'HIGH'))::int`,
+  }).from(schema.deliveries)
+    .innerJoin(schema.alerts, eq(schema.alerts.id, schema.deliveries.alertId))
+    .leftJoin(schema.cves, eq(schema.cves.id, schema.alerts.cveId))
+    .where(and(eq(schema.deliveries.channelId, channel.id), gte(schema.deliveries.createdAt, weekAgo)))
+  const [watches] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.watchChannels)
+    .innerJoin(schema.watches, eq(schema.watches.id, schema.watchChannels.watchId))
+    .where(and(eq(schema.watchChannels.channelId, channel.id), eq(schema.watches.enabled, true)))
+  return {
+    channel: channel.name,
+    from: isoDay(weekAgo),
+    to: isoDay(now),
+    records: ingested?.n ?? 0,
+    newKev: kev?.n ?? 0,
+    alerts: alerts?.n ?? 0,
+    critical: alerts?.critical ?? 0,
+    high: alerts?.high ?? 0,
+    watches: watches?.n ?? 0,
+    stale: await staleSources(now.getTime()),
+    url: `${siteUrl()}/app`,
+  }
+}
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10)
 
 export async function staleSources(now = Date.now()): Promise<string[]> {
   const db = useDb()

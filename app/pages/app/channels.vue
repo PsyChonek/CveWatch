@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { hourLabel, localTimeZone, weekdayName } from '~~/shared/schedule'
+import { checkinProblems } from '~~/shared/checkin'
 import { templateProblems } from '~~/shared/template'
 
 definePageMeta({ middleware: 'auth' })
@@ -111,6 +112,29 @@ async function saveTemplate(id: string) {
   }
   finally {
     savingTemplate.value = null
+  }
+}
+
+// The weekly check-in text of each channel, edited and saved like the default text.
+const checkins = reactive<Record<string, string>>({})
+watch(channels, (list) => {
+  for (const c of list ?? []) checkins[c.id] ??= c.checkinTemplate ?? ''
+}, { immediate: true })
+const savingCheckin = ref<string | null>(null)
+const checkinBad = (id: string) => checkinProblems(checkins[id] ?? '').length > 0
+const checkinChanged = (c: { id: string, checkinTemplate: string | null }) => (checkins[c.id] ?? '').trim() !== (c.checkinTemplate ?? '')
+
+async function saveCheckin(id: string) {
+  savingCheckin.value = id
+  try {
+    await patch(id, { checkinTemplate: checkins[id]?.trim() || null })
+    toast.add({ title: t('checkin.saved'), color: 'success' })
+  }
+  catch (err) {
+    toast.add({ title: t('checkin.failed'), description: errorText(err), color: 'error' })
+  }
+  finally {
+    savingCheckin.value = null
   }
 }
 
@@ -241,6 +265,35 @@ async function remove(id: string) {
               @update:hour="(v) => patchSchedule(c.id, { heartbeatHour: v })"
               @update:time-zone="(v) => patchSchedule(c.id, { heartbeatTimeZone: v })"
             />
+          </div>
+        </details>
+        <details
+          v-if="c.heartbeat && (canWrite || c.checkinTemplate)"
+          class="w-full rounded-(--ui-radius) border border-(--ui-border) bg-(--ui-bg)"
+        >
+          <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 px-3 py-2 text-sm">
+            <span class="font-medium">{{ t('checkin.title') }}</span>
+            <span class="text-(--ui-text-muted)">{{ c.checkinTemplate ? t('checkin.custom') : t('checkin.builtIn') }}</span>
+          </summary>
+          <div class="space-y-4 border-t border-(--ui-border) p-3">
+            <p class="text-sm text-(--ui-text-muted)">
+              {{ t('checkin.help') }}
+            </p>
+            <CheckinTemplateField
+              v-if="checkins[c.id] !== undefined"
+              v-model="checkins[c.id]!"
+              :channel-type="c.type"
+              :send-channel-id="canWrite && !c.disabledAt ? c.id : undefined"
+            />
+            <UButton
+              v-if="canWrite"
+              size="sm"
+              :loading="savingCheckin === c.id"
+              :disabled="checkinBad(c.id) || !checkinChanged(c)"
+              @click="saveCheckin(c.id)"
+            >
+              {{ t('checkin.save') }}
+            </UButton>
           </div>
         </details>
         <details
