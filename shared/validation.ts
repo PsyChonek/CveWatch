@@ -276,6 +276,11 @@ export const channelPatchSchema = z.object({
   enable: z.literal(true).optional(),
 })
 
+// A channel's settings and texts through API v1 and MCP. The channel itself (its URL or
+// chat) is made in the web app, and turning a disabled channel back on stays there too.
+export const channelUpdateSchema = channelPatchSchema.omit({ enable: true })
+export type ChannelUpdate = z.output<typeof channelUpdateSchema>
+
 // A test message to a channel: an unsaved text to check, or a watch whose text to use, on
 // one of the sample alerts (a critical KEV entry when left out).
 export const channelTestSchema = z.object({

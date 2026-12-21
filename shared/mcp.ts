@@ -5,12 +5,13 @@ import type { CallClass } from './entitlements'
 import type { InsightView } from './insight'
 import { feedMaxPage } from './paging'
 import { osNames, profileFacts } from './profile'
+import { checkinSampleIds, checkinSectionNames, checkinStyle, checkinStyleIds, checkinVariableNames } from './checkin'
 import { templateSampleIds, templateSectionNames, templateVariableNames } from './template'
 import { aiTriageInfo } from './triage'
 import { aiTriageModes, defaultAiTriage, normalizeFilters } from './types'
 import { verdictRuleIds, verdictRuleInfo } from './verdict'
 import type { VerdictView } from './verdict'
-import { aiTriageSchema, channelRouteSchema, cveSearchSchema, filtersPatchSchema, previewInputSchema, profilePatchSchema, ruleSchema, watchInputSchema, watchKeySchema } from './validation'
+import { aiTriageSchema, channelRouteSchema, channelUpdateSchema, checkinTestSchema, cveSearchSchema, filtersPatchSchema, previewInputSchema, profilePatchSchema, ruleSchema, watchInputSchema, watchKeySchema } from './validation'
 
 // The MCP tools as data: name, what an agent is told about them, the scope and fair-use
 // class they need, and the zod schema of their arguments. The handlers live in
@@ -189,7 +190,7 @@ export const mcpTools = {
     title: 'List your channels',
     description: [
       'List your notification channels (Slack, Discord, Teams, Telegram, webhook) with id, type, name and delivery health.',
-      'Webhook URLs and chat ids are never shown. Channels are created in the web app, not through MCP. `template` is the channel\'s default message text for watches that set none.',
+      'Webhook URLs and chat ids are never shown. Channels are created in the web app, not through MCP; update_channel changes their texts and settings. `template` is the channel\'s default message text for watches that set none, `checkinTemplate` the weekly check-in text (null: the built-in style).',
       'Use the ids in the `channels` of upsert_watch. Read call.',
     ].join(' '),
     scope: 'read',
@@ -297,6 +298,49 @@ export const mcpTools = {
       sample: z.enum(templateSampleIds).optional().describe('Which sample alert to send: "kev" (default), "cve" or "release".'),
     }).refine(ref => ref.id === undefined || ref.key === undefined, 'Give at most one of id or key'),
   },
+  update_channel: {
+    title: 'Change a channel\'s texts and settings',
+    description: [
+      'Change one of the team\'s channels: its default message text for watches that set none (`template`, same placeholders as in upsert_watch), its weekly check-in text (`checkinTemplate`), whether it gets the check-in and when, `groupAlerts` and its name.',
+      'Fields you leave out keep their value; null or a blank text goes back to the built-in one. Answers the channel as list_channels shows it.',
+      `The check-in text has its own placeholders (${checkinVariableNames.map(n => `{{${n}}}`).join(', ')}) and flags (${checkinSectionNames.join(', ')}), used as {{#quiet}}...{{/quiet}} or {{^quiet}}...{{/quiet}}; {{link}} becomes a link to CVEWatch. A line a section leaves empty is dropped.`,
+      `The web app offers styles to start from (${checkinStyleIds.join(', ')}). Example for Slack: ${JSON.stringify(checkinStyle('compact', 'slack'))}. Write bold as the channel reads it: Slack *bold*, Discord and Teams **bold**, Telegram plain text. Slack shows :shortcode: emoji such as :shield: or :rotating_light:, including the workspace's own.`,
+      'Every teammate sees the change and it applies to the next message, so confirm with the user first. Check a check-in text with send_test_checkin. The channel itself (its URL or chat) is made in the web app, and a disabled channel is turned back on there.',
+      'Needs the write scope.',
+    ].join(' '),
+    scope: 'write',
+    cls: 'writes',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    input: channelUpdateSchema.extend({
+      channelId: z.uuid().describe('A channel id from list_channels.'),
+      name: channelUpdateSchema.shape.name.describe('Display name, up to 80 characters.'),
+      template: channelUpdateSchema.shape.template.describe('Default message text for watches that link this channel without their own. Null or blank: the built-in body.'),
+      checkinTemplate: channelUpdateSchema.shape.checkinTemplate.describe('Weekly check-in text, up to 1000 characters. Null or blank: the built-in plain style.'),
+      heartbeat: channelUpdateSchema.shape.heartbeat.describe('Whether the channel gets the weekly check-in.'),
+      heartbeatDay: channelUpdateSchema.shape.heartbeatDay.describe('Weekday of the check-in, 1 (Monday) to 7 (Sunday).'),
+      heartbeatHour: channelUpdateSchema.shape.heartbeatHour.describe('Hour (0 to 23) of the check-in in heartbeatTimeZone.'),
+      heartbeatTimeZone: channelUpdateSchema.shape.heartbeatTimeZone.describe('IANA time zone of the check-in, for example Europe/Prague. Ask the user rather than guess.'),
+      groupAlerts: channelUpdateSchema.shape.groupAlerts.describe('One message per CVE when several watches alert it here at once. Ignored by webhooks.'),
+    }),
+  },
+  send_test_checkin: {
+    title: 'Send a weekly check-in now',
+    description: [
+      'Post the weekly check-in to one of the team\'s channels now, so you and the user can see a check-in text as the channel shows it.',
+      'Text used: `template` when given (check a draft before update_channel), else the channel\'s stored check-in text, else the built-in style.',
+      'Numbers: the channel\'s real last seven days, or a made-up week with `sample` ("busy": alerts, critical ones and a stale source; "quiet": nothing, all healthy) to see the sections that are off in a real week.',
+      'It posts a real message the channel\'s members will see, so ask the user first and send one, not a series. Answers ok, or the error the channel returned.',
+      'Needs the write scope and counts as a write call.',
+    ].join(' '),
+    scope: 'write',
+    cls: 'writes',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    input: checkinTestSchema.extend({
+      channelId: z.uuid().describe('A channel id from list_channels.'),
+      template: checkinTestSchema.shape.template.describe('A check-in text to try, with the placeholders of update_channel. Leave out to use the stored text.'),
+      sample: z.enum(checkinSampleIds).optional().describe('A made-up week instead of the real one: "busy" or "quiet".'),
+    }),
+  },
   delete_watch: {
     title: 'Delete a watch',
     description: [
@@ -318,7 +362,7 @@ export const mcpToolNames = Object.keys(mcpTools) as McpToolName[]
 // What the server tells every client on connect: how the tools fit together, and where
 // the limits are. Kept short, since clients put it into the model's context.
 export const mcpInstructions = [
-  'CveWatch finds CVEs and keeps watches that alert a team\'s channels. The token works in one team: every watch and channel you see or change belongs to it, and the user\'s teammates see the same. Searching and reading are free of side effects; upsert_watch and delete_watch change the team\'s data.',
+  'CveWatch finds CVEs and keeps watches that alert a team\'s channels. The token works in one team: every watch and channel you see or change belongs to it, and the user\'s teammates see the same. Searching and reading are free of side effects; upsert_watch, delete_watch and update_channel change the team\'s data.',
   'To set up a watch: list_channels, then preview_watch to see what it would have caught, then upsert_watch with a stable key so reruns update instead of duplicating. Ask the user before saving or deleting.',
   'profile_schema lists the facts (internet_facing, untrusted_shell_access, modules, ...) that let the relevance check rule out CVEs that cannot reach the user\'s stack; set only facts you actually know.',
   'Send only product names, versions and similar facts, never files, configs or secrets.',

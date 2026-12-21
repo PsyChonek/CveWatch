@@ -502,12 +502,40 @@ run('API tokens and /api/v1', () => {
     await api(dana, '/api/account', { method: 'DELETE' })
   })
 
+  it('changes a channel\'s texts through PATCH /api/v1/channels/{id}, only the team\'s own and only with write', async () => {
+    const created = await api(alice, '/api/channels', { method: 'POST', body: JSON.stringify({ type: 'slack', name: 'Texts', url: 'https://hooks.slack.com/services/T333/B333/tok', heartbeat: true }) })
+    expect(created.status).toBe(201)
+    const channelId = (await created.json()).id as string
+    const patch = (token: string | null, id: string, body: unknown) => v1(token, `/api/v1/channels/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+    const text = ':shield: {{alertsText}}{{#quiet}} quiet{{/quiet}}'
+
+    // No token on a mutating call: the Origin check refuses it before authentication.
+    expect((await patch(null, channelId, { checkinTemplate: text })).status).toBe(403)
+    expect((await patch(aliceRead.token, channelId, { checkinTemplate: text })).status).toBe(403)
+    expect((await patch(bobWrite.token, channelId, { checkinTemplate: text })).status).toBe(404)
+    expect((await patch(bobWrite.token, 'not-a-uuid', { checkinTemplate: text })).status).toBe(404)
+    expect((await patch(aliceWrite.token, channelId, { checkinTemplate: '{{title}}' })).status).toBe(400)
+    expect((await patch(aliceWrite.token, channelId, { template: '{{alertsText}}' })).status).toBe(400)
+
+    const res = await patch(aliceWrite.token, channelId, { checkinTemplate: text, heartbeatHour: 9 })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body).toMatchObject({ id: channelId, checkinTemplate: text, heartbeatHour: 9, name: 'Texts' })
+    expect(JSON.stringify(body)).not.toContain('hooks.slack.com/services/T333')
+    // `enable` is not part of the API body and is dropped.
+    expect((await patch(aliceWrite.token, channelId, { enable: true, name: 'Texts 2' })).status).toBe(200)
+    const list = await (await v1(aliceRead.token, '/api/v1/channels')).json() as { id: string, name: string, checkinTemplate: string | null }[]
+    expect(list.find(c => c.id === channelId)).toMatchObject({ name: 'Texts 2', checkinTemplate: text })
+    expect((await api(alice, `/api/channels/${channelId}`, { method: 'DELETE' })).status).toBe(204)
+  })
+
   it('stops a revoked token at once, and the token of a deleted account', async () => {
     const eve = await login(`tokeve-${Date.now()}`)
     const token = await newToken(eve, { name: 'short lived', scopes: ['read'] })
     expect((await v1(token.token, '/api/v1/watches')).status).toBe(200)
     expect((await api(eve, `/api/tokens/${token.id}`, { method: 'DELETE' })).status).toBe(204)
     expect((await v1(token.token, '/api/v1/watches')).status).toBe(401)
+    expect((await v1(token.token, '/api/v1/channels/00000000-0000-4000-8000-000000000000', { method: 'PATCH', body: '{}' })).status).toBe(401)
     expect((await api(eve, `/api/tokens/${token.id}`, { method: 'DELETE' })).status).toBe(404)
     const second = await newToken(eve, { name: 'goes with the account', scopes: ['write'] })
     expect((await v1(second.token, '/api/v1/watches')).status).toBe(200)
@@ -523,6 +551,7 @@ run('API tokens and /api/v1', () => {
     expect((await v1(token.token, '/api/v1/watches')).status).toBe(200)
     await db.update(schema.apiTokens).set({ expiresAt: new Date(Date.now() - 3600_000) }).where(eq(schema.apiTokens.id, token.id))
     expect((await v1(token.token, '/api/v1/watches')).status).toBe(401)
+    expect((await v1(token.token, '/api/v1/channels/00000000-0000-4000-8000-000000000000', { method: 'PATCH', body: '{}' })).status).toBe(401)
     // An expired token no longer holds one of the slots.
     const list = await (await api(frank, '/api/tokens')).json() as { items: { id: string, expiresAt: string | null }[] }
     expect(list.items.find(i => i.id === token.id)?.expiresAt).not.toBeNull()

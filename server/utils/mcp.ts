@@ -15,9 +15,9 @@ import type { TeamContext } from './auth'
 import { getCveRecord, searchCves } from './cve-feed'
 import { consumeFairUse, deniedFrom } from './fair-use'
 import { logger } from './logger'
-import { sendTestMessage } from './channel-test'
+import { sendTestCheckin, sendTestMessage } from './channel-test'
 import { assertSameOrigin } from './same-origin'
-import { cachedPreview, deleteWatch, getWatch, listChannels, listWatches, previewCacheKey, previewTriage, teamPreview, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
+import { cachedPreview, deleteWatch, getWatch, listChannels, updateChannel, listWatches, previewCacheKey, previewTriage, teamPreview, upsertWatch, watchAlerts, watchIdOf } from './watch-api'
 
 type H3Event = Parameters<typeof getHeader>[0]
 
@@ -61,26 +61,7 @@ const handlers: Handlers = {
   },
 
   async list_channels({ teamId }) {
-    const channels = await listChannels(teamId)
-    return {
-      channels: channels.map(c => ({
-        id: c.id,
-        type: c.type,
-        name: c.name,
-        hint: c.hint,
-        heartbeat: c.heartbeat,
-        // When the weekly check-in goes out: ISO weekday (1 is Monday), hour, time zone.
-        ...(c.heartbeat ? { heartbeatDay: c.heartbeatDay, heartbeatHour: c.heartbeatHour, heartbeatTimeZone: c.heartbeatTimeZone } : {}),
-        groupAlerts: c.groupAlerts,
-        template: c.template,
-        // The weekly check-in text; null is the built-in style. Set in the web app.
-        checkinTemplate: c.checkinTemplate,
-        disabled: c.disabledAt !== null,
-        lastSuccessAt: c.lastSuccessAt,
-        lastErrorAt: c.lastErrorAt,
-        lastError: c.lastError,
-      })),
-    }
+    return { channels: (await listChannels(teamId)).map(channelView) }
   },
 
   async profile_schema() {
@@ -122,11 +103,42 @@ const handlers: Handlers = {
       : { sent: false, error: result.error }
   },
 
+  async update_channel({ teamId }, args) {
+    const { channelId, ...fields } = args
+    return { channel: channelView(await updateChannel(teamId, channelId, fields)) }
+  },
+
+  async send_test_checkin({ teamId }, args) {
+    const result = await sendTestCheckin(teamId, args)
+    return result.ok ? { sent: true } : { sent: false, error: result.error }
+  },
+
   async delete_watch({ teamId }, args) {
     const id = await watchIdOf(teamId, args)
     await deleteWatch(teamId, id)
     return { deleted: true, id }
   },
+}
+
+// A channel as list_channels and update_channel show it: never its URL or chat id.
+function channelView(c: Awaited<ReturnType<typeof listChannels>>[number]) {
+  return {
+    id: c.id,
+    type: c.type,
+    name: c.name,
+    hint: c.hint,
+    heartbeat: c.heartbeat,
+    // When the weekly check-in goes out: ISO weekday (1 is Monday), hour, time zone.
+    ...(c.heartbeat ? { heartbeatDay: c.heartbeatDay, heartbeatHour: c.heartbeatHour, heartbeatTimeZone: c.heartbeatTimeZone } : {}),
+    groupAlerts: c.groupAlerts,
+    template: c.template,
+    // The weekly check-in text; null is the built-in style.
+    checkinTemplate: c.checkinTemplate,
+    disabled: c.disabledAt !== null,
+    lastSuccessAt: c.lastSuccessAt,
+    lastErrorAt: c.lastErrorAt,
+    lastError: c.lastError,
+  }
 }
 
 // The preview body of preview_watch in the shape the shared preview takes.

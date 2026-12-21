@@ -130,15 +130,29 @@ describe('upsert_watch relevance check input', () => {
 describe('tool table', () => {
   it('lists exactly the planned tools', () => {
     expect([...mcpToolNames].sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_message', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_checkin', 'send_test_message', 'update_channel', 'upsert_watch',
     ])
     expect(mcpTools.profile_schema).toMatchObject({ scope: 'read', cls: 'reads' })
     // It posts to a real channel, so it needs write access and is counted as a write.
     expect(mcpTools.send_test_message).toMatchObject({ scope: 'write', cls: 'writes' })
+    expect(mcpTools.send_test_checkin).toMatchObject({ scope: 'write', cls: 'writes' })
+    expect(mcpTools.update_channel).toMatchObject({ scope: 'write', cls: 'writes' })
   })
 
-  it('marks only send_test_message as reaching outside CveWatch', () => {
-    expect(mcpToolNames.filter(name => mcpTools[name].annotations.openWorldHint)).toEqual(['send_test_message'])
+  it('marks only the test sends as reaching outside CveWatch', () => {
+    expect(mcpToolNames.filter(name => mcpTools[name].annotations.openWorldHint).sort()).toEqual(['send_test_checkin', 'send_test_message'])
+  })
+
+  it('checks channel texts against their own placeholders', () => {
+    const channelId = '00000000-0000-4000-8000-000000000000'
+    const input = mcpTools.update_channel.input
+    expect(input.safeParse({ channelId, checkinTemplate: '{{alertsText}}{{#quiet}} q{{/quiet}}' }).success).toBe(true)
+    expect(input.safeParse({ channelId, checkinTemplate: '{{title}}' }).success).toBe(false)
+    expect(input.safeParse({ channelId, template: '{{alerts}}' }).success).toBe(false)
+    expect(input.parse({ channelId, checkinTemplate: ' ' }).checkinTemplate).toBeNull()
+    // Turning a disabled channel back on stays in the web app.
+    expect('enable' in input.parse({ channelId, enable: true })).toBe(false)
+    expect(mcpTools.send_test_checkin.input.safeParse({ channelId, sample: 'kev' }).success).toBe(false)
   })
 
   it('lets send_test_message pick a sample alert', () => {

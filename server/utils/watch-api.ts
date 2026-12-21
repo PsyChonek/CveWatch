@@ -11,10 +11,10 @@ import type { Feedback } from '../../shared/triage'
 import { defaultAiTriage, defaultFilters } from '../../shared/types'
 import type { AiTriage, MatchableCve, WatchFilters } from '../../shared/types'
 import { watchInputSchema } from '../../shared/validation'
-import type { previewInputSchema, WatchInput } from '../../shared/validation'
+import type { channelPatchSchema, previewInputSchema, WatchInput } from '../../shared/validation'
 import { computeVerdict, verdictView } from '../../shared/verdict'
 import type { VerdictValue } from '../../shared/verdict'
-import { isUuid, notFound, ownedWatch, ownedWatchByKey } from './auth'
+import { isUuid, notFound, ownedChannel, ownedWatch, ownedWatchByKey } from './auth'
 import { namesByCve } from './cve-query'
 import { useDb, schema } from './db'
 import { getInsights } from './insight'
@@ -215,25 +215,43 @@ export async function setAlertFeedback(teamId: string, alertId: string, readInpu
 }
 
 // Never the secret: the hint is enough to tell channels apart.
+const channelColumns = {
+  id: schema.channels.id,
+  type: schema.channels.type,
+  name: schema.channels.name,
+  hint: schema.channels.hint,
+  heartbeat: schema.channels.heartbeat,
+  heartbeatDay: schema.channels.heartbeatDay,
+  heartbeatHour: schema.channels.heartbeatHour,
+  heartbeatTimeZone: schema.channels.heartbeatTimeZone,
+  groupAlerts: schema.channels.groupAlerts,
+  template: schema.channels.template,
+  checkinTemplate: schema.channels.checkinTemplate,
+  lastSuccessAt: schema.channels.lastSuccessAt,
+  lastErrorAt: schema.channels.lastErrorAt,
+  lastError: schema.channels.lastError,
+  disabledAt: schema.channels.disabledAt,
+  createdAt: schema.channels.createdAt,
+}
+
 export async function listChannels(teamId: string) {
-  return await useDb().select({
-    id: schema.channels.id,
-    type: schema.channels.type,
-    name: schema.channels.name,
-    hint: schema.channels.hint,
-    heartbeat: schema.channels.heartbeat,
-    heartbeatDay: schema.channels.heartbeatDay,
-    heartbeatHour: schema.channels.heartbeatHour,
-    heartbeatTimeZone: schema.channels.heartbeatTimeZone,
-    groupAlerts: schema.channels.groupAlerts,
-    template: schema.channels.template,
-    checkinTemplate: schema.channels.checkinTemplate,
-    lastSuccessAt: schema.channels.lastSuccessAt,
-    lastErrorAt: schema.channels.lastErrorAt,
-    lastError: schema.channels.lastError,
-    disabledAt: schema.channels.disabledAt,
-    createdAt: schema.channels.createdAt,
-  }).from(schema.channels).where(eq(schema.channels.teamId, teamId)).orderBy(schema.channels.createdAt)
+  return await useDb().select(channelColumns).from(schema.channels).where(eq(schema.channels.teamId, teamId)).orderBy(schema.channels.createdAt)
+}
+
+// Changes a channel's settings and texts, for the web app, API v1 and MCP alike. Fields
+// left out keep their value; `enable` (web app only) turns a disabled channel back on.
+// Answers the channel as listChannels shows it, 404 outside the team.
+export async function updateChannel(teamId: string, id: string, input: z.output<typeof channelPatchSchema>) {
+  const channel = await ownedChannel(teamId, id)
+  const { enable, ...fields } = input
+  const set = {
+    ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)),
+    ...(enable && { disabledAt: null, consecutiveFailures: 0 }),
+  }
+  const db = useDb()
+  if (Object.keys(set).length) await db.update(schema.channels).set(set).where(eq(schema.channels.id, channel.id))
+  const [row] = await db.select(channelColumns).from(schema.channels).where(eq(schema.channels.id, channel.id))
+  return row ?? notFound()
 }
 
 function likePattern(term: string): string {

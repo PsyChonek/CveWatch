@@ -3,7 +3,7 @@ import { alertEvents } from './alert-event'
 import { cveSorts } from './cve-filters'
 import { defaultLimits } from './entitlements'
 import { tokenScopes } from './api-auth'
-import { alertFeedbackSchema, profileSchema, watchInputSchema, watchKeyPattern, watchPreviewInputSchema } from './validation'
+import { alertFeedbackSchema, channelUpdateSchema, profileSchema, watchInputSchema, watchKeyPattern, watchPreviewInputSchema } from './validation'
 import { aiTriageModes } from './types'
 import { watchModes } from './schedule'
 import { feedbackValues, triageStatuses } from './triage'
@@ -14,7 +14,7 @@ import { conditionMatches, verdicts } from './conditions'
 // drift; paths, parameters and responses are written here. tests/unit/openapi.test.ts
 // fails when a file under server/api/v1 has no entry in `operations`, or the other way round.
 
-type Method = 'get' | 'post' | 'put' | 'delete'
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 interface Operation {
   id: string
@@ -47,6 +47,7 @@ interface Param {
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const idParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the watch.', schema: { type: 'string', format: 'uuid' } }
 const alertIdParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the alert, as returned in the alert list of a watch.', schema: { type: 'string', format: 'uuid' } }
+const channelIdParam: Param = { name: 'id', in: 'path', required: true, description: 'UUID of the channel, as returned by the channel list.', schema: { type: 'string', format: 'uuid' } }
 const pageParam: Param = { name: 'page', in: 'query', description: 'Page number, 50 results per page.', schema: { type: 'integer', minimum: 1, maximum: 200, default: 1 } }
 
 const filterParams: Param[] = [
@@ -123,8 +124,13 @@ export const operations: Operation[] = [
   },
   {
     id: 'listChannels', method: 'get', path: '/api/v1/channels', summary: 'List your channels', tag: 'Channels', scope: 'read', limit: 'reads',
-    description: 'Channels are managed in the web app. Their webhook URLs and chat ids are never returned, only a hint.',
+    description: 'Channels are created in the web app; PATCH changes their texts and settings. Their webhook URLs and chat ids are never returned, only a hint.',
     response: { status: '200', schema: { type: 'array', items: ref('Channel') }, description: 'Your channels.' },
+  },
+  {
+    id: 'updateChannel', method: 'patch', path: '/api/v1/channels/{id}', summary: 'Change a channel\'s texts and settings', tag: 'Channels', scope: 'write', limit: 'writes',
+    description: 'Sets the default message text for watches without their own (`template`), the weekly check-in text (`checkinTemplate`), the check-in schedule, `groupAlerts` and the name. Fields left out keep their value; `null` or a blank text goes back to the built-in one. A text with an unknown placeholder or an unclosed section is refused with 400. The channel itself (its URL or chat) is made in the web app, and a disabled channel is turned back on there. docs/messages.md lists the placeholders.',
+    parameters: [channelIdParam], body: 'ChannelUpdate', response: { status: '200', schema: ref('Channel'), description: 'The channel as it is now.' }, notFound: true,
   },
   {
     id: 'getUsage', method: 'get', path: '/api/v1/account/usage', summary: 'Plan, limits and usage today', tag: 'Account', scope: 'read', limit: 'burst only',
@@ -235,6 +241,7 @@ function schemas(): Record<string, unknown> {
     WatchInput: jsonSchema(watchInputSchema),
     PreviewInput: jsonSchema(watchPreviewInputSchema),
     AlertFeedbackInput: jsonSchema(alertFeedbackSchema),
+    ChannelUpdate: jsonSchema(channelUpdateSchema),
     AlertFeedback: {
       type: 'object',
       properties: { id: { type: 'string', format: 'uuid' }, feedback: nullable({ type: 'string', enum: [...feedbackValues] }) },
@@ -328,13 +335,13 @@ function schemas(): Record<string, unknown> {
         type: { type: 'string', enum: ['slack', 'discord', 'teams', 'telegram', 'webhook'] },
         name: { type: 'string' },
         hint: { type: 'string' },
-        heartbeat: { type: 'boolean', description: 'Whether the channel gets the weekly check-in message. Set in the web app.' },
+        heartbeat: { type: 'boolean', description: 'Whether the channel gets the weekly check-in message.' },
         heartbeatDay: { type: 'integer', minimum: 1, maximum: 7, description: 'Weekday of the check-in, 1 (Monday) to 7 (Sunday).' },
         heartbeatHour: { type: 'integer', minimum: 0, maximum: 23, description: 'Hour of the check-in in heartbeatTimeZone.' },
         heartbeatTimeZone: { type: 'string', description: 'IANA time zone of the check-in, for example Europe/Prague.' },
-        groupAlerts: { type: 'boolean', description: 'When several watches alert the same CVE to this channel at once, one message carries them all. Not used by webhooks, which get one item per alert. Set in the web app.' },
-        template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own. Set in the web app.' }),
-        checkinTemplate: nullable({ type: 'string', description: 'Text of the weekly check-in, null for the built-in style. Set in the web app.' }),
+        groupAlerts: { type: 'boolean', description: 'When several watches alert the same CVE to this channel at once, one message carries them all. Not used by webhooks, which get one item per alert.' },
+        template: nullable({ type: 'string', description: 'Default message text for watches that link this channel without a template of their own.' }),
+        checkinTemplate: nullable({ type: 'string', description: 'Text of the weekly check-in, null for the built-in style.' }),
         lastSuccessAt: nullable(dateTime),
         lastErrorAt: nullable(dateTime),
         lastError: nullable({ type: 'string' }),

@@ -23,7 +23,7 @@ Webhooks always get the full JSON payload ([webhooks.md](webhooks.md)). A templa
 For one watch and one channel, the first of these that is set:
 
 1. The watch's own text for that channel (the route's message text in the watch editor, `template` in a `channels` entry of the MCP tool `upsert_watch`, or in `routes` of the REST API).
-2. The channel's default text (Channels page, "Default message text"; `template` in `list_channels`). Use it when several watches should share one text.
+2. The channel's default text (Channels page, "Default message text"; `template` in `list_channels`, set with `update_channel` or `PATCH /api/v1/channels/{id}`). Use it when several watches should share one text.
 3. The built-in body.
 
 Daily and weekly digests use the same template per channel as instant alerts.
@@ -62,7 +62,7 @@ The editor shows a preview as the channel would format it, on one of three sampl
 
 ## The weekly check-in
 
-A channel with the weekly check-in on gets one message a week about the seven days before it. Its text is set per channel on the Channels page ("Check-in message") and uses the same template engine with its own placeholders. Pick a style to start from (Plain, Emoji, Compact or Report) and edit it; an empty text uses the Plain style. "Send a check-in now" posts the text in the editor with the channel's real numbers.
+A channel with the weekly check-in on gets one message a week about the seven days before it. Its text is set per channel on the Channels page ("Check-in message") and uses the same template engine with its own placeholders. Pick a style to start from (Plain, Emoji, Compact or Report) and edit it; an empty text uses the Plain style. "Send a check-in now" posts the text in the editor with the channel's real numbers. Agents and scripts can set it too: MCP `update_channel` (`checkinTemplate`, and `template` for the default message text) and `send_test_checkin`, or `PATCH /api/v1/channels/{id}` with a write token.
 
 Placeholders: `{{channel}}`, `{{from}}` and `{{to}}` (the week, `2026-12-14`), `{{alerts}}` and `{{alertsText}}` (`9` and `9 alerts`), `{{critical}}` and `{{high}}` (alerts of that CVSS severity sent to the channel), `{{records}}` (vulnerability records processed, all sources), `{{newKev}}` (entries CISA added to KEV), `{{watches}}` and `{{watchesText}}` (enabled watches that send to the channel), `{{stale}}` (sources that are behind, or `none`), `{{health}}` (`All sources healthy` or `Stale sources: ...`), `{{url}}` and `{{link}}` (a link to CVEWatch in the channel's syntax).
 

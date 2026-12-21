@@ -83,7 +83,7 @@ run('MCP at /mcp', () => {
     const list = await rpc(aliceRead.token, 'tools/list')
     const tools = (await list.json()).result.tools as { name: string, description: string, inputSchema: { type: string } }[]
     expect(tools.map(t => t.name).sort()).toEqual([
-      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_message', 'upsert_watch',
+      'delete_watch', 'get_cve', 'get_usage', 'get_watch', 'get_watch_alerts', 'list_channels', 'list_kev', 'list_watches', 'preview_watch', 'profile_schema', 'search_cves', 'send_test_checkin', 'send_test_message', 'update_channel', 'upsert_watch',
     ])
     for (const tool of tools) {
       expect(tool.description.length, tool.name).toBeGreaterThan(40)
@@ -367,6 +367,35 @@ run('MCP at /mcp', () => {
     const badTemplate = await callTool(aliceWrite.token, 'send_test_message', { channelId: aliceChannel, template: '{{#kev}}open' })
     expect(badTemplate.isError).toBe(true)
     expect(badTemplate.text).toContain('not closed')
+  })
+
+  it('changes a channel\'s texts with a write token only, and only the team\'s own', async () => {
+    const text = ':shield: {{alertsText}}{{#quiet}} quiet{{/quiet}}'
+    const writesBefore = (await usage(aliceRead.token)).usage.writes
+    const read = await callTool(aliceRead.token, 'update_channel', { channelId: aliceChannel, checkinTemplate: text })
+    expect(read.isError).toBe(true)
+    expect(read.text).toContain('no write access')
+    expect((await usage(aliceRead.token)).usage.writes).toBe(writesBefore)
+
+    const foreign = await callTool(bobWrite.token, 'update_channel', { channelId: aliceChannel, checkinTemplate: 'mine' })
+    expect(foreign.isError).toBe(true)
+    expect(foreign.text).toContain('Not found')
+    const foreignSend = await callTool(bobWrite.token, 'send_test_checkin', { channelId: aliceChannel, sample: 'busy' })
+    expect(foreignSend.isError).toBe(true)
+    expect(foreignSend.text).toContain('Not found')
+
+    const bad = await callTool(aliceWrite.token, 'update_channel', { channelId: aliceChannel, checkinTemplate: '{{title}}' })
+    expect(bad.isError).toBe(true)
+    expect(bad.text).toContain('Unknown placeholder')
+
+    const ok = await callTool(aliceWrite.token, 'update_channel', { channelId: aliceChannel, checkinTemplate: text })
+    expect(ok.isError, ok.text).toBe(false)
+    expect(ok.json.channel).toMatchObject({ id: aliceChannel, checkinTemplate: text, template: null, name: 'Alerts' })
+    expect(ok.text).not.toContain('hooks.slack.com/services/')
+    expect((await usage(aliceRead.token)).usage.writes).toBe(writesBefore + 1)
+    // Left out keeps it; null goes back to the built-in style.
+    expect((await callTool(aliceWrite.token, 'update_channel', { channelId: aliceChannel, groupAlerts: true })).json.channel.checkinTemplate).toBe(text)
+    expect((await callTool(aliceWrite.token, 'update_channel', { channelId: aliceChannel, checkinTemplate: null })).json.channel.checkinTemplate).toBeNull()
   })
 
   it('never shows a channel secret', async () => {

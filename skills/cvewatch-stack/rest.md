@@ -31,6 +31,8 @@ curl --silent --show-error \
 | `upsert_watch` | no single call: look up the key, then `POST /api/v1/watches` or `PUT /api/v1/watches/{id}` | write |
 | `send_test_message` | no REST route: ask the user to press "Send a test with this text" under the message text in the web app | none |
 | `delete_watch` | `DELETE /api/v1/watches/{id}` | write |
+| `update_channel` | `PATCH /api/v1/channels/{id}` with only the fields to change | write |
+| `send_test_checkin` | no REST route: ask the user to press "Send a check-in now" under the check-in message in the web app | none |
 | `profile_schema` | no REST route: read `components.schemas.WatchInput.properties.profile` in `openapi.json` | none |
 
 ## Preview body
