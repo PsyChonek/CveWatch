@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Keeps one CveWatch watch in step with the lockfiles of the repository it runs in.
+// Keeps one CVEWatch watch in step with the lockfiles of the repository it runs in.
 //
 //   CVEWATCH_TOKEN=cvw_... node cvewatch-sync.mjs [--dry-run]
 //

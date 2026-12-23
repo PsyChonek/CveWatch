@@ -49,7 +49,7 @@ Only when the user named a host and you run on it. Read `/etc/os-release` for th
 
 ## Starting points for common infrastructure
 
-Rules the CveWatch editor itself suggests for these names. They work with real records, and the preview confirms them for the user's data.
+Rules the CVEWatch editor itself suggests for these names. They work with real records, and the preview confirms them for the user's data.
 
 | Name | Rules |
 | --- | --- |

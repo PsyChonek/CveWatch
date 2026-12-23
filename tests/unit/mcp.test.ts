@@ -139,7 +139,7 @@ describe('tool table', () => {
     expect(mcpTools.update_channel).toMatchObject({ scope: 'write', cls: 'writes' })
   })
 
-  it('marks only the test sends as reaching outside CveWatch', () => {
+  it('marks only the test sends as reaching outside CVEWatch', () => {
     expect(mcpToolNames.filter(name => mcpTools[name].annotations.openWorldHint).sort()).toEqual(['send_test_checkin', 'send_test_message'])
   })
 

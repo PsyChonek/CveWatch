@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] `pnpm check` passes (lint, typecheck, unit tests)
-- [ ] New or changed API routes that touch user data use `requireUserId` and `ownedWatch`/`ownedChannel`, and `tests/db/authz.test.ts` covers them (`pnpm test:db`)
+- [ ] New or changed API routes that touch team data use `requireTeam` and `ownedWatch`/`ownedChannel`, and `tests/db/authz.test.ts` covers them (`pnpm test:db`)
 - [ ] User-facing text is in both `i18n/locales/en.json` and `cs.json`
 - [ ] Schema changes come with a generated migration I have read (`pnpm db:generate`)
 - [ ] No secrets, tokens or personal data in code, tests, fixtures or screenshots

@@ -1,11 +1,11 @@
-# Reruns the CveWatch sync when a lockfile changes.
+# Reruns the CVEWatch sync when a lockfile changes.
 #
 # Copy this file to .github/workflows/cvewatch-sync.yml and cvewatch-sync.mjs to
 # .github/scripts/cvewatch-sync.mjs in your own repository, then:
 #
 #   1. Commit a .cvewatch.json next to your lockfiles (the fields are listed at the top of
 #      cvewatch-sync.mjs). It holds the watch key, profile facts and channel ids, no secrets.
-#   2. Create an API token with write access on the CveWatch API tokens page and store it
+#   2. Create an API token with write access on the CVEWatch API tokens page and store it
 #      as the repository secret CVEWATCH_TOKEN.
 #
 # The job runs on pushes to the default branch only. Pull requests from forks never see the
@@ -14,7 +14,7 @@
 #
 # Add the lockfiles your config names to `paths`. The script reads package-lock.json,
 # pnpm-lock.yaml (v9), go.mod and requirements.txt.
-name: CveWatch sync
+name: CVEWatch sync
 
 on:
   push:
@@ -50,5 +50,5 @@ jobs:
       - name: Sync the watch
         env:
           CVEWATCH_TOKEN: ${{ secrets.CVEWATCH_TOKEN }}
-          # Only for a self-hosted CveWatch: CVEWATCH_URL: https://cve.example.com
+          # Only for a self-hosted CVEWatch: CVEWATCH_URL: https://cve.example.com
         run: node .github/scripts/cvewatch-sync.mjs

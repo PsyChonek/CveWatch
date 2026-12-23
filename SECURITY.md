@@ -48,7 +48,7 @@ Out of scope:
 
 ## Testing rules
 
-Test against your own instance (`pnpm dev`, see the README) wherever you can. On
+Test against your own instance (`pnpm dev`, see CONTRIBUTING.md) wherever you can. On
 cve.vazac.dev, use only accounts you own, do not touch other users' data, and
 stop and report as soon as you can see data that is not yours. Research done in
 good faith under these rules will not be met with legal action.

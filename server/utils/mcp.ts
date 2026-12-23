@@ -216,7 +216,7 @@ async function runTool(auth: TeamContext, name: McpToolName, args: unknown): Pro
     log('no_scope')
     return toolError(auth.role === 'viewer'
       ? `Your role in this team is viewer, so ${name} is refused. A team admin can change your role.`
-      : `This token has no ${meta.scope} access, so ${name} is refused. Create a token with ${meta.scope} access on the API tokens page of CveWatch.`)
+      : `This token has no ${meta.scope} access, so ${name} is refused. Create a token with ${meta.scope} access on the API tokens page of CVEWatch.`)
   }
   const fair = await consumeFairUse(auth, callClass(auth, name, args))
   if (!fair.allowed) {

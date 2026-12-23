@@ -1,11 +1,11 @@
 ---
 name: cvewatch-stack
-description: Turn what a project or server runs into CveWatch watches, so CVE alerts cover your own stack and little else. Use when the user asks to analyze their infra or stack, set up, update or sync CveWatch watches, or check what a watch would have caught. Reads lockfiles, Dockerfiles, compose and Kubernetes files locally, sends only package names, versions and exposure facts to CveWatch (MCP server "cvewatch", or REST with CVEWATCH_TOKEN), previews the last 30 days, and saves only after the user approves.
+description: Turn what a project or server runs into CVEWatch watches, so CVE alerts cover your own stack and little else. Use when the user asks to analyze their infra or stack, set up, update or sync CVEWatch watches, or check what a watch would have caught. Reads lockfiles, Dockerfiles, compose and Kubernetes files locally, sends only package names, versions and exposure facts to CVEWatch (MCP server "cvewatch", or REST with CVEWATCH_TOKEN), previews the last 30 days, and saves only after the user approves.
 ---
 
-# CveWatch stack sync
+# CVEWatch stack sync
 
-Work out what a project or server runs, then create or update CveWatch watches so alerts cover that stack. You read everything locally. CveWatch only receives the names, versions and facts that you put into tool calls, and nothing is saved until the user says yes.
+Work out what a project or server runs, then create or update CVEWatch watches so alerts cover that stack. You read everything locally. CVEWatch only receives the names, versions and facts that you put into tool calls, and nothing is saved until the user says yes.
 
 Read these when a step points to them: [inventory.md](inventory.md) (what to look for and how it maps to rules), [exposure.md](exposure.md) (evidence for each profile fact), [rest.md](rest.md) (REST instead of MCP).
 
@@ -24,7 +24,7 @@ Pick the first that applies.
 
 1. **MCP.** Tools named `list_watches`, `preview_watch`, `upsert_watch` and so on are available (in Claude Code they appear as `mcp__cvewatch__<tool>`). Use them. Ignore the REST wording below.
 2. **REST.** `CVEWATCH_TOKEN` is set in the environment. Check without printing it: `test -n "$CVEWATCH_TOKEN"` in bash, `if ($env:CVEWATCH_TOKEN) { 'set' }` in PowerShell. The site is `CVEWATCH_URL`, default `https://cve.vazac.dev`. Follow [rest.md](rest.md): it maps each tool name used below to a request.
-3. **Neither.** Stop and tell the user to create a token on the API tokens page of CveWatch (`/app/tokens`; read access to analyze, read and write to save). Then they either run the `claude mcp add` command shown on that page in their own terminal, or set `CVEWATCH_TOKEN` in their shell. Do not ask them to paste the token here.
+3. **Neither.** Stop and tell the user to create a token on the API tokens page of CVEWatch (`/app/tokens`; read access to analyze, read and write to save). Then they either run the `claude mcp add` command shown on that page in their own terminal, or set `CVEWATCH_TOKEN` in their shell. Do not ask them to paste the token here.
 
 ## Step 1: learn what the server accepts
 
@@ -71,7 +71,7 @@ One watch per deployable service, plus one per distinct infrastructure layer whe
 - `aiTriage`: `label` on a new watch. Leave it out on an existing one so the user's choice stays. Do not propose `downgrade` or `suppress` on your own. Explain that `label` delivers every alert at once and only attaches the verdict, and that the profile facts start to matter when the user later picks `downgrade` or `suppress`.
 - `mode`: `instant`, unless the user asks for a digest.
 - `channels`: ask which of the user's channels (from `list_channels`) should get it. With none yet, leave `channels` out. The watch still records alerts in the web app, and the user can link a channel there.
-- Message text: leave `template` out unless the user asks for one. A channel may already carry a default text (`template` in `list_channels`) that every watch without its own uses, so do not copy the same text into each watch. Watches that share a channel get one message per CVE when several of them alert it at once (`groupAlerts`), and that message ignores watch texts that differ from each other, which is another reason to keep the text on the channel. When the user wants a custom text, the template replaces only the body under CveWatch's own linked headline, uses the channel's format (Slack `*bold*`, Discord and Teams `**bold**`), links the CVE with `{{link}}`, and can hold `{{#kev}}...{{/kev}}` sections. A section cannot nest inside one of the same flag. Offer one `send_test_message` with the draft before saving, and only after the user agrees, since it posts to the real channel. Its `sample` is a critical KEV entry by default; when the text has `{{^kev}}` or severity sections, pick `sample: "cve"` (a high-severity CVE not on KEV) for the one test instead.
+- Message text: leave `template` out unless the user asks for one. A channel may already carry a default text (`template` in `list_channels`) that every watch without its own uses, so do not copy the same text into each watch. Watches that share a channel get one message per CVE when several of them alert it at once (`groupAlerts`), and that message ignores watch texts that differ from each other, which is another reason to keep the text on the channel. When the user wants a custom text, the template replaces only the body under CVEWatch's own linked headline, uses the channel's format (Slack `*bold*`, Discord and Teams `**bold**`), links the CVE with `{{link}}`, and can hold `{{#kev}}...{{/kev}}` sections. A section cannot nest inside one of the same flag. Offer one `send_test_message` with the draft before saving, and only after the user agrees, since it posts to the real channel. Its `sample` is a critical KEV entry by default; when the text has `{{^kev}}` or severity sections, pick `sample: "cve"` (a high-severity CVE not on KEV) for the one test instead.
 - Channel texts: when the user wants one text for every watch on a channel, or a different weekly check-in, set it on the channel with `update_channel` (`template`, `checkinTemplate`) instead of per watch. The check-in has its own placeholders, listed in the tool description. Offer one `send_test_checkin` with the draft first, after the user agrees, since it posts to the real channel.
 
 Example of one new watch, as `upsert_watch` takes it:
@@ -135,4 +135,4 @@ Reads, heavy calls (`preview_watch`) and writes have separate daily limits per t
 
 Summarize what was created or updated, what the previews showed, what you left out and why, and which questions stayed open (unset facts). Tell the user the watches use the `label` triage mode unless they changed it. Rerunning this skill after dependency changes updates the same watches through their keys.
 
-If the user wants the sync to run in CI on lockfile changes, point them to `examples/github-action-cvewatch-sync.yml` and `examples/cvewatch-sync.mjs` in the CveWatch repository (https://github.com/PsyChonek/CveWatch/tree/main/examples). Offer to write the `.cvewatch.json` the script reads: key, name, profile facts, `aiTriage` and channel ids. It never holds tokens or secrets.
+If the user wants the sync to run in CI on lockfile changes, point them to `examples/github-action-cvewatch-sync.yml` and `examples/cvewatch-sync.mjs` in the CVEWatch repository (https://github.com/PsyChonek/CveWatch/tree/main/examples). Offer to write the `.cvewatch.json` the script reads: key, name, profile facts, `aiTriage` and channel ids. It never holds tokens or secrets.

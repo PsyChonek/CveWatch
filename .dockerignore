@@ -7,5 +7,9 @@ node_modules
 .env
 .env.*
 coverage
+docs
+.plans
+.claude
+.pnpm-store
 deploy
 *.log

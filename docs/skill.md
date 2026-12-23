@@ -1,6 +1,6 @@
 # Analyze your stack with an AI agent
 
-The CveWatch skill lets your own AI agent (Claude Code, or any agent that reads `SKILL.md` files) work out what a project or server runs and turn it into watches. The agent reads your files on your machine. CveWatch only receives what the agent sends through the API, and nothing is saved until you say yes.
+The CVEWatch skill lets your own AI agent (Claude Code, or any agent that reads `SKILL.md` files) work out what a project or server runs and turn it into watches. The agent reads your files on your machine. CVEWatch only receives what the agent sends through the API, and nothing is saved until you say yes.
 
 ## Install
 
@@ -17,16 +17,16 @@ The skill is then available as `/cvewatch:cvewatch-stack`, and Claude loads it b
 
 ## Connect
 
-Create a token on the API tokens page of CveWatch. Read access is enough to analyze and preview. Saving watches needs read and write. Then pick one:
+Create a token on the API tokens page of CVEWatch. Read access is enough to analyze and preview. Saving watches needs read and write. Then pick one:
 
 - **MCP (recommended).** The tokens page shows a ready command: `claude mcp add --transport http cvewatch https://cve.vazac.dev/mcp --header "Authorization: Bearer <your token>"`. Run it in your own terminal.
-- **REST.** Set `CVEWATCH_TOKEN` in the shell the agent runs in. For a self-hosted CveWatch also set `CVEWATCH_URL`.
+- **REST.** Set `CVEWATCH_TOKEN` in the shell the agent runs in. For a self-hosted CVEWatch also set `CVEWATCH_URL`.
 
 Do not paste the token into the chat. The skill never asks for it and never prints it.
 
 ## Use it
 
-In your repository, ask: "Analyze my infra with CveWatch". The agent:
+In your repository, ask: "Analyze my infra with CVEWatch". The agent:
 
 1. Reads lockfiles, Dockerfiles, compose and Kubernetes files (or the host you name) and lists what runs, with exact versions where the files have them.
 2. Works out exposure facts: whether the service is internet facing, how users sign in, which operating system, who has shell access. It shows the evidence for each. Anything it cannot see stays unset, and it asks you in one message about the facts that could make alerts less likely to show up.
@@ -42,7 +42,7 @@ Sent: public package and product names, exact versions, the exposure facts above
 
 Never sent: file contents, config snippets, secrets, tokens, hostnames, IP addresses, domains, file paths, usernames, and the names of private or internal packages.
 
-Your AI agent still reads local files the way it does for any coding task, under your agent provider's terms. The skill limits what it forwards to CveWatch, not what the agent can read, so keep it away from folders you do not want it to open.
+Your AI agent still reads local files the way it does for any coding task, under your agent provider's terms. The skill limits what it forwards to CVEWatch, not what the agent can read, so keep it away from folders you do not want it to open.
 
 ## Limits
 

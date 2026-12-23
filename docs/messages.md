@@ -2,7 +2,7 @@
 
 Every alert that reaches a chat channel has two parts:
 
-1. **The headline.** CveWatch always writes it: why the alert arrives now, the CVE id and the CVSS score with its severity, bold and linked to the CVE page. A template cannot change it. The start says what happened:
+1. **The headline.** CVEWatch always writes it: why the alert arrives now, the CVE id and the CVSS score with its severity, bold and linked to the CVE page. A template cannot change it. The start says what happened:
    - `New CVE`: a CVE published in the last 48 hours.
    - `Updated CVE`: an older CVE (up to 30 days) that alerts now because its record changed, for example a new score or more affected products, and the watch had not alerted it before.
    - `Actively exploited (CISA KEV)`: CISA just added the CVE to its catalog of exploited vulnerabilities.
