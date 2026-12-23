@@ -2,7 +2,7 @@
 
 Public repository (PsyChonek/CveWatch). Nuxt 4 app plus Postgres, deployed with Docker Compose on the Oracle VM at https://cve.vazac.dev.
 
-This file is the single instruction file for people and coding agents. `CLAUDE.md` only imports it, so put new rules here, never in `CLAUDE.md`. `README.md` is the public overview, `CONTRIBUTING.md` the contributor workflow; keep facts in one place and link to it.
+This file is the single instruction file for people and coding agents. There is no `CLAUDE.md`, on purpose: do not add one, put new rules here. `README.md` is the short public overview, `docs/` holds the detail (features, relevance check, self-hosting, messages, webhooks, agent skill), `CONTRIBUTING.md` the contributor workflow; keep facts in one place and link to it.
 
 ## Stack
 
@@ -45,7 +45,7 @@ Nuxt 4 (Vue 3, Nitro) with Nuxt UI 4 and Tailwind 4, `@nuxtjs/i18n` (en default,
 | `skills/cvewatch-stack/`, `.claude-plugin/`, `examples/` | The agent skill (`SKILL.md` plus inventory, exposure and REST notes), published as a Claude Code plugin marketplace, and the CI sync example |
 | `tests/unit/`, `tests/db/` | Unit tests; the two-account authorization test (`authz.test.ts`) and the team roles and invites test (`teams.test.ts`) against a running dev server |
 | `deploy/`, `scripts/` | Production compose, server setup, backups; release and prod env scripts |
-| `docs/screenshots/` | Images used by the README |
+| `docs/assets/` | README visuals: the animated `hero.svg` (CSS animation, subset IBM Plex fonts embedded, still for reduced motion), two GIFs, and page screenshots in a dark and a light version. Retake them when the pages they show change |
 
 ## Rules
 

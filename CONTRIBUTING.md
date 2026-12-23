@@ -24,7 +24,9 @@ pnpm dev
 ```
 
 Sign in with `http://localhost:3000/auth/dev?name=alice`. Dev login only exists
-in development builds.
+in development builds. `/auth/dev?name=admin` opens the admin page, because the
+example `.env` lists `dev:admin` in `NUXT_ADMIN_USERS`. The first boot backfills
+`NUXT_BACKFILL_DAYS` days of CVE records.
 
 ## Project rules
 
@@ -32,9 +34,9 @@ in development builds.
 agents alike. Read the Rules section before you touch the API. The ones
 reviewers check most:
 
-- Every API route that reads or changes user data goes through `requireUserId`
-  and `ownedWatch`/`ownedChannel`, and answers 404 for anything the user does
-  not own. Extend `tests/db/authz.test.ts` for every new owned resource.
+- Every API route that reads or changes team data starts with `requireTeam` and
+  loads rows through `ownedWatch`/`ownedChannel`, and answers 404 for anything
+  outside the team. Extend `tests/db/authz.test.ts` for every new owned resource.
 - All user-facing text lives in `i18n/locales/en.json` and `cs.json`. Add new
   keys to both. If you do not speak Czech, put the English text in `cs.json`
   and say so in the pull request.
@@ -45,11 +47,14 @@ reviewers check most:
 
 ## Checks
 
-```bash
-pnpm lint:fix        # format and lint
-pnpm check           # lint, typecheck, unit tests: CI runs the same
-pnpm test:db         # two-account authorization test, against a running pnpm dev
-```
+| Command | What it runs |
+| --- | --- |
+| `pnpm lint:fix` | format and lint |
+| `pnpm check` | lint, typecheck, unit tests (CI runs the same) |
+| `pnpm test:db` | two-account authorization test against a running dev server (`CVEWATCH_TEST_URL`; add `CVEWATCH_TEST_ADMIN=admin` to cover the admin login) |
+| `pnpm build` | production build to `.output/` |
+| `pnpm db:generate` | new SQL migration from `server/database/schema.ts` |
+| `pnpm deploy:patch` | release: gate, tag, push, follow the deploy |
 
 Do not run `pnpm typecheck` while `pnpm dev` is running; both write to `.nuxt`.
 
