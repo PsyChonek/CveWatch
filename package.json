@@ -28,20 +28,20 @@
     "deploy:major": "node scripts/release.mjs major"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
-    "@iconify-json/lucide": "^1.2.166",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@iconify-json/lucide": "^1.2.169",
     "@iconify-json/simple-icons": "^1.2.107",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "@nuxt/ui": "^4.13.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@nuxt/ui": "^4.13.3",
     "@nuxtjs/i18n": "^10.8.0",
     "@scure/bip39": "^2.5.0",
-    "@sentry/nuxt": "^11.27.0",
+    "@sentry/nuxt": "^11.29.0",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
     "nuxt": "^4.7.1",
     "nuxt-auth-utils": "^0.6.5",
     "nuxt-security": "^2.7.0",
-    "postgres": "^4.3.0",
+    "postgres": "^4.4.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
@@ -52,7 +52,7 @@
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.2"
+    "vue-tsc": "^3.4.5"
   },
   "packageManager": "pnpm@11.22.0"
 }
